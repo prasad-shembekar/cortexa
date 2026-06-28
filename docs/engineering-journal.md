@@ -267,3 +267,307 @@ Introduce Prisma as the ORM layer for Information OS.
   Application → ORM → Driver Adapter → Database.
 - Database schema changes should always be version-controlled through migrations.
 - A singleton PrismaService is the preferred integration pattern in NestJS.
+
+# Engineering Journal
+
+## Sprint 2 - Information Module
+
+### Objective
+
+Build the first production-ready backend module for Information OS using NestJS, Prisma and PostgreSQL.
+
+---
+
+## Features Implemented
+
+- Information CRUD APIs
+- DTO validation using class-validator
+- Global ValidationPipe
+- Prisma ORM integration
+- PostgreSQL persistence
+- Swagger API documentation
+- Pagination (page, limit)
+- Search across title, description and content
+- Filtering by type and status
+- Dynamic sorting
+- 404 error handling using NestJS exceptions
+
+---
+
+## Technical Learnings
+
+### NestJS
+
+- Thin Controller, Fat Service architecture
+- DTO-driven request validation
+- Global ValidationPipe
+- Exception handling with NotFoundException
+- Modular application structure
+
+### Prisma
+
+- Prisma Client generation
+- PrismaService as a global provider
+- Dynamic `where` clause construction
+- Pagination using `skip` and `take`
+- Sorting using `orderBy`
+- Filtering using Prisma query objects
+- Concurrent database operations using `Promise.all()`
+
+### PostgreSQL
+
+- Database migrations
+- Schema-first development
+- Prisma migration workflow
+
+---
+
+## Challenges Faced
+
+- Prisma 7 adapter configuration
+- Prisma client generation
+- Docker PostgreSQL setup
+- Nested Git repository issue
+- Prisma migration configuration
+
+---
+
+## Outcome
+
+Sprint 2 completed with a production-ready Information module implementing CRUD, pagination, search, filtering and sorting.
+
+# CTO Engineering Learnings - Sprint 2
+
+These are the engineering principles learned while building Sprint 2.
+
+---
+
+## Lesson 1 — APIs are Products
+
+An API is not just a backend endpoint.
+
+The frontend is a consumer of the API.
+
+Every endpoint should be predictable, consistent and easy to understand.
+
+---
+
+## Lesson 2 — Design Before Coding
+
+Before writing code, answer three questions:
+
+* What happens when everything succeeds?
+* What happens if the resource doesn't exist?
+* What happens if the client sends invalid data?
+
+The API contract should be designed before implementation.
+
+---
+
+## Lesson 3 — Thin Controllers, Fat Services
+
+Controllers should only:
+
+* Receive requests
+* Validate input
+* Delegate to services
+
+Business logic belongs inside services.
+
+---
+
+## Lesson 4 — DTOs Define Contracts
+
+DTOs are not only validation classes.
+
+They define the public contract between client and server.
+
+Every request entering the application should pass through a DTO.
+
+---
+
+## Lesson 5 — Never Return Ambiguous Responses
+
+Returning `null` leaves the client guessing.
+
+Return meaningful HTTP status codes.
+
+Example:
+
+* 200 → Success
+* 201 → Created
+* 404 → Not Found
+* 400 → Bad Request
+
+---
+
+## Lesson 6 — Design for Growth
+
+Instead of creating many endpoints,
+
+```text
+GET /information/latest
+GET /information/search
+GET /information/filter
+```
+
+Design one flexible endpoint.
+
+```text
+GET /information?page=1&limit=10&search=nestjs&type=NOTE
+```
+
+Good API design reduces future complexity.
+
+---
+
+## Lesson 7 — Query DTO Pattern
+
+Passing many parameters eventually becomes difficult to maintain.
+
+Instead of:
+
+```text
+findAll(page, limit, search, type, status)
+```
+
+Use:
+
+```text
+findAll(queryDto)
+```
+
+This keeps APIs scalable.
+
+---
+
+## Lesson 8 — Progressive Query Building
+
+Instead of large nested conditions,
+
+build database queries incrementally.
+
+```text
+where = {}
+
+↓
+
+Add Search
+
+↓
+
+Add Type
+
+↓
+
+Add Status
+
+↓
+
+Execute
+```
+
+This keeps complex filters readable.
+
+---
+
+## Lesson 9 — Reuse Business Logic
+
+Avoid duplicating validation logic.
+
+Example:
+
+```text
+Update
+
+↓
+
+findOne()
+
+↓
+
+Update
+```
+
+The same 404 logic is reused across multiple operations.
+
+---
+
+## Lesson 10 — Readability Before Optimization
+
+Readable code is usually more valuable than micro-optimizations.
+
+Optimize only when measurement proves it is necessary.
+
+Avoid premature optimization.
+
+---
+
+## Lesson 11 — Product Thinking
+
+Architecture decisions should begin with product requirements.
+
+Database implementation is a consequence of product design, not the starting point.
+
+---
+
+## Lesson 12 — Pagination is a Product Feature
+
+Returning all records is not scalable.
+
+Every list endpoint should eventually support:
+
+* Pagination
+* Search
+* Sorting
+* Filtering
+
+---
+
+## Lesson 13 — Single Source of Truth
+
+Business rules should exist only once.
+
+The same `where` object should be reused for:
+
+* findMany()
+* count()
+
+This prevents inconsistent behaviour.
+
+---
+
+## Lesson 14 — Concurrent Independent Operations
+
+Independent database queries should execute concurrently.
+
+```ts
+Promise.all([
+  prisma.findMany(...),
+  prisma.count(...)
+])
+```
+
+Improves performance while keeping code simple.
+
+---
+
+## Lesson 15 — Build the Simplest Thing That Works
+
+Features should solve today's problem while allowing tomorrow's evolution.
+
+Example:
+
+Sprint 2 uses hard delete.
+
+A recycle bin can be introduced later without redesigning the architecture.
+
+---
+
+## Lesson 16 — Documentation is Engineering
+
+Documentation is not an afterthought.
+
+Architecture decisions, learnings and implementation details should evolve alongside the codebase.
+
+Future engineers should understand not only **what** was built, but **why** it was built.

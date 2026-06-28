@@ -360,3 +360,58 @@ Examples:
 - Generated TypeScript client
 
 Understanding where each responsibility lives is important for debugging and system design.
+
+# Prisma Concepts
+
+## PrismaService
+
+Prisma Client is exposed through a global PrismaService and shared across all modules.
+
+## Common Operations
+
+### Create
+
+```ts
+prisma.information.create();
+```
+
+### Read
+
+```ts
+prisma.information.findUnique();
+```
+
+```ts
+prisma.information.findMany();
+```
+
+### Update
+
+```ts
+prisma.information.update();
+```
+
+### Delete
+
+```ts
+prisma.information.delete();
+```
+
+## Pagination
+
+```ts
+skip;
+take;
+```
+
+## Filtering
+
+Dynamic filtering is implemented using Prisma's `where` clause.
+
+## Sorting
+
+Sorting is implemented using `orderBy`.
+
+## Performance
+
+Independent database queries are executed concurrently using `Promise.all()`.

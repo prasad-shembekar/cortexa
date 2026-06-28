@@ -8,10 +8,29 @@ datasource db {
 
 model Information {
   id          String   @id @default(cuid())
+
   title       String
   description String?
   content     String
 
+  type        InformationType @default(NOTE)
+  status      InformationStatus @default(ACTIVE)
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+enum InformationType {
+  NOTE
+  ARTICLE
+  BOOKMARK
+  LINK
+  PDF
+  AI_SUMMARY
+}
+
+enum InformationStatus {
+  ACTIVE
+  ARCHIVED
+  DELETED
 }
