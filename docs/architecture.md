@@ -58,22 +58,18 @@ Shared logic belongs in common/.
 
 Browser
 │
-▼
 Next.js
 │
 REST API
 │
-▼
 NestJS
 │
-▼
-Prisma ORM
+Prisma Service
 │
-▼
+Prisma Client
+│
+PostgreSQL Driver Adapter
+│
 PostgreSQL
 │
-▼
 Docker
-│
-▼
-Volume

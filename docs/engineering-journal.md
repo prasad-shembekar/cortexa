@@ -192,3 +192,78 @@ Started Docker Desktop and reran Docker Compose.
 ### Production Notes
 
 Never install project dependencies such as PostgreSQL directly on the host machine when Docker can provide a reproducible environment.
+
+## Sprint 1 — Prisma Migration
+
+### Objective
+
+Create the first database schema using Prisma Migrate.
+
+### Achievements
+
+- Installed Prisma 7.
+- Configured Prisma with a shared root `.env`.
+- Created the first domain model (`Information`).
+- Validated the schema.
+- Generated and applied the initial migration.
+- Synchronized the PostgreSQL database with the schema.
+
+### Lessons Learned
+
+- `schema.prisma` is the source of truth for the database structure.
+- Prisma 7 stores connection configuration in `prisma.config.ts`.
+- Database migrations are version-controlled and should always be committed to Git.
+
+## Sprint 1 — Prisma Integration
+
+### Objective
+
+Introduce Prisma as the ORM layer for Information OS.
+
+### Completed
+
+- Installed Prisma 7.
+- Configured Prisma using a shared root .env.
+- Understood the Prisma 7 configuration model.
+- Created the first domain model (Information).
+- Generated and applied the initial migration.
+- Inspected the generated SQL.
+
+### Key Learnings
+
+- Prisma is a SQL generator, not a database.
+- schema.prisma defines the database structure.
+- prisma.config.ts defines Prisma configuration.
+- Migration files represent database version history.
+- PostgreSQL and Prisma each own different responsibilities.
+
+### Production Notes
+
+- Never modify production databases manually.
+- Always review generated migration SQL.
+- Commit every migration to Git.
+- Use migrate deploy in production environments.
+
+## Sprint 1 Retrospective
+
+### Wins
+
+- Successfully configured Docker and PostgreSQL.
+- Learned Prisma 7 architecture.
+- Integrated Prisma with NestJS.
+- Implemented the first database migration.
+- Exposed API documentation through Swagger.
+- Created a production-style health endpoint.
+
+### Challenges
+
+- Prisma 7 configuration differs significantly from Prisma 6.
+- The PostgreSQL driver adapter is now required.
+- Environment configuration must be shared between Prisma and NestJS.
+
+### Lessons Learned
+
+- Modern backend systems consist of multiple layers:
+  Application → ORM → Driver Adapter → Database.
+- Database schema changes should always be version-controlled through migrations.
+- A singleton PrismaService is the preferred integration pattern in NestJS.

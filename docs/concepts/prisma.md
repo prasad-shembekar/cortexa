@@ -281,3 +281,82 @@ This is useful for complex or highly optimized queries.
 ## Summary
 
 Prisma provides a modern, type-safe approach to working with relational databases. By combining schema-first modeling, automated migrations, and a generated TypeScript client, Prisma enables developers to evolve database schemas safely while maintaining excellent productivity and code quality.
+
+# Information OS Learnings
+
+## Prisma 7 Changes
+
+Prisma 7 separates schema definition from configuration.
+
+### Schema
+
+`schema.prisma` contains:
+
+- Models
+- Relations
+- Enums
+- Generators
+- Datasources
+
+### Configuration
+
+`prisma.config.ts` contains:
+
+- Environment loading
+- Migration configuration
+- Datasource connection URL
+
+This separation follows the Single Responsibility Principle.
+
+---
+
+## Prisma Workflow
+
+schema.prisma
+
+↓
+
+Validate
+
+↓
+
+Migration
+
+↓
+
+Generated SQL
+
+↓
+
+PostgreSQL
+
+↓
+
+Generated Prisma Client
+
+↓
+
+NestJS Application
+
+---
+
+## Important Observation
+
+Some operations are executed by PostgreSQL.
+
+Examples:
+
+- CURRENT_TIMESTAMP
+- PRIMARY KEY
+- NOT NULL
+
+Some operations are executed by Prisma Client.
+
+Examples:
+
+- cuid()
+- @updatedAt
+- Type-safe queries
+- Generated TypeScript client
+
+Understanding where each responsibility lives is important for debugging and system design.
