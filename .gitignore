@@ -34,3 +34,6 @@ prisma/dev.db
 *.tsbuildinfo
 
 .env
+node_modules
+dist
+generated
