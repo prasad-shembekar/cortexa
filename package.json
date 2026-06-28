@@ -1,0 +1,14 @@
+{
+  "name": "information-os",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.34.4",
+  "type": "module",
+  "scripts": {
+    "dev:web": "pnpm --filter web dev",
+    "build:web": "pnpm --filter web build",
+    "lint:web": "pnpm --filter web lint",
+    "format": "prettier --write .",
+    "check": "prettier --check ."
+  }
+}

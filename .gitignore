@@ -1,0 +1,34 @@
+# dependencies
+node_modules/
+
+# logs
+*.log
+
+# env
+.env
+.env.*
+
+# build
+.next/
+dist/
+coverage/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# turbo
+.turbo/
+
+# NestJS
+apps/api/dist
+
+# Prisma
+prisma/dev.db
+
+# misc
+*.tsbuildinfo
