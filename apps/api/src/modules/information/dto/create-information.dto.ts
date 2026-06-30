@@ -6,20 +6,21 @@ import {
   MinLength,
 } from 'class-validator';
 import { InformationType } from '@prisma/client';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateInformationDto {
   @ApiProperty({
     example: 'Prisma 7 Notes',
+    description: 'Title of the information',
   })
   @IsString()
   @MinLength(3)
   @MaxLength(200)
   title!: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'Learning Information OS',
-    required: false,
+    description: 'Short description of the information',
   })
   @IsOptional()
   @IsString()
@@ -27,15 +28,17 @@ export class CreateInformationDto {
   description?: string;
 
   @ApiProperty({
-    example: 'Today I learned Prisma 7.',
+    example: 'Today I learned Prisma 7 and built my first NestJS API.',
+    description: 'Main content of the information',
   })
   @IsString()
   @MinLength(1)
   content!: string;
 
   @ApiProperty({
-    example: InformationType.NOTE,
     enum: InformationType,
+    example: InformationType.NOTE,
+    description: 'Type of information',
   })
   @IsEnum(InformationType)
   type!: InformationType;

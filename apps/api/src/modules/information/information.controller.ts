@@ -8,61 +8,81 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+
 import { InformationService } from './information.service';
 import { CreateInformationDto } from './dto/create-information.dto';
-import { UpdateInformationDto } from './dto/update-information.dto';
 import { QueryInformationDto } from './dto/query-information.dto';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { UpdateInformationDto } from './dto/update-information.dto';
 
 @ApiTags('Information')
 @Controller('information')
 export class InformationController {
   constructor(private readonly informationService: InformationService) {}
 
+  @Post()
   @ApiOperation({
-    summary: 'Create Information',
+    summary: 'Create a new information record',
   })
   @ApiResponse({
     status: 201,
     description: 'Information created successfully.',
   })
-  @Post()
   create(@Body() createInformationDto: CreateInformationDto) {
     return this.informationService.create(createInformationDto);
   }
 
+  @Get()
   @ApiOperation({
-    summary: 'Find All Information',
+    summary:
+      'Retrieve paginated information with search, filtering and sorting',
   })
   @ApiResponse({
     status: 200,
     description: 'Information retrieved successfully.',
   })
-  @Get()
   findAll(@Query() query: QueryInformationDto) {
     return this.informationService.findAll(query);
   }
 
+  @Get(':id')
   @ApiOperation({
-    summary: 'Find Information by ID',
+    summary: 'Retrieve information by ID',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Information ID',
+    example: 'cmqxpnjgz0000houmx6w2e0an',
   })
   @ApiResponse({
     status: 200,
     description: 'Information retrieved successfully.',
   })
-  @Get(':id')
+  @ApiResponse({
+    status: 404,
+    description: 'Information not found.',
+  })
   findOne(@Param('id') id: string) {
     return this.informationService.findOne(id);
   }
 
+  @Patch(':id')
   @ApiOperation({
-    summary: 'Update Information',
+    summary: 'Update information',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Information ID',
+    example: 'cmqxpnjgz0000houmx6w2e0an',
   })
   @ApiResponse({
     status: 200,
     description: 'Information updated successfully.',
   })
-  @Patch(':id')
+  @ApiResponse({
+    status: 404,
+    description: 'Information not found.',
+  })
   update(
     @Param('id') id: string,
     @Body() updateInformationDto: UpdateInformationDto,
@@ -70,14 +90,23 @@ export class InformationController {
     return this.informationService.update(id, updateInformationDto);
   }
 
+  @Delete(':id')
   @ApiOperation({
-    summary: 'Delete Information',
+    summary: 'Delete information',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Information ID',
+    example: 'cmqxpnjgz0000houmx6w2e0an',
   })
   @ApiResponse({
     status: 200,
     description: 'Information deleted successfully.',
   })
-  @Delete(':id')
+  @ApiResponse({
+    status: 404,
+    description: 'Information not found.',
+  })
   remove(@Param('id') id: string) {
     return this.informationService.remove(id);
   }
