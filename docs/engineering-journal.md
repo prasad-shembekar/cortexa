@@ -356,9 +356,9 @@ Every endpoint should be predictable, consistent and easy to understand.
 
 Before writing code, answer three questions:
 
-* What happens when everything succeeds?
-* What happens if the resource doesn't exist?
-* What happens if the client sends invalid data?
+- What happens when everything succeeds?
+- What happens if the resource doesn't exist?
+- What happens if the client sends invalid data?
 
 The API contract should be designed before implementation.
 
@@ -368,9 +368,9 @@ The API contract should be designed before implementation.
 
 Controllers should only:
 
-* Receive requests
-* Validate input
-* Delegate to services
+- Receive requests
+- Validate input
+- Delegate to services
 
 Business logic belongs inside services.
 
@@ -394,10 +394,10 @@ Return meaningful HTTP status codes.
 
 Example:
 
-* 200 → Success
-* 201 → Created
-* 404 → Not Found
-* 400 → Bad Request
+- 200 → Success
+- 201 → Created
+- 404 → Not Found
+- 400 → Bad Request
 
 ---
 
@@ -517,10 +517,10 @@ Returning all records is not scalable.
 
 Every list endpoint should eventually support:
 
-* Pagination
-* Search
-* Sorting
-* Filtering
+- Pagination
+- Search
+- Sorting
+- Filtering
 
 ---
 
@@ -530,8 +530,8 @@ Business rules should exist only once.
 
 The same `where` object should be reused for:
 
-* findMany()
-* count()
+- findMany()
+- count()
 
 This prevents inconsistent behaviour.
 
@@ -571,3 +571,28 @@ Documentation is not an afterthought.
 Architecture decisions, learnings and implementation details should evolve alongside the codebase.
 
 Future engineers should understand not only **what** was built, but **why** it was built.
+
+## Lesson 17
+
+Notice something.
+Our controller contains almost zero business logic.
+
+Controllers should answer only three questions:
+
+Which endpoint?
+What input?
+Which service method?
+
+That's it.
+
+All decisions belong in the service layer.
+
+# CTO Lesson
+
+A Controller should be able to disappear tomorrow.
+
+A Service should survive.
+
+A Repository should change tomorrow.
+
+That's loose coupling.

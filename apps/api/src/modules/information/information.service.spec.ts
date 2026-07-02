@@ -1,12 +1,3 @@
-import {
-  describe,
-  beforeEach,
-  afterEach,
-  expect,
-  it,
-  jest,
-} from '@jest/globals';
-
 import { Test, TestingModule } from '@nestjs/testing';
 import { InformationStatus, InformationType } from '@prisma/client';
 import { NotFoundException } from '@nestjs/common';
