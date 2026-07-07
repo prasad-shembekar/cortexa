@@ -637,3 +637,35 @@ Database Query
       ▼
 Paginated Response
 ```
+
+                     HTTP Request
+                           │
+                           ▼
+                 RequestId Middleware
+                           │
+                           ▼
+                  Validation Pipe
+                           │
+                           ▼
+                     Controller
+                           │
+                           ▼
+                       Service
+                           │
+                           ▼
+                    Repository
+                           │
+                           ▼
+                        Prisma
+                           │
+                           ▼
+                     PostgreSQL
+                           ▲
+                           │
+                 Response Interceptor
+                           ▲
+                           │
+                 Logging Interceptor
+                           ▲
+                           │
+                 Exception Filter

@@ -1,21 +1,31 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../../database/prisma/prisma.service';
-import { CreateInformationDto } from './dto/create-information.dto';
-import { UpdateInformationDto } from './dto/update-information.dto';
-import { QueryInformationDto } from './dto/query-information.dto';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
+import { Logger } from 'winston';
+
+import { InformationRepository } from './information.repository';
+import { CreateInformationDto } from './dto/create-information.dto';
+import { QueryInformationDto } from './dto/query-information.dto';
+import { UpdateInformationDto } from './dto/update-information.dto';
 
 @Injectable()
 export class InformationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly informationRepository: InformationRepository,
+
+    @Inject(WINSTON_MODULE_PROVIDER)
+    private readonly logger: Logger,
+  ) {}
 
   async create(createInformationDto: CreateInformationDto) {
-    return this.prisma.information.create({
-      data: createInformationDto,
-    });
+    this.logger.info('Creating information');
+
+    return this.informationRepository.create(createInformationDto);
   }
 
   async findAll(query: QueryInformationDto) {
+    this.logger.info('Fetching information list');
+
     const { page, limit, search, type, status, sortBy, order } = query;
 
     const skip = (page - 1) * limit;
@@ -54,7 +64,7 @@ export class InformationService {
     }
 
     const [data, total] = await Promise.all([
-      this.prisma.information.findMany({
+      this.informationRepository.findMany({
         where,
         skip,
         take: limit,
@@ -62,9 +72,7 @@ export class InformationService {
           [sortBy]: order,
         },
       }),
-      this.prisma.information.count({
-        where,
-      }),
+      this.informationRepository.count(where),
     ]);
 
     return {
@@ -79,31 +87,34 @@ export class InformationService {
   }
 
   async findOne(id: string) {
-    const information = await this.prisma.information.findUnique({
-      where: { id },
-    });
+    this.logger.info(`Fetching information ${id}`);
+
+    return this.ensureExists(id);
+  }
+
+  async update(id: string, updateInformationDto: UpdateInformationDto) {
+    this.logger.info(`Updating information ${id}`);
+
+    await this.ensureExists(id);
+
+    return this.informationRepository.update(id, updateInformationDto);
+  }
+
+  async remove(id: string) {
+    this.logger.warn(`Removing information ${id}`);
+
+    await this.ensureExists(id);
+
+    return this.informationRepository.remove(id);
+  }
+
+  private async ensureExists(id: string) {
+    const information = await this.informationRepository.findById(id);
 
     if (!information) {
       throw new NotFoundException(`Information with id '${id}' not found`);
     }
 
     return information;
-  }
-
-  async update(id: string, updateInformationDto: UpdateInformationDto) {
-    await this.findOne(id);
-
-    return this.prisma.information.update({
-      where: { id },
-      data: updateInformationDto,
-    });
-  }
-
-  async remove(id: string) {
-    await this.findOne(id);
-
-    return this.prisma.information.delete({
-      where: { id },
-    });
   }
 }

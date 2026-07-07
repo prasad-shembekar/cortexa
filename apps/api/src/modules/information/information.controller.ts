@@ -16,7 +16,10 @@ import { QueryInformationDto } from './dto/query-information.dto';
 import { UpdateInformationDto } from './dto/update-information.dto';
 
 @ApiTags('Information')
-@Controller('information')
+@Controller({
+  path: 'information',
+  version: '1',
+})
 export class InformationController {
   constructor(private readonly informationService: InformationService) {}
 

@@ -596,3 +596,41 @@ A Service should survive.
 A Repository should change tomorrow.
 
 That's loose coupling.
+
+# CTO Lesson
+
+Every Layer Should Know Only One Layer Below It
+
+Like this
+
+Controller
+knows
+↓
+
+Service
+
+---
+
+Service
+knows
+↓
+
+Repository
+
+---
+
+Repository
+knows
+↓
+
+Prisma
+
+---
+
+Prisma
+knows
+↓
+
+PostgreSQL
+
+Nobody skips a layer.

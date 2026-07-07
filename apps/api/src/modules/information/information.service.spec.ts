@@ -91,7 +91,7 @@ describe('InformationService', () => {
         order: 'desc',
       };
 
-      const result = await service.findAll(query as any);
+      const result = await service.findAll(query);
 
       expect(mockPrismaService.information.findMany).toHaveBeenCalled();
 
