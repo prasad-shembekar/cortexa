@@ -2,7 +2,7 @@ import { ConfigModule } from '@nestjs/config';
 import { envValidationSchema } from './config/env.validation';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { HealthModule } from './modules/health/health.module';
-import { InformationModule } from './modules/information/information.module';
+import { ContentModule } from './modules/content/content.module';
 import configuration from './config/database.config';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
@@ -21,7 +21,7 @@ import { LoggerModule } from './common/logger/logger.module';
     LoggerModule,
     PrismaModule,
     HealthModule,
-    InformationModule,
+    ContentModule,
   ],
 })
 export class AppModule implements NestModule {
