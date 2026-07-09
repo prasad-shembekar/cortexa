@@ -1,84 +1,31 @@
-# Product Roadmap
+✅ Sprint 0 — Project Setup
 
-## Sprint 0 ✅
+✅ Sprint 1 — Information CRUD
 
-- Monorepo setup
-- Next.js
-- NestJS
-- Git
-- Project structure
+✅ Sprint 2 — Search, Filter, Pagination, Testing
 
-## Sprint 1 🚧
+✅ Sprint 3 — Enterprise Architecture
 
-Infrastructure
+⬜ Sprint 4 — Authentication
 
-- Docker
-- PostgreSQL
-- Prisma
-- Swagger
-- Health API
+⬜ Sprint 5 — Folder Management
 
-## Sprint 2
+⬜ Sprint 6 — AI Integration
 
-Authentication
+⬜ Sprint 7 — Search Engine
 
-- Register
-- Login
-- JWT
-- Refresh Token
-- Authorization
+⬜ Sprint 8 — File Upload
 
-## Sprint 3
+⬜ Sprint 9 — Background Jobs
 
-Information Module
+⬜ Sprint 10 — Notifications
 
-- Create Information
-- Update
-- Delete
-- Tags
-- Categories
+⬜ Sprint 11 — Monitoring
 
-## Sprint 4
+⬜ Sprint 12 — CI/CD
 
-Search
+⬜ Sprint 13 — Deployment
 
-- Full Text Search
-- Filters
-- Ranking
+⬜ Sprint 14 — Production Hardening
 
-## Sprint 5
-
-AI Processing
-
-- Summarization
-- OCR
-- Metadata Extraction
-
-## Future
-
-- Knowledge Graph
-- Workflow Automation
-- Integrations
-- Analytics
-- Team Collaboration
-
-# PROGRESS
-
-# Sprint 1 - Backend Foundation ✅
-
-## Completed
-
-- Monorepo setup
-- Next.js frontend
-- NestJS backend
-- Dockerized PostgreSQL
-- Prisma 7 ORM
-- PostgreSQL Driver Adapter
-- Initial Database Schema
-- Initial Migration
-- Prisma Module
-- Prisma Service
-- Swagger Documentation
-- Health Endpoint
-
-Status: ✅ Completed
+⬜ Sprint 15 — SaaS Launch
