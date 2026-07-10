@@ -13,10 +13,16 @@ export class ContentRepository extends BaseRepository {
     super();
   }
 
-  async create(dto: CreateContentDto): Promise<Content> {
+  async create(
+    id: string,
+    userId: string,
+    dto: CreateContentDto,
+  ): Promise<Content> {
     return this.prisma.content.create({
       data: {
-        id: crypto.randomUUID(), // TODO: Replace with ULID generator
+        id,
+
+        userId,
 
         title: dto.title,
         description: dto.description,
@@ -24,18 +30,16 @@ export class ContentRepository extends BaseRepository {
         type: dto.type,
         visibility: dto.visibility,
 
-        // TODO: Replace with authenticated user id
-        userId: 'SYSTEM',
-
         folderId: dto.folderId ?? null,
       },
     });
   }
 
-  async findById(id: string): Promise<Content> {
-    const content = await this.prisma.content.findUnique({
+  async findById(userId: string, id: string): Promise<Content> {
+    const content = await this.prisma.content.findFirst({
       where: {
         id,
+        userId,
       },
     });
 
@@ -52,7 +56,13 @@ export class ContentRepository extends BaseRepository {
     });
   }
 
-  async update(id: string, dto: UpdateContentDto): Promise<Content> {
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateContentDto,
+  ): Promise<Content> {
+    await this.findById(userId, id);
+
     return this.prisma.content.update({
       where: {
         id,
@@ -67,7 +77,9 @@ export class ContentRepository extends BaseRepository {
     });
   }
 
-  async remove(id: string): Promise<Content> {
+  async remove(userId: string, id: string): Promise<Content> {
+    await this.findById(userId, id);
+
     return this.prisma.content.delete({
       where: {
         id,

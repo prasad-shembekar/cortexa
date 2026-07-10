@@ -8,29 +8,39 @@ import { CreateContentDto } from './dto/create-content.dto';
 import { QueryContentDto } from './dto/query-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
 
+import { IdService } from '../../common/id';
+
 @Injectable()
 export class ContentService {
   constructor(
     private readonly contentRepository: ContentRepository,
 
+    private readonly idService: IdService,
+
     @Inject(WINSTON_MODULE_PROVIDER)
     private readonly logger: Logger,
   ) {}
 
-  async create(dto: CreateContentDto) {
-    this.logger.info('Creating content');
+  async create(userId: string, dto: CreateContentDto) {
+    this.logger.info(`Creating content for user ${userId}`);
 
-    return this.contentRepository.create(dto);
+    return this.contentRepository.create(
+      this.idService.generate(),
+      userId,
+      dto,
+    );
   }
 
-  async findAll(query: QueryContentDto) {
-    this.logger.info('Fetching content list');
+  async findAll(userId: string, query: QueryContentDto) {
+    this.logger.info(`Fetching content list for user ${userId}`);
 
     const { page, limit, search, type, visibility, sortBy, order } = query;
 
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ContentWhereInput = {};
+    const where: Prisma.ContentWhereInput = {
+      userId,
+    };
 
     if (search) {
       where.OR = [
@@ -80,25 +90,21 @@ export class ContentService {
     };
   }
 
-  async findOne(id: string) {
-    this.logger.info(`Fetching content ${id}`);
+  async findOne(userId: string, id: string) {
+    this.logger.info(`Fetching content ${id} for user ${userId}`);
 
-    return this.contentRepository.findById(id);
+    return this.contentRepository.findById(userId, id);
   }
 
-  async update(id: string, dto: UpdateContentDto) {
-    this.logger.info(`Updating content ${id}`);
+  async update(userId: string, id: string, dto: UpdateContentDto) {
+    this.logger.info(`Updating content ${id} for user ${userId}`);
 
-    await this.contentRepository.findById(id);
-
-    return this.contentRepository.update(id, dto);
+    return this.contentRepository.update(userId, id, dto);
   }
 
-  async remove(id: string) {
-    this.logger.warn(`Removing content ${id}`);
+  async remove(userId: string, id: string) {
+    this.logger.warn(`Removing content ${id} for user ${userId}`);
 
-    await this.contentRepository.findById(id);
-
-    return this.contentRepository.remove(id);
+    return this.contentRepository.remove(userId, id);
   }
 }
