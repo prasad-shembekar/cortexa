@@ -7,6 +7,10 @@ import configuration from './config/database.config';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { LoggerModule } from './common/logger/logger.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { IdModule } from './common/id';
+import { SecurityModule } from './common/security';
+import authConfiguration from './config/auth.config';
 
 @Module({
   imports: [
@@ -16,12 +20,15 @@ import { LoggerModule } from './common/logger/logger.module';
       expandVariables: true,
       envFilePath: '../../.env',
       validationSchema: envValidationSchema,
-      load: [configuration],
+      load: [configuration, authConfiguration],
     }),
     LoggerModule,
     PrismaModule,
     HealthModule,
     ContentModule,
+    AuthModule,
+    IdModule,
+    SecurityModule,
   ],
 })
 export class AppModule implements NestModule {

@@ -1,0 +1,89 @@
+import { Injectable } from '@nestjs/common';
+import { RefreshToken, User } from '@prisma/client';
+
+import { BaseRepository } from '../../common/database/base.repository';
+import { PrismaService } from '../../database/prisma/prisma.service';
+
+@Injectable()
+export class AuthRepository extends BaseRepository {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  async findUserByEmail(email: string): Promise<User | null> {
+    return this.prisma.user.findUnique({
+      where: {
+        email,
+      },
+    });
+  }
+
+  async findUserById(id: string): Promise<User> {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        id,
+      },
+    });
+
+    return this.throwIfNotFound(user, `User '${id}' not found`);
+  }
+
+  async createUser(data: {
+    id: string;
+    email: string;
+    displayName: string;
+    passwordHash: string;
+  }): Promise<User> {
+    return this.prisma.user.create({
+      data,
+    });
+  }
+
+  async createRefreshToken(data: {
+    id: string;
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+    device?: string;
+    ipAddress?: string;
+  }): Promise<RefreshToken> {
+    return this.prisma.refreshToken.create({
+      data,
+    });
+  }
+
+  async findRefreshToken(tokenHash: string) {
+    return this.prisma.refreshToken.findFirst({
+      where: {
+        tokenHash,
+        revokedAt: null,
+      },
+      include: {
+        user: true,
+      },
+    });
+  }
+
+  async revokeRefreshToken(id: string) {
+    return this.prisma.refreshToken.update({
+      where: {
+        id,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+  }
+
+  async revokeAllUserRefreshTokens(userId: string) {
+    return this.prisma.refreshToken.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+  }
+}
