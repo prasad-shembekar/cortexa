@@ -41,6 +41,7 @@ export class AuthRepository extends BaseRepository {
 
   async createRefreshToken(data: {
     id: string;
+    jti: string;
     userId: string;
     tokenHash: string;
     expiresAt: Date;
@@ -52,19 +53,27 @@ export class AuthRepository extends BaseRepository {
     });
   }
 
-  async findRefreshToken(tokenHash: string) {
-    return this.prisma.refreshToken.findFirst({
+  /**
+   * Returns all active refresh tokens for a user.
+   * Since refresh tokens are bcrypt-hashed, we cannot
+   * query by tokenHash directly.
+   */
+  async findActiveRefreshTokensByUser(userId: string): Promise<RefreshToken[]> {
+    return this.prisma.refreshToken.findMany({
       where: {
-        tokenHash,
+        userId,
         revokedAt: null,
+        expiresAt: {
+          gt: new Date(),
+        },
       },
-      include: {
-        user: true,
+      orderBy: {
+        createdAt: 'desc',
       },
     });
   }
 
-  async revokeRefreshToken(id: string) {
+  async revokeRefreshToken(id: string): Promise<RefreshToken> {
     return this.prisma.refreshToken.update({
       where: {
         id,
@@ -75,7 +84,7 @@ export class AuthRepository extends BaseRepository {
     });
   }
 
-  async revokeAllUserRefreshTokens(userId: string) {
+  async revokeAllUserRefreshTokens(userId: string): Promise<{ count: number }> {
     return this.prisma.refreshToken.updateMany({
       where: {
         userId,
@@ -83,6 +92,14 @@ export class AuthRepository extends BaseRepository {
       },
       data: {
         revokedAt: new Date(),
+      },
+    });
+  }
+
+  async findRefreshTokenByJti(jti: string): Promise<RefreshToken | null> {
+    return this.prisma.refreshToken.findUnique({
+      where: {
+        jti,
       },
     });
   }

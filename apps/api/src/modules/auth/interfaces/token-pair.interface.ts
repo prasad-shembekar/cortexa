@@ -3,5 +3,7 @@ export interface TokenPair {
 
   refreshToken: string;
 
+  refreshTokenJti: string;
+
   refreshTokenExpiresAt: Date;
 }

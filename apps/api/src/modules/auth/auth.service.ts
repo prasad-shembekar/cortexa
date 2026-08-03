@@ -1,9 +1,15 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 
 import { AuthRepository } from './auth.repository';
 
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { RefreshTokenDto } from './dto/refresh-token.dto';
+
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { TokenResponseDto } from './dto/token-response.dto';
 
@@ -50,30 +56,106 @@ export class AuthService {
       throw new BadRequestException('Invalid email or password');
     }
 
-    const passwordMatches = await this.passwordService.compare(
+    const matches = await this.passwordService.compare(
       dto.password,
       user.passwordHash,
     );
 
-    if (!passwordMatches) {
+    if (!matches) {
       throw new BadRequestException('Invalid email or password');
     }
 
+    return this.issueTokens(user.id, user.email);
+  }
+
+  async refresh(dto: RefreshTokenDto): Promise<TokenResponseDto> {
+    const payload = this.tokenService.verifyRefreshToken(dto.refreshToken);
+
+    if (!payload.jti) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const refreshToken = await this.repository.findRefreshTokenByJti(
+      payload.jti,
+    );
+
+    if (!refreshToken) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (refreshToken.revokedAt) {
+      throw new UnauthorizedException('Refresh token revoked');
+    }
+
+    if (refreshToken.expiresAt < new Date()) {
+      throw new UnauthorizedException('Refresh token expired');
+    }
+
+    const matches = await this.passwordService.compare(
+      dto.refreshToken,
+      refreshToken.tokenHash,
+    );
+
+    if (!matches) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    await this.repository.revokeRefreshToken(refreshToken.id);
+
+    return this.issueTokens(refreshToken.userId, payload.email);
+  }
+
+  private async issueTokens(
+    userId: string,
+    email: string,
+  ): Promise<TokenResponseDto> {
     const tokens = this.tokenService.issueTokenPair({
-      sub: user.id,
-      email: user.email,
+      sub: userId,
+      email,
     });
 
     await this.repository.createRefreshToken({
       id: this.idService.generate(),
-      userId: user.id,
+
+      jti: tokens.refreshTokenJti,
+
+      userId,
+
       tokenHash: await this.passwordService.hash(tokens.refreshToken),
+
       expiresAt: tokens.refreshTokenExpiresAt,
     });
 
     return {
       accessToken: tokens.accessToken,
+
       refreshToken: tokens.refreshToken,
     };
+  }
+
+  async logout(dto: RefreshTokenDto): Promise<void> {
+    const payload = this.tokenService.verifyRefreshToken(dto.refreshToken);
+
+    if (!payload.jti) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const refreshToken = await this.repository.findRefreshTokenByJti(
+      payload.jti,
+    );
+
+    if (!refreshToken) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (refreshToken.revokedAt) {
+      return;
+    }
+
+    await this.repository.revokeRefreshToken(refreshToken.id);
+  }
+
+  async logoutAll(userId: string): Promise<void> {
+    await this.repository.revokeAllUserRefreshTokens(userId);
   }
 }
