@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { IdModule } from './common/id';
 import { SecurityModule } from './common/security';
 import authConfiguration from './config/auth.config';
+import { FolderModule } from './modules/folder/folder.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import authConfiguration from './config/auth.config';
     AuthModule,
     IdModule,
     SecurityModule,
+    FolderModule,
   ],
 })
 export class AppModule implements NestModule {

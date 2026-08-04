@@ -7,8 +7,8 @@ datasource db {
 }
 
 model User {
-  id           String  @id
-  email        String  @unique
+  id           String @id
+  email        String @unique
   passwordHash String
   displayName  String
   avatarUrl    String?
@@ -21,12 +21,12 @@ model User {
   locale   String @default("en-IN")
   theme    String @default("system")
 
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   deletedAt DateTime?
 
-  contents      Content[]
   folders       Folder[]
+  contents      Content[]
   refreshTokens RefreshToken[]
   tags          Tag[]
 
@@ -37,56 +37,85 @@ model Folder {
   id String @id
 
   userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   parentFolderId String?
-  parentFolder   Folder?  @relation("FolderHierarchy", fields: [parentFolderId], references: [id])
-  children       Folder[] @relation("FolderHierarchy")
+  parentFolder Folder? @relation("FolderHierarchy", fields: [parentFolderId], references: [id])
 
-  name  String
-  icon  String?
+  children Folder[] @relation("FolderHierarchy")
+
+  name String
+
+  slug String?
+
+  description String?
+
+  icon String?
+
   color String?
 
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  sortOrder Int @default(0)
+
+  isFavorite Boolean @default(false)
+
+  isArchived Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   deletedAt DateTime?
 
   contents Content[]
 
   @@unique([userId, parentFolderId, name])
+
   @@index([userId])
   @@index([parentFolderId])
   @@index([deletedAt])
+  @@index([isArchived])
+  @@index([isFavorite])
 }
 
 model Content {
   id String @id
 
   userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   folderId String?
-  folder   Folder? @relation(fields: [folderId], references: [id])
+  folder Folder? @relation(fields: [folderId], references: [id])
 
-  title       String
+  title String
+
   description String?
 
-  type       ContentType @default(NOTE)
-  visibility Visibility  @default(PRIVATE)
+  type ContentType @default(NOTE)
 
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  visibility Visibility @default(PRIVATE)
+
+  favorite Boolean @default(false)
+
+  createdBy String?
+
+  updatedBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   archivedAt DateTime?
-  deletedAt  DateTime?
 
-  blocks      ContentBlock[]
+  deletedAt DateTime?
+
+  blocks ContentBlock[]
+
   attachments Attachment[]
-  tags        ContentTag[]
+
+  tags ContentTag[]
 
   @@index([userId])
   @@index([folderId])
   @@index([type])
   @@index([visibility])
+  @@index([favorite])
   @@index([archivedAt])
   @@index([deletedAt])
   @@index([userId, createdAt])
@@ -96,11 +125,12 @@ model ContentBlock {
   id String @id
 
   contentId String
-  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
 
   parentBlockId String?
-  parentBlock   ContentBlock?  @relation("BlockHierarchy", fields: [parentBlockId], references: [id])
-  children      ContentBlock[] @relation("BlockHierarchy")
+  parentBlock ContentBlock? @relation("BlockHierarchy", fields: [parentBlockId], references: [id])
+
+  children ContentBlock[] @relation("BlockHierarchy")
 
   type BlockType
 
@@ -111,11 +141,15 @@ model ContentBlock {
   data Json
 
   createdAt DateTime @default(now())
+
   updatedAt DateTime @updatedAt
 
   @@unique([contentId, sortOrder])
+
   @@index([contentId])
+
   @@index([parentBlockId])
+
   @@index([contentId, sortOrder])
 }
 
@@ -123,14 +157,17 @@ model Attachment {
   id String @id
 
   contentId String
-  content   Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
 
   storageProvider StorageProvider
 
   originalFileName String
-  extension        String
+
+  extension String
 
   path String
+
+  thumbnailPath String?
 
   mimeType String
 
@@ -138,7 +175,10 @@ model Attachment {
 
   checksum String?
 
+  metadata Json?
+
   createdAt DateTime @default(now())
+
   updatedAt DateTime @updatedAt
 
   @@index([contentId])
@@ -148,46 +188,62 @@ model Tag {
   id String @id
 
   userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   name String
 
   color String?
 
   createdAt DateTime @default(now())
+
   updatedAt DateTime @updatedAt
 
   contents ContentTag[]
 
   @@unique([userId, name])
+
   @@index([userId])
 }
 
 model ContentTag {
   contentId String
-  tagId     String
+
+  tagId String
 
   content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  tag Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([contentId, tagId])
 }
 
 model RefreshToken {
-  id         String   @id
-  jti        String   @unique
-  userId     String
-  tokenHash  String
-  userAgent  String?
-  ipAddress  String?
-  expiresAt  DateTime
-  revokedAt  DateTime?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id String @id
+
+  jti String @unique
+
+  userId String
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  tokenHash String
+
+  deviceName String?
+
+  userAgent String?
+
+  ipAddress String?
+
+  expiresAt DateTime
+
+  revokedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
   @@index([userId])
+
   @@index([expiresAt])
 }
 
