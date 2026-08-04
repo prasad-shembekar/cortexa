@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -51,16 +52,42 @@ export class QueryContentDto {
   visibility?: Visibility;
 
   @ApiPropertyOptional({
+    description: 'Filter by folder id',
+    example: '01KZABCDEFG123456789',
+  })
+  @IsOptional()
+  @IsString()
+  folderId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter favorite content',
+    example: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  favorite?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Filter archived content',
+    example: false,
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  archived?: boolean;
+
+  @ApiPropertyOptional({
     enum: ['title', 'createdAt', 'updatedAt'],
   })
   @IsOptional()
   @IsIn(['title', 'createdAt', 'updatedAt'])
-  sortBy = 'createdAt';
+  sortBy: 'title' | 'createdAt' | 'updatedAt' = 'createdAt';
 
   @ApiPropertyOptional({
     enum: ['asc', 'desc'],
   })
   @IsOptional()
   @IsIn(['asc', 'desc'])
-  order = 'desc';
+  order: 'asc' | 'desc' = 'desc';
 }

@@ -11,22 +11,22 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export class FirstBlockDto {
-  @ApiProperty({
-    enum: BlockType,
-    example: BlockType.PARAGRAPH,
-  })
-  @IsEnum(BlockType)
-  type!: BlockType;
+// export class FirstBlockDto {
+//   @ApiProperty({
+//     enum: BlockType,
+//     example: BlockType.PARAGRAPH,
+//   })
+//   @IsEnum(BlockType)
+//   type!: BlockType;
 
-  @ApiProperty({
-    example: {
-      text: 'Hello Information OS',
-    },
-  })
-  @IsObject()
-  data!: Record<string, unknown>;
-}
+//   @ApiProperty({
+//     example: {
+//       text: 'Hello Information OS',
+//     },
+//   })
+//   @IsObject()
+//   data!: Record<string, unknown>;
+// }
 
 export class CreateContentDto {
   @ApiProperty({
@@ -55,13 +55,12 @@ export class CreateContentDto {
   @IsEnum(Visibility)
   visibility!: Visibility;
 
-  @ApiProperty({
-    type: FirstBlockDto,
-  })
+  // @ApiProperty({
+  //   type: FirstBlockDto,
+  // })
   @ValidateNested()
-  @Type(() => FirstBlockDto)
-  firstBlock!: FirstBlockDto;
-
+  // @Type(() => FirstBlockDto)
+  // firstBlock!: FirstBlockDto;
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

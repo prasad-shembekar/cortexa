@@ -34,12 +34,24 @@ export class ContentService {
   async findAll(userId: string, query: QueryContentDto) {
     this.logger.info(`Fetching content list for user ${userId}`);
 
-    const { page, limit, search, type, visibility, sortBy, order } = query;
+    const {
+      page,
+      limit,
+      search,
+      type,
+      visibility,
+      folderId,
+      favorite,
+      archived,
+      sortBy,
+      order,
+    } = query;
 
     const skip = (page - 1) * limit;
 
     const where: Prisma.ContentWhereInput = {
       userId,
+      deletedAt: null,
     };
 
     if (search) {
@@ -65,6 +77,24 @@ export class ContentService {
 
     if (visibility) {
       where.visibility = visibility;
+    }
+
+    if (folderId) {
+      where.folderId = folderId;
+    }
+
+    if (favorite !== undefined) {
+      where.favorite = favorite;
+    }
+
+    if (archived === true) {
+      where.archivedAt = {
+        not: null,
+      };
+    }
+
+    if (archived === false) {
+      where.archivedAt = null;
     }
 
     const [data, total] = await Promise.all([
@@ -95,7 +125,6 @@ export class ContentService {
 
     return this.contentRepository.findById(userId, id);
   }
-
   async update(userId: string, id: string, dto: UpdateContentDto) {
     this.logger.info(`Updating content ${id} for user ${userId}`);
 
@@ -103,8 +132,44 @@ export class ContentService {
   }
 
   async remove(userId: string, id: string) {
-    this.logger.warn(`Removing content ${id} for user ${userId}`);
+    this.logger.warn(`Soft deleting content ${id} for user ${userId}`);
 
     return this.contentRepository.remove(userId, id);
+  }
+
+  async archive(userId: string, id: string) {
+    this.logger.info(`Archiving content ${id} for user ${userId}`);
+
+    return this.contentRepository.archive(userId, id);
+  }
+
+  async restore(userId: string, id: string) {
+    this.logger.info(`Restoring content ${id} for user ${userId}`);
+
+    return this.contentRepository.restore(userId, id);
+  }
+
+  async favorite(userId: string, id: string) {
+    this.logger.info(`Toggling favorite for content ${id} for user ${userId}`);
+
+    return this.contentRepository.favorite(userId, id);
+  }
+
+  async move(userId: string, id: string, folderId: string | null) {
+    this.logger.info(
+      `Moving content ${id} to folder ${folderId} for user ${userId}`,
+    );
+
+    return this.contentRepository.move(userId, id, folderId);
+  }
+
+  async duplicate(userId: string, id: string) {
+    this.logger.info(`Duplicating content ${id} for user ${userId}`);
+
+    return this.contentRepository.duplicate(
+      id,
+      userId,
+      this.idService.generate(),
+    );
   }
 }

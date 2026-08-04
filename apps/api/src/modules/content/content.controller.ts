@@ -23,6 +23,7 @@ import { ContentService } from './content.service';
 import { CreateContentDto } from './dto/create-content.dto';
 import { QueryContentDto } from './dto/query-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
+import { MoveContentDto } from './dto/move-content.dto';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -44,7 +45,6 @@ export class ContentController {
   })
   @ApiResponse({
     status: 201,
-    description: 'Content created successfully.',
   })
   create(@CurrentUser() user: JwtPayload, @Body() dto: CreateContentDto) {
     return this.contentService.create(user.sub, dto);
@@ -53,10 +53,6 @@ export class ContentController {
   @Get()
   @ApiOperation({
     summary: 'Retrieve paginated content',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Content retrieved successfully.',
   })
   findAll(@CurrentUser() user: JwtPayload, @Query() query: QueryContentDto) {
     return this.contentService.findAll(user.sub, query);
@@ -68,7 +64,6 @@ export class ContentController {
   })
   @ApiParam({
     name: 'id',
-    example: '01JABCDEFGH123456789',
   })
   findOne(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.contentService.findOne(user.sub, id);
@@ -88,9 +83,53 @@ export class ContentController {
 
   @Delete(':id')
   @ApiOperation({
-    summary: 'Delete content',
+    summary: 'Soft delete content',
   })
   remove(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.contentService.remove(user.sub, id);
+  }
+
+  @Post(':id/archive')
+  @ApiOperation({
+    summary: 'Archive content',
+  })
+  archive(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.contentService.archive(user.sub, id);
+  }
+
+  @Post(':id/restore')
+  @ApiOperation({
+    summary: 'Restore archived content',
+  })
+  restore(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.contentService.restore(user.sub, id);
+  }
+
+  @Post(':id/favorite')
+  @ApiOperation({
+    summary: 'Toggle favorite',
+  })
+  favorite(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.contentService.favorite(user.sub, id);
+  }
+
+  @Post(':id/duplicate')
+  @ApiOperation({
+    summary: 'Duplicate content',
+  })
+  duplicate(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.contentService.duplicate(user.sub, id);
+  }
+
+  @Patch(':id/move')
+  @ApiOperation({
+    summary: 'Move content',
+  })
+  move(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: MoveContentDto,
+  ) {
+    return this.contentService.move(user.sub, id, dto.folderId ?? null);
   }
 }

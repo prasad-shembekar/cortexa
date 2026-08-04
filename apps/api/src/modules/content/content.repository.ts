@@ -80,9 +80,96 @@ export class ContentRepository extends BaseRepository {
   async remove(userId: string, id: string): Promise<Content> {
     await this.findById(userId, id);
 
-    return this.prisma.content.delete({
+    return this.prisma.content.update({
       where: {
         id,
+      },
+      data: {
+        deletedAt: new Date(),
+      },
+    });
+  }
+
+  async archive(userId: string, id: string): Promise<Content> {
+    await this.findById(userId, id);
+
+    return this.prisma.content.update({
+      where: {
+        id,
+      },
+      data: {
+        archivedAt: new Date(),
+      },
+    });
+  }
+
+  async restore(userId: string, id: string): Promise<Content> {
+    await this.findById(userId, id);
+
+    return this.prisma.content.update({
+      where: {
+        id,
+      },
+      data: {
+        archivedAt: null,
+      },
+    });
+  }
+
+  async favorite(userId: string, id: string): Promise<Content> {
+    const content = await this.findById(userId, id);
+
+    return this.prisma.content.update({
+      where: {
+        id,
+      },
+      data: {
+        favorite: !content.favorite,
+      },
+    });
+  }
+
+  async move(
+    userId: string,
+    id: string,
+    folderId: string | null,
+  ): Promise<Content> {
+    await this.findById(userId, id);
+
+    return this.prisma.content.update({
+      where: {
+        id,
+      },
+      data: {
+        folderId,
+      },
+    });
+  }
+
+  async duplicate(id: string, userId: string, newId: string): Promise<Content> {
+    const content = await this.findById(userId, id);
+
+    return this.prisma.content.create({
+      data: {
+        id: newId,
+
+        userId,
+
+        folderId: content.folderId,
+
+        title: `${content.title} (Copy)`,
+
+        description: content.description,
+
+        type: content.type,
+
+        visibility: content.visibility,
+
+        favorite: false,
+
+        createdBy: content.createdBy,
+
+        updatedBy: content.updatedBy,
       },
     });
   }
