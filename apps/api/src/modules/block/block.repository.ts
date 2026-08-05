@@ -1,0 +1,287 @@
+import { Injectable } from '@nestjs/common';
+import { Content, ContentBlock, Prisma } from '@prisma/client';
+
+import { BaseRepository } from '../../common/database/base.repository';
+import { PrismaService } from '../../database/prisma/prisma.service';
+
+import { CreateBlockDto } from './dto/create-block.dto';
+import { MoveBlockDto } from './dto/move-block.dto';
+import { ReorderBlockDto } from './dto/reorder-block.dto';
+import { UpdateBlockDto } from './dto/update-block.dto';
+
+@Injectable()
+export class BlockRepository extends BaseRepository {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  /**
+   * Create a block for content owned by a user.
+   */
+  async create(
+    userId: string,
+    id: string,
+    dto: CreateBlockDto,
+  ): Promise<ContentBlock> {
+    await this.findContentByIdForUser(userId, dto.contentId);
+
+    return this.prisma.contentBlock.create({
+      data: {
+        id,
+        contentId: dto.contentId,
+        parentBlockId: dto.parentBlockId ?? null,
+        type: dto.type,
+        sortOrder: dto.sortOrder,
+        data: dto.data as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  /**
+   * Find a block by id.
+   */
+  async findById(id: string): Promise<ContentBlock> {
+    const block = await this.prisma.contentBlock.findUnique({
+      where: {
+        id,
+      },
+    });
+
+    return this.throwIfNotFound(block, `Block '${id}' not found`);
+  }
+
+  /**
+   * Find a block by id and owner.
+   */
+  async findByIdForUser(
+    userId: string,
+    blockId: string,
+  ): Promise<ContentBlock> {
+    const block = await this.prisma.contentBlock.findFirst({
+      where: {
+        id: blockId,
+        content: {
+          userId,
+        },
+      },
+    });
+
+    return this.throwIfNotFound(block, `Block '${blockId}' not found`);
+  }
+
+  /**
+   * Find blocks for content.
+   */
+  async findByContent(contentId: string): Promise<ContentBlock[]> {
+    return this.prisma.contentBlock.findMany({
+      where: {
+        contentId,
+      },
+      orderBy: {
+        sortOrder: 'asc',
+      },
+    });
+  }
+
+  /**
+   * Find blocks for content owned by a user.
+   */
+  async findByContentForUser(
+    userId: string,
+    contentId: string,
+  ): Promise<ContentBlock[]> {
+    await this.findContentByIdForUser(userId, contentId);
+
+    return this.prisma.contentBlock.findMany({
+      where: {
+        contentId,
+        content: {
+          userId,
+        },
+      },
+      orderBy: {
+        sortOrder: 'asc',
+      },
+    });
+  }
+
+  /**
+   * Check whether a block exists.
+   */
+  async exists(id: string): Promise<boolean> {
+    const count = await this.prisma.contentBlock.count({
+      where: {
+        id,
+      },
+    });
+
+    return count > 0;
+  }
+
+  /**
+   * Update a block owned by a user.
+   */
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateBlockDto,
+  ): Promise<ContentBlock> {
+    await this.findByIdForUser(userId, id);
+
+    return this.prisma.contentBlock.update({
+      where: {
+        id,
+      },
+      data: {
+        parentBlockId:
+          dto.parentBlockId === undefined ? undefined : dto.parentBlockId,
+        type: dto.type,
+        sortOrder: dto.sortOrder,
+        data: dto.data as Prisma.InputJsonValue | undefined,
+      },
+    });
+  }
+
+  /**
+   * Delete a block owned by a user.
+   */
+  async delete(userId: string, id: string): Promise<ContentBlock> {
+    await this.findByIdForUser(userId, id);
+
+    return this.prisma.contentBlock.delete({
+      where: {
+        id,
+      },
+    });
+  }
+
+  /**
+   * Move a block owned by a user.
+   */
+  async move(
+    userId: string,
+    id: string,
+    dto: MoveBlockDto,
+  ): Promise<ContentBlock> {
+    await this.findByIdForUser(userId, id);
+
+    return this.prisma.contentBlock.update({
+      where: {
+        id,
+      },
+      data: {
+        parentBlockId: dto.parentBlockId ?? null,
+        sortOrder: dto.sortOrder,
+      },
+    });
+  }
+
+  /**
+   * Duplicate a block owned by a user.
+   */
+  async duplicate(
+    userId: string,
+    id: string,
+    newId: string,
+  ): Promise<ContentBlock> {
+    const block = await this.findByIdForUser(userId, id);
+
+    const maxOrder = await this.prisma.contentBlock.aggregate({
+      where: {
+        contentId: block.contentId,
+      },
+      _max: {
+        sortOrder: true,
+      },
+    });
+
+    return this.prisma.contentBlock.create({
+      data: {
+        id: newId,
+
+        contentId: block.contentId,
+
+        parentBlockId: block.parentBlockId,
+
+        type: block.type,
+
+        sortOrder: (maxOrder._max.sortOrder ?? -1) + 1,
+
+        collapsed: block.collapsed,
+
+        data: block.data as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  /**
+   * Collapse a block owned by a user.
+   */
+  async collapse(userId: string, id: string): Promise<ContentBlock> {
+    await this.findByIdForUser(userId, id);
+
+    return this.prisma.contentBlock.update({
+      where: {
+        id,
+      },
+      data: {
+        collapsed: true,
+      },
+    });
+  }
+
+  /**
+   * Expand a block owned by a user.
+   */
+  async expand(userId: string, id: string): Promise<ContentBlock> {
+    await this.findByIdForUser(userId, id);
+
+    return this.prisma.contentBlock.update({
+      where: {
+        id,
+      },
+      data: {
+        collapsed: false,
+      },
+    });
+  }
+
+  /**
+   * Reorder blocks owned by a user.
+   */
+  async reorder(userId: string, dto: ReorderBlockDto): Promise<ContentBlock[]> {
+    await Promise.all(
+      dto.blocks.map((block) => this.findByIdForUser(userId, block.id)),
+    );
+
+    return this.prisma.$transaction(
+      dto.blocks.map((block) =>
+        this.prisma.contentBlock.update({
+          where: {
+            id: block.id,
+          },
+          data: {
+            sortOrder: block.sortOrder,
+          },
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Find content owned by a user.
+   */
+  private async findContentByIdForUser(
+    userId: string,
+    contentId: string,
+  ): Promise<Content> {
+    const content = await this.prisma.content.findFirst({
+      where: {
+        id: contentId,
+        userId,
+      },
+    });
+
+    return this.throwIfNotFound(content, `Content '${contentId}' not found`);
+  }
+}
