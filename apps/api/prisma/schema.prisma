@@ -279,6 +279,7 @@ enum BlockType {
 
 enum StorageProvider {
   LOCAL
+  CLOUDFLARE_R2
   CLOUDINARY
   AZURE_BLOB
   AWS_S3

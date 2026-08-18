@@ -1,0 +1,158 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { Attachment } from '@prisma/client';
+
+import { FileInterceptor } from '@nestjs/platform-express';
+
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
+
+import { AttachmentService } from './attachment.service';
+import { CreateAttachmentDto } from './dto/create-attachment.dto';
+import { QueryAttachmentDto } from './dto/query-attachment.dto';
+import { UpdateAttachmentDto } from './dto/update-attachment.dto';
+import { UploadAttachmentDto } from './dto/upload-attachment.dto';
+
+@ApiTags('Attachments')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller({
+  path: 'attachments',
+  version: '1',
+})
+export class AttachmentController {
+  constructor(private readonly attachmentService: AttachmentService) {}
+
+  @Post()
+  @ApiOperation({
+    summary: 'Create attachment',
+  })
+  @ApiResponse({
+    status: 201,
+  })
+  create(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateAttachmentDto,
+  ): Promise<Attachment> {
+    return this.attachmentService.create(user.sub, dto);
+  }
+
+  @Post('upload')
+  @ApiOperation({
+    summary: 'Upload attachment to Cloudflare R2',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file', 'contentId'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+        contentId: {
+          type: 'string',
+          example: '01KZABCDEFG123456789',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Attachment uploaded successfully',
+  })
+  @UseInterceptors(FileInterceptor('file'))
+  upload(
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile() file: Express.Multer.File,
+    @Body() dto: UploadAttachmentDto,
+  ): Promise<Attachment> {
+    return this.attachmentService.upload(user.sub, file, dto);
+  }
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Retrieve attachment by id',
+  })
+  @ApiParam({
+    name: 'id',
+  })
+  findOne(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+  ): Promise<Attachment> {
+    return this.attachmentService.findOne(user.sub, id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({
+    summary: 'Update attachment',
+  })
+  update(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: UpdateAttachmentDto,
+  ): Promise<Attachment> {
+    return this.attachmentService.update(user.sub, id, dto);
+  }
+
+  @Delete(':id')
+  @ApiOperation({
+    summary: 'Delete attachment',
+  })
+  delete(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+  ): Promise<Attachment> {
+    return this.attachmentService.delete(user.sub, id);
+  }
+}
+
+@ApiTags('Attachments')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller({
+  path: 'content',
+  version: '1',
+})
+export class ContentAttachmentsController {
+  constructor(private readonly attachmentService: AttachmentService) {}
+
+  @Get(':contentId/attachments')
+  @ApiOperation({
+    summary: 'Retrieve content attachments',
+  })
+  @ApiParam({
+    name: 'contentId',
+  })
+  findByContent(
+    @CurrentUser() user: JwtPayload,
+    @Param('contentId') contentId: string,
+    @Query() query: QueryAttachmentDto,
+  ): Promise<Attachment[]> {
+    return this.attachmentService.findByContent(user.sub, contentId, query);
+  }
+}
