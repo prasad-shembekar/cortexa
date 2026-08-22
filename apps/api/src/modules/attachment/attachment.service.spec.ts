@@ -1,0 +1,330 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException } from '@nestjs/common';
+import { StorageProvider } from '@prisma/client';
+
+import { AttachmentService } from './attachment.service';
+import { AttachmentRepository } from './attachment.repository';
+
+import { IdService } from '../../common/id';
+import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
+import { SearchIndexService } from '../search/search-index.service';
+
+import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
+
+describe('AttachmentService', () => {
+  let service: AttachmentService;
+
+  const attachmentRepository = {
+    create: jest.fn(),
+    createUploaded: jest.fn(),
+    findByIdForUser: jest.fn(),
+    findByContentForUser: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  };
+
+  const idService = {
+    generate: jest.fn(),
+  };
+
+  const cloudflareR2Service = {
+    upload: jest.fn(),
+    delete: jest.fn(),
+  };
+
+  const searchIndexService = {
+    indexAttachment: jest.fn(),
+    deleteAttachment: jest.fn(),
+  };
+
+  const logger = {
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AttachmentService,
+        {
+          provide: AttachmentRepository,
+          useValue: attachmentRepository,
+        },
+        {
+          provide: IdService,
+          useValue: idService,
+        },
+        {
+          provide: CloudflareR2Service,
+          useValue: cloudflareR2Service,
+        },
+        {
+          provide: SearchIndexService,
+          useValue: searchIndexService,
+        },
+        {
+          provide: WINSTON_MODULE_PROVIDER,
+          useValue: logger,
+        },
+      ],
+    }).compile();
+
+    service = module.get<AttachmentService>(AttachmentService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('create', () => {
+    it('should create and index attachment', async () => {
+      const userId = 'user-1';
+      const attachmentId = 'attachment-1';
+
+      const dto = {
+        contentId: 'content-1',
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        originalFileName: 'resume.pdf',
+        extension: 'pdf',
+        path: 'attachments/resume.pdf',
+        mimeType: 'application/pdf',
+        size: 1000,
+      } as any;
+
+      const attachment = {
+        id: attachmentId,
+        contentId: dto.contentId,
+        originalFileName: dto.originalFileName,
+      };
+
+      idService.generate.mockReturnValue(attachmentId);
+      attachmentRepository.create.mockResolvedValue(attachment);
+
+      const result = await service.create(userId, dto);
+
+      expect(idService.generate).toHaveBeenCalledTimes(1);
+
+      expect(attachmentRepository.create).toHaveBeenCalledWith(
+        userId,
+        attachmentId,
+        dto,
+      );
+
+      expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
+        attachment,
+      );
+
+      expect(result).toEqual(attachment);
+    });
+  });
+
+  describe('upload', () => {
+    it('should upload file, persist metadata, and index attachment', async () => {
+      const userId = 'user-1';
+      const contentId = 'content-1';
+      const attachmentId = 'attachment-1';
+
+      const file = {
+        originalname: 'resume.PDF',
+        mimetype: 'application/pdf',
+        size: 1234,
+        buffer: Buffer.from('test'),
+      } as Express.Multer.File;
+
+      const dto = {
+        contentId,
+      } as any;
+
+      const attachment = {
+        id: attachmentId,
+        contentId,
+        originalFileName: 'resume.PDF',
+        extension: 'pdf',
+        path: `attachments/${userId}/${contentId}/${attachmentId}.pdf`,
+        mimeType: 'application/pdf',
+        size: 1234,
+      };
+
+      idService.generate.mockReturnValue(attachmentId);
+
+      cloudflareR2Service.upload.mockResolvedValue(undefined);
+
+      attachmentRepository.createUploaded.mockResolvedValue(attachment);
+
+      const result = await service.upload(userId, file, dto);
+
+      expect(idService.generate).toHaveBeenCalledTimes(1);
+
+      expect(cloudflareR2Service.upload).toHaveBeenCalledWith(
+        `attachments/${userId}/${contentId}/${attachmentId}.pdf`,
+        file.buffer,
+        file.mimetype,
+      );
+
+      expect(attachmentRepository.createUploaded).toHaveBeenCalledWith(
+        userId,
+        attachmentId,
+        expect.objectContaining({
+          contentId,
+          storageProvider: StorageProvider.CLOUDFLARE_R2,
+          originalFileName: 'resume.PDF',
+          extension: 'pdf',
+          path: `attachments/${userId}/${contentId}/${attachmentId}.pdf`,
+          mimeType: 'application/pdf',
+          size: 1234,
+          metadata: {
+            uploadedBy: userId,
+          },
+        }),
+      );
+
+      expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
+        attachment,
+      );
+
+      expect(result).toEqual(attachment);
+    });
+
+    it('should reject upload when file is missing', async () => {
+      await expect(
+        service.upload(
+          'user-1',
+          undefined as unknown as Express.Multer.File,
+          {
+            contentId: 'content-1',
+          } as any,
+        ),
+      ).rejects.toThrow(new BadRequestException('File is required'));
+
+      expect(cloudflareR2Service.upload).not.toHaveBeenCalled();
+      expect(attachmentRepository.createUploaded).not.toHaveBeenCalled();
+    });
+
+    it('should reject upload when content id is missing', async () => {
+      const file = {
+        originalname: 'resume.pdf',
+        mimetype: 'application/pdf',
+        size: 100,
+        buffer: Buffer.from('test'),
+      } as Express.Multer.File;
+
+      await expect(service.upload('user-1', file, {} as any)).rejects.toThrow(
+        new BadRequestException('Content id is required'),
+      );
+
+      expect(cloudflareR2Service.upload).not.toHaveBeenCalled();
+      expect(attachmentRepository.createUploaded).not.toHaveBeenCalled();
+    });
+
+    it('should delete uploaded object when persistence fails', async () => {
+      const userId = 'user-1';
+      const contentId = 'content-1';
+      const attachmentId = 'attachment-1';
+
+      const file = {
+        originalname: 'resume.pdf',
+        mimetype: 'application/pdf',
+        size: 100,
+        buffer: Buffer.from('test'),
+      } as Express.Multer.File;
+
+      const storageKey = `attachments/${userId}/${contentId}/${attachmentId}.pdf`;
+
+      idService.generate.mockReturnValue(attachmentId);
+
+      cloudflareR2Service.upload.mockResolvedValue(undefined);
+
+      const error = new Error('Database failure');
+
+      attachmentRepository.createUploaded.mockRejectedValue(error);
+
+      await expect(
+        service.upload(userId, file, {
+          contentId,
+        } as any),
+      ).rejects.toThrow(error);
+
+      expect(cloudflareR2Service.delete).toHaveBeenCalledWith(storageKey);
+
+      expect(searchIndexService.indexAttachment).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('update', () => {
+    it('should update and re-index attachment', async () => {
+      const userId = 'user-1';
+      const attachmentId = 'attachment-1';
+
+      const dto = {
+        originalFileName: 'updated-resume.pdf',
+      } as any;
+
+      const attachment = {
+        id: attachmentId,
+        originalFileName: 'updated-resume.pdf',
+      };
+
+      attachmentRepository.update.mockResolvedValue(attachment);
+
+      const result = await service.update(userId, attachmentId, dto);
+
+      expect(attachmentRepository.update).toHaveBeenCalledWith(
+        userId,
+        attachmentId,
+        dto,
+      );
+
+      expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
+        attachment,
+      );
+
+      expect(result).toEqual(attachment);
+    });
+  });
+
+  describe('delete', () => {
+    it('should delete R2 object, database record, and search index', async () => {
+      const userId = 'user-1';
+      const attachmentId = 'attachment-1';
+
+      const attachment = {
+        id: attachmentId,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        path: 'attachments/user-1/content-1/attachment-1.pdf',
+      };
+
+      const deletedAttachment = {
+        ...attachment,
+      };
+
+      attachmentRepository.findByIdForUser.mockResolvedValue(attachment);
+
+      cloudflareR2Service.delete.mockResolvedValue(undefined);
+
+      attachmentRepository.delete.mockResolvedValue(deletedAttachment);
+
+      const result = await service.delete(userId, attachmentId);
+
+      expect(attachmentRepository.findByIdForUser).toHaveBeenCalledWith(
+        userId,
+        attachmentId,
+      );
+
+      expect(cloudflareR2Service.delete).toHaveBeenCalledWith(attachment.path);
+
+      expect(attachmentRepository.delete).toHaveBeenCalledWith(
+        userId,
+        attachmentId,
+      );
+
+      expect(searchIndexService.deleteAttachment).toHaveBeenCalledWith(
+        attachmentId,
+      );
+
+      expect(result).toEqual(deletedAttachment);
+    });
+  });
+});

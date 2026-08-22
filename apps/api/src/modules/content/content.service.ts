@@ -3,12 +3,13 @@ import { Prisma } from '@prisma/client';
 import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
 import { Logger } from 'winston';
 
+import { IdService } from '../../common/id';
+import { SearchIndexService } from '../search/search-index.service';
+
 import { ContentRepository } from './content.repository';
 import { CreateContentDto } from './dto/create-content.dto';
 import { QueryContentDto } from './dto/query-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
-
-import { IdService } from '../../common/id';
 
 @Injectable()
 export class ContentService {
@@ -17,6 +18,8 @@ export class ContentService {
 
     private readonly idService: IdService,
 
+    private readonly searchIndexService: SearchIndexService,
+
     @Inject(WINSTON_MODULE_PROVIDER)
     private readonly logger: Logger,
   ) {}
@@ -24,11 +27,15 @@ export class ContentService {
   async create(userId: string, dto: CreateContentDto) {
     this.logger.info(`Creating content for user ${userId}`);
 
-    return this.contentRepository.create(
+    const content = await this.contentRepository.create(
       this.idService.generate(),
       userId,
       dto,
     );
+
+    await this.searchIndexService.indexContent(content);
+
+    return content;
   }
 
   async findAll(userId: string, query: QueryContentDto) {
@@ -125,34 +132,55 @@ export class ContentService {
 
     return this.contentRepository.findById(userId, id);
   }
+
   async update(userId: string, id: string, dto: UpdateContentDto) {
     this.logger.info(`Updating content ${id} for user ${userId}`);
 
-    return this.contentRepository.update(userId, id, dto);
+    const content = await this.contentRepository.update(userId, id, dto);
+
+    await this.searchIndexService.indexContent(content);
+
+    return content;
   }
 
   async remove(userId: string, id: string) {
     this.logger.warn(`Soft deleting content ${id} for user ${userId}`);
 
-    return this.contentRepository.remove(userId, id);
+    const content = await this.contentRepository.remove(userId, id);
+
+    await this.searchIndexService.deleteContent(id);
+
+    return content;
   }
 
   async archive(userId: string, id: string) {
     this.logger.info(`Archiving content ${id} for user ${userId}`);
 
-    return this.contentRepository.archive(userId, id);
+    const content = await this.contentRepository.archive(userId, id);
+
+    await this.searchIndexService.indexContent(content);
+
+    return content;
   }
 
   async restore(userId: string, id: string) {
     this.logger.info(`Restoring content ${id} for user ${userId}`);
 
-    return this.contentRepository.restore(userId, id);
+    const content = await this.contentRepository.restore(userId, id);
+
+    await this.searchIndexService.indexContent(content);
+
+    return content;
   }
 
   async favorite(userId: string, id: string) {
     this.logger.info(`Toggling favorite for content ${id} for user ${userId}`);
 
-    return this.contentRepository.favorite(userId, id);
+    const content = await this.contentRepository.favorite(userId, id);
+
+    await this.searchIndexService.indexContent(content);
+
+    return content;
   }
 
   async move(userId: string, id: string, folderId: string | null) {
@@ -160,16 +188,24 @@ export class ContentService {
       `Moving content ${id} to folder ${folderId} for user ${userId}`,
     );
 
-    return this.contentRepository.move(userId, id, folderId);
+    const content = await this.contentRepository.move(userId, id, folderId);
+
+    await this.searchIndexService.indexContent(content);
+
+    return content;
   }
 
   async duplicate(userId: string, id: string) {
     this.logger.info(`Duplicating content ${id} for user ${userId}`);
 
-    return this.contentRepository.duplicate(
+    const content = await this.contentRepository.duplicate(
       id,
       userId,
       this.idService.generate(),
     );
+
+    await this.searchIndexService.indexContent(content);
+
+    return content;
   }
 }

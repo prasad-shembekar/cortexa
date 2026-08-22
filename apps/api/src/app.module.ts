@@ -20,6 +20,8 @@ import { BlockModule } from './modules/block/block.module';
 import { ContentModule } from './modules/content/content.module';
 import { FolderModule } from './modules/folder/folder.module';
 import { HealthModule } from './modules/health/health.module';
+import { OpenSearchModule } from './common/opensearch/opensearch.module';
+import { SearchModule } from './modules/search/search.module';
 
 @Module({
   imports: [
@@ -53,6 +55,10 @@ import { HealthModule } from './modules/health/health.module';
     AttachmentModule,
 
     StorageModule,
+
+    OpenSearchModule,
+
+    SearchModule,
   ],
 })
 export class AppModule implements NestModule {

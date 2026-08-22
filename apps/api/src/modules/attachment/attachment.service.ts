@@ -5,6 +5,7 @@ import { Logger } from 'winston';
 
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { IdService } from '../../common/id';
+import { SearchIndexService } from '../search/search-index.service';
 
 import { AttachmentRepository } from './attachment.repository';
 import { CreateAttachmentDto } from './dto/create-attachment.dto';
@@ -21,6 +22,8 @@ export class AttachmentService {
 
     private readonly cloudflareR2Service: CloudflareR2Service,
 
+    private readonly searchIndexService: SearchIndexService,
+
     @Inject(WINSTON_MODULE_PROVIDER)
     private readonly logger: Logger,
   ) {}
@@ -34,11 +37,15 @@ export class AttachmentService {
       contentId: dto.contentId,
     });
 
-    return this.attachmentRepository.create(
+    const attachment = await this.attachmentRepository.create(
       userId,
       this.idService.generate(),
       dto,
     );
+
+    await this.searchIndexService.indexAttachment(attachment);
+
+    return attachment;
   }
 
   /**
@@ -101,6 +108,8 @@ export class AttachmentService {
           },
         },
       );
+
+      await this.searchIndexService.indexAttachment(attachment);
 
       return attachment;
     } catch (error) {
@@ -177,7 +186,11 @@ export class AttachmentService {
       attachmentId: id,
     });
 
-    return this.attachmentRepository.update(userId, id, dto);
+    const attachment = await this.attachmentRepository.update(userId, id, dto);
+
+    await this.searchIndexService.indexAttachment(attachment);
+
+    return attachment;
   }
 
   /**
@@ -198,7 +211,14 @@ export class AttachmentService {
       await this.cloudflareR2Service.delete(attachment.path);
     }
 
-    return this.attachmentRepository.delete(userId, id);
+    const deletedAttachment = await this.attachmentRepository.delete(
+      userId,
+      id,
+    );
+
+    await this.searchIndexService.deleteAttachment(id);
+
+    return deletedAttachment;
   }
 
   /**

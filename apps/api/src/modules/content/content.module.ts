@@ -1,18 +1,15 @@
 import { Module } from '@nestjs/common';
 
-import { PrismaModule } from '../../database/prisma/prisma.module';
+import { SearchModule } from '../search/search.module';
 
 import { ContentController } from './content.controller';
-import { ContentService } from './content.service';
 import { ContentRepository } from './content.repository';
+import { ContentService } from './content.service';
 
 @Module({
-  imports: [PrismaModule],
-
+  imports: [SearchModule],
   controllers: [ContentController],
-
   providers: [ContentService, ContentRepository],
-
   exports: [ContentService, ContentRepository],
 })
 export class ContentModule {}

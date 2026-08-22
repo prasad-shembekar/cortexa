@@ -1,0 +1,356 @@
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Attachment, Content, Folder } from '@prisma/client';
+
+import { OpenSearchService } from '../../common/opensearch/opensearch.service';
+import { PrismaService } from '../../database/prisma/prisma.service';
+
+@Injectable()
+export class SearchIndexService implements OnModuleInit {
+  private readonly indexName = 'information-os';
+
+  constructor(
+    private readonly openSearchService: OpenSearchService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.createIndexIfNotExists();
+  }
+
+  async createIndexIfNotExists(): Promise<void> {
+    const client = this.openSearchService.getClient();
+
+    const exists = await client.indices.exists({
+      index: this.indexName,
+    });
+
+    if (exists.body) {
+      return;
+    }
+
+    await client.indices.create({
+      index: this.indexName,
+      body: {
+        settings: {
+          number_of_shards: 1,
+          number_of_replicas: 0,
+        },
+        mappings: {
+          properties: {
+            entityType: {
+              type: 'keyword',
+            },
+
+            entityId: {
+              type: 'keyword',
+            },
+
+            userId: {
+              type: 'keyword',
+            },
+
+            contentId: {
+              type: 'keyword',
+            },
+
+            title: {
+              type: 'text',
+            },
+
+            description: {
+              type: 'text',
+            },
+
+            name: {
+              type: 'text',
+            },
+
+            originalFileName: {
+              type: 'text',
+            },
+
+            extension: {
+              type: 'keyword',
+            },
+
+            mimeType: {
+              type: 'keyword',
+            },
+
+            contentType: {
+              type: 'keyword',
+            },
+
+            createdAt: {
+              type: 'date',
+            },
+
+            updatedAt: {
+              type: 'date',
+            },
+          },
+        },
+      },
+    });
+  }
+
+  async indexContent(content: Content): Promise<void> {
+    const client = this.openSearchService.getClient();
+
+    await client.index({
+      index: this.indexName,
+      id: `CONTENT:${content.id}`,
+      body: {
+        entityType: 'CONTENT',
+        entityId: content.id,
+        userId: content.userId,
+        title: content.title,
+        description: content.description,
+        contentType: content.type,
+        createdAt: content.createdAt,
+        updatedAt: content.updatedAt,
+      },
+      refresh: true,
+    });
+  }
+
+  async deleteContent(contentId: string): Promise<void> {
+    const client = this.openSearchService.getClient();
+
+    try {
+      await client.delete({
+        index: this.indexName,
+        id: `CONTENT:${contentId}`,
+        refresh: true,
+      });
+    } catch (error: any) {
+      if (error?.body?.result === 'not_found') {
+        return;
+      }
+
+      throw error;
+    }
+  }
+
+  async indexFolder(folder: Folder): Promise<void> {
+    const client = this.openSearchService.getClient();
+
+    await client.index({
+      index: this.indexName,
+      id: `FOLDER:${folder.id}`,
+      body: {
+        entityType: 'FOLDER',
+        entityId: folder.id,
+        userId: folder.userId,
+        name: folder.name,
+        description: folder.description,
+        createdAt: folder.createdAt,
+        updatedAt: folder.updatedAt,
+      },
+      refresh: true,
+    });
+  }
+
+  async deleteFolder(folderId: string): Promise<void> {
+    const client = this.openSearchService.getClient();
+
+    try {
+      await client.delete({
+        index: this.indexName,
+        id: `FOLDER:${folderId}`,
+        refresh: true,
+      });
+    } catch (error: any) {
+      if (error?.body?.result === 'not_found') {
+        return;
+      }
+
+      throw error;
+    }
+  }
+
+  async indexAttachment(attachment: Attachment): Promise<void> {
+    const client = this.openSearchService.getClient();
+
+    const content = await this.prisma.content.findUnique({
+      where: {
+        id: attachment.contentId,
+      },
+      select: {
+        userId: true,
+      },
+    });
+
+    if (!content) {
+      return;
+    }
+
+    await client.index({
+      index: this.indexName,
+      id: `ATTACHMENT:${attachment.id}`,
+      body: {
+        entityType: 'ATTACHMENT',
+        entityId: attachment.id,
+        userId: content.userId,
+        contentId: attachment.contentId,
+        originalFileName: attachment.originalFileName,
+        extension: attachment.extension,
+        mimeType: attachment.mimeType,
+        createdAt: attachment.createdAt,
+        updatedAt: attachment.updatedAt,
+      },
+      refresh: true,
+    });
+  }
+
+  async deleteAttachment(attachmentId: string): Promise<void> {
+    const client = this.openSearchService.getClient();
+
+    try {
+      await client.delete({
+        index: this.indexName,
+        id: `ATTACHMENT:${attachmentId}`,
+        refresh: true,
+      });
+    } catch (error: any) {
+      if (error?.body?.result === 'not_found') {
+        return;
+      }
+
+      throw error;
+    }
+  }
+
+  async reindexAll(): Promise<void> {
+    const client = this.openSearchService.getClient();
+
+    const contents = await this.prisma.content.findMany({
+      where: {
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        userId: true,
+        title: true,
+        description: true,
+        type: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    const folders = await this.prisma.folder.findMany({
+      where: {
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        userId: true,
+        name: true,
+        description: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    const attachments = await this.prisma.attachment.findMany({
+      where: {
+        content: {
+          deletedAt: null,
+        },
+      },
+      select: {
+        id: true,
+        contentId: true,
+        originalFileName: true,
+        extension: true,
+        mimeType: true,
+        createdAt: true,
+        updatedAt: true,
+        content: {
+          select: {
+            userId: true,
+          },
+        },
+      },
+    });
+
+    const operations: object[] = [];
+
+    for (const content of contents) {
+      operations.push(
+        {
+          index: {
+            _index: this.indexName,
+            _id: `CONTENT:${content.id}`,
+          },
+        },
+        {
+          entityType: 'CONTENT',
+          entityId: content.id,
+          userId: content.userId,
+          title: content.title,
+          description: content.description,
+          contentType: content.type,
+          createdAt: content.createdAt,
+          updatedAt: content.updatedAt,
+        },
+      );
+    }
+
+    for (const folder of folders) {
+      operations.push(
+        {
+          index: {
+            _index: this.indexName,
+            _id: `FOLDER:${folder.id}`,
+          },
+        },
+        {
+          entityType: 'FOLDER',
+          entityId: folder.id,
+          userId: folder.userId,
+          name: folder.name,
+          description: folder.description,
+          createdAt: folder.createdAt,
+          updatedAt: folder.updatedAt,
+        },
+      );
+    }
+
+    for (const attachment of attachments) {
+      operations.push(
+        {
+          index: {
+            _index: this.indexName,
+            _id: `ATTACHMENT:${attachment.id}`,
+          },
+        },
+        {
+          entityType: 'ATTACHMENT',
+          entityId: attachment.id,
+          userId: attachment.content.userId,
+          contentId: attachment.contentId,
+          originalFileName: attachment.originalFileName,
+          extension: attachment.extension,
+          mimeType: attachment.mimeType,
+          createdAt: attachment.createdAt,
+          updatedAt: attachment.updatedAt,
+        },
+      );
+    }
+
+    if (operations.length === 0) {
+      return;
+    }
+
+    await client.bulk({
+      body: operations,
+      refresh: true,
+    });
+  }
+
+  getIndexName(): string {
+    return this.indexName;
+  }
+}

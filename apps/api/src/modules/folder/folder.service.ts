@@ -4,6 +4,7 @@ import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
 import { Logger } from 'winston';
 
 import { IdService } from '../../common/id';
+import { SearchIndexService } from '../search/search-index.service';
 
 import { FolderRepository } from './folder.repository';
 
@@ -20,6 +21,8 @@ export class FolderService {
 
     private readonly idService: IdService,
 
+    private readonly searchIndexService: SearchIndexService,
+
     @Inject(WINSTON_MODULE_PROVIDER)
     private readonly logger: Logger,
   ) {}
@@ -27,7 +30,15 @@ export class FolderService {
   async create(userId: string, dto: CreateFolderDto) {
     this.logger.info('Creating folder');
 
-    return this.repository.create(userId, this.idService.generate(), dto);
+    const folder = await this.repository.create(
+      userId,
+      this.idService.generate(),
+      dto,
+    );
+
+    await this.searchIndexService.indexFolder(folder);
+
+    return folder;
   }
 
   async findAll(userId: string, query: QueryFolderDto) {
@@ -101,7 +112,11 @@ export class FolderService {
 
     await this.repository.findById(id);
 
-    return this.repository.update(id, dto);
+    const folder = await this.repository.update(id, dto);
+
+    await this.searchIndexService.indexFolder(folder);
+
+    return folder;
   }
 
   async remove(id: string) {
@@ -109,31 +124,51 @@ export class FolderService {
 
     await this.repository.findById(id);
 
-    return this.repository.remove(id);
+    const folder = await this.repository.remove(id);
+
+    await this.searchIndexService.deleteFolder(id);
+
+    return folder;
   }
 
   async favorite(id: string) {
     await this.repository.findById(id);
 
-    return this.repository.favorite(id, true);
+    const folder = await this.repository.favorite(id, true);
+
+    await this.searchIndexService.indexFolder(folder);
+
+    return folder;
   }
 
   async unfavorite(id: string) {
     await this.repository.findById(id);
 
-    return this.repository.favorite(id, false);
+    const folder = await this.repository.favorite(id, false);
+
+    await this.searchIndexService.indexFolder(folder);
+
+    return folder;
   }
 
   async archive(id: string) {
     await this.repository.findById(id);
 
-    return this.repository.archive(id, true);
+    const folder = await this.repository.archive(id, true);
+
+    await this.searchIndexService.indexFolder(folder);
+
+    return folder;
   }
 
   async restore(id: string) {
     await this.repository.findById(id);
 
-    return this.repository.archive(id, false);
+    const folder = await this.repository.archive(id, false);
+
+    await this.searchIndexService.indexFolder(folder);
+
+    return folder;
   }
 
   async tree(userId: string): Promise<FolderTree[]> {
@@ -145,15 +180,10 @@ export class FolderService {
       return Promise.all(
         children.map(async (folder) => ({
           id: folder.id,
-
           name: folder.name,
-
           icon: folder.icon,
-
           color: folder.color,
-
           parentFolderId: folder.parentFolderId,
-
           children: await build(folder.id),
         })),
       );
@@ -162,15 +192,10 @@ export class FolderService {
     return Promise.all(
       roots.map(async (folder) => ({
         id: folder.id,
-
         name: folder.name,
-
         icon: folder.icon,
-
         color: folder.color,
-
         parentFolderId: folder.parentFolderId,
-
         children: await build(folder.id),
       })),
     );
