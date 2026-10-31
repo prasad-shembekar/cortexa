@@ -1,0 +1,123 @@
+import { Injectable } from '@nestjs/common';
+import { Content, ContentTag, Prisma, Tag } from '@prisma/client';
+
+import { BaseRepository } from '../../common/database/base.repository';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { CreateTagDto } from './dto/create-tag.dto';
+import { UpdateTagDto } from './dto/update-tag.dto';
+
+@Injectable()
+export class TagRepository extends BaseRepository {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  async create(userId: string, id: string, dto: CreateTagDto): Promise<Tag> {
+    return this.prisma.tag.create({
+      data: {
+        id,
+        userId,
+        name: dto.name.trim(),
+        color: dto.color,
+      },
+    });
+  }
+
+  async findManyForUser(userId: string): Promise<Tag[]> {
+    return this.prisma.tag.findMany({
+      where: { userId },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  async findByIdForUser(userId: string, id: string): Promise<Tag> {
+    const tag = await this.prisma.tag.findFirst({
+      where: { id, userId },
+    });
+
+    return this.throwIfNotFound(tag, `Tag '${id}' not found`);
+  }
+
+  async update(userId: string, id: string, dto: UpdateTagDto): Promise<Tag> {
+    await this.findByIdForUser(userId, id);
+
+    return this.prisma.tag.update({
+      where: { id },
+      data: {
+        name: dto.name?.trim(),
+        color: dto.color,
+      },
+    });
+  }
+
+  async remove(userId: string, id: string): Promise<Tag> {
+    await this.findByIdForUser(userId, id);
+
+    return this.prisma.tag.delete({
+      where: { id },
+    });
+  }
+
+  async findForContent(userId: string, contentId: string): Promise<Tag[]> {
+    await this.findContentByIdForUser(userId, contentId);
+
+    const assignments = await this.prisma.contentTag.findMany({
+      where: {
+        contentId,
+        tag: { userId },
+      },
+      select: { tag: true },
+      orderBy: { tag: { name: 'asc' } },
+    });
+
+    return assignments.map(({ tag }) => tag);
+  }
+
+  async assignToContent(
+    userId: string,
+    contentId: string,
+    tagId: string,
+  ): Promise<ContentTag> {
+    await this.findContentByIdForUser(userId, contentId);
+    await this.findByIdForUser(userId, tagId);
+
+    return this.prisma.contentTag.upsert({
+      where: {
+        contentId_tagId: { contentId, tagId },
+      },
+      update: {},
+      create: { contentId, tagId },
+    });
+  }
+
+  async removeFromContent(
+    userId: string,
+    contentId: string,
+    tagId: string,
+  ): Promise<{ count: number }> {
+    await this.findContentByIdForUser(userId, contentId);
+    await this.findByIdForUser(userId, tagId);
+
+    return this.prisma.contentTag.deleteMany({
+      where: { contentId, tagId },
+    });
+  }
+
+  private async findContentByIdForUser(
+    userId: string,
+    contentId: string,
+  ): Promise<Content> {
+    const content = await this.prisma.content.findFirst({
+      where: {
+        id: contentId,
+        userId,
+        deletedAt: null,
+      },
+    });
+
+    return this.throwIfNotFound(
+      content,
+      `Content '${contentId}' not found`,
+    );
+  }
+}
