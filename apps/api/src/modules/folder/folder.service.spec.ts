@@ -77,7 +77,6 @@ describe('FolderService', () => {
   describe('create', () => {
     it('should create and index folder', async () => {
       const userId = 'user-1';
-      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const dto: CreateFolderDto = {
@@ -113,6 +112,7 @@ describe('FolderService', () => {
 
   describe('update', () => {
     it('should update and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const dto: UpdateFolderDto = {
@@ -134,7 +134,11 @@ describe('FolderService', () => {
 
       const result = await service.update(userId, folderId, dto);
 
-      expect(folderRepository.update).toHaveBeenCalledWith(userId, folderId, dto);
+      expect(folderRepository.update).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        dto,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         updatedFolder,
@@ -146,6 +150,7 @@ describe('FolderService', () => {
 
   describe('remove', () => {
     it('should remove folder and delete it from search index', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -174,6 +179,7 @@ describe('FolderService', () => {
 
   describe('favorite', () => {
     it('should favorite and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -191,7 +197,11 @@ describe('FolderService', () => {
 
       const result = await service.favorite(userId, folderId);
 
-      expect(folderRepository.favorite).toHaveBeenCalledWith(userId, folderId, true);
+      expect(folderRepository.favorite).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        true,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         favoriteFolder,
@@ -203,6 +213,7 @@ describe('FolderService', () => {
 
   describe('unfavorite', () => {
     it('should unfavorite and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -220,7 +231,11 @@ describe('FolderService', () => {
 
       const result = await service.unfavorite(userId, folderId);
 
-      expect(folderRepository.favorite).toHaveBeenCalledWith(userId, folderId, false);
+      expect(folderRepository.favorite).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        false,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         unfavoriteFolder,
@@ -232,6 +247,7 @@ describe('FolderService', () => {
 
   describe('archive', () => {
     it('should archive and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -249,7 +265,11 @@ describe('FolderService', () => {
 
       const result = await service.archive(userId, folderId);
 
-      expect(folderRepository.archive).toHaveBeenCalledWith(userId, folderId, true);
+      expect(folderRepository.archive).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        true,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         archivedFolder,
@@ -261,6 +281,7 @@ describe('FolderService', () => {
 
   describe('restore', () => {
     it('should restore and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -278,7 +299,11 @@ describe('FolderService', () => {
 
       const result = await service.restore(userId, folderId);
 
-      expect(folderRepository.archive).toHaveBeenCalledWith(userId, folderId, false);
+      expect(folderRepository.archive).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        false,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         restoredFolder,
