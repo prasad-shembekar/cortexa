@@ -6,7 +6,10 @@ describe('TokenService refresh-token expiry', () => {
   it('persists the expiry encoded in the configured refresh JWT', () => {
     const expirySeconds = 1_900_000_000;
     const jwtService = {
-      sign: jest.fn().mockReturnValueOnce('access-token').mockReturnValueOnce('refresh-token'),
+      sign: jest
+        .fn()
+        .mockReturnValueOnce('access-token')
+        .mockReturnValueOnce('refresh-token'),
       decode: jest.fn().mockReturnValue({ exp: expirySeconds }),
     };
     const configService = {
