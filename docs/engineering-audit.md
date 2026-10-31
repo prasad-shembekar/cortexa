@@ -92,3 +92,25 @@ The main engineering gap is that several production capabilities are represented
 - Folder authorization was traced through controller, service, and repository paths; the original ID-based access gap was fixed by passing the authenticated user ID through those layers.
 - The exact state of tags, trash, archive, nested folders, and attachment edge cases needs endpoint/UI/test tracing.
 - README should only be rewritten after the implementation inventory is complete, so it does not replace one set of assumptions with another.
+
+## Phase 2 — Backend security and quality remediation
+
+The Phase 2 branch adds the following source-level protections and regression coverage:
+
+- Refresh-token rotation now consumes the previous token with a conditional database update and creates the replacement in the same transaction. Concurrent refresh attempts cannot both consume the same token.
+- Refresh and logout verify that the signed token subject matches the owner stored with the refresh-token record. Logout also verifies the stored token hash.
+- Registration and login normalize email addresses; duplicate registration races are translated into a conflict response. Invalid login credentials return an unauthorized response.
+- Content creation, updates, and moves validate that any assigned folder is active and owned by the authenticated user.
+- Folder moves reject self/descendant cycles in the parent hierarchy.
+- Attachment uploads validate content ownership before writing to object storage, and the multipart interceptor enforces the configured 100 MB / single-file limit before the service receives the buffer.
+- Search queries are trimmed and length-bounded; wildcard operators are escaped. Search remains filtered by authenticated user. The unrestricted authenticated global reindex endpoint was removed because it allowed any signed-in account to trigger work over every user's data.
+- A tag module now provides owner-scoped tag CRUD and content-tag assignment/removal. Both the content and tag ownership are checked before an association is written.
+- The user service hashes passwords before persistence, and its input DTO now validates and normalizes account data.
+
+Regression tests cover refresh-token replay, content-to-folder ownership, folder hierarchy cycles, attachment pre-upload ownership, search tenant filtering/wildcard escaping, tag ownership, and password hashing.
+
+### Remaining Phase 2 verification
+
+The above changes are authored on the Phase 2 branch. They are not considered complete until the pull-request CI workflow passes. The existing global reindex operation remains an internal service capability only; a future operational reindex workflow must use an explicit privileged/admin boundary or a controlled maintenance job.
+
+The browser token-storage risk, durable search outbox/worker, real queue processors, file-content signature verification, and broader API integration/E2E coverage remain separate follow-up work. No claim is made that those concerns are solved by this phase.
