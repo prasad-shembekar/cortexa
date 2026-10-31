@@ -13,14 +13,18 @@ interface SearchRequest {
 }
 
 describe('SearchRepository tenant isolation', () => {
-  const searchMock = jest.fn(async (_request: SearchRequest) => ({
-    body: {
-      hits: {
-        total: { value: 0 },
-        hits: [],
+  const searchMock = jest.fn((request: SearchRequest) => {
+    void request;
+
+    return {
+      body: {
+        hits: {
+          total: { value: 0 },
+          hits: [],
+        },
       },
-    },
-  }));
+    };
+  });
   const client = {
     search: searchMock,
   };
