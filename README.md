@@ -1,291 +1,155 @@
-# 🚀 Information OS
+# Information OS
 
-> **A production-grade Personal Knowledge Management SaaS built with enterprise software engineering principles.**
+> An AI-native personal knowledge management platform for capturing, organizing, searching, and connecting information.
 
-Information OS is designed to help users capture, organize, search, and retrieve knowledge efficiently while demonstrating modern backend architecture, scalable system design, and production-ready engineering practices.
+Information OS is a pnpm monorepo with a Next.js web application and a NestJS API. Its long-term product flow is **Capture → Normalize → Understand → Connect → Retrieve → Reason → Act**. The current engineering focus is making the core knowledge-management foundation secure, reliable, and testable before expanding AI ingestion and retrieval.
 
----
+## Repository status
 
-## 🌟 Vision
+This repository is under active development. The presence of an integration or dependency does not imply that every production workflow is complete. In particular, background processing, semantic retrieval, and the full AI/RAG pipeline remain planned work.
 
-Information OS is more than a note-taking application.
+### Implemented foundations
 
-The long-term vision is to become an intelligent personal knowledge platform where users can:
+- Next.js web application and NestJS API in a pnpm workspace.
+- PostgreSQL persistence through Prisma.
+- Authentication with JWT access tokens and refresh-token persistence.
+- Content and folder management APIs.
+- Attachment upload/storage integration.
+- OpenSearch-backed lexical search.
+- Redis and BullMQ dependencies with a worker bootstrap.
+- API validation, Swagger documentation, structured logging, health endpoints, and metrics.
+- GitHub Actions quality workflow for install, lint, typecheck, unit tests, and build.
 
-- 📝 Capture information
-- 📂 Organize knowledge
-- 🔍 Search instantly
-- 🤖 AI-powered insights
-- 📎 Store files
-- 🔔 Receive reminders
-- 📊 Analyze productivity
-- 👥 Collaborate with teams
+### Known engineering follow-ups
 
----
+- Harden refresh-token rotation against concurrent reuse.
+- Evaluate safer browser session/token storage and associated CSRF/XSS controls.
+- Introduce durable asynchronous indexing (for example, an outbox and idempotent worker) so database writes do not depend on synchronous search indexing.
+- Implement and verify real queue processors, retries, and operational controls.
+- Expand integration, end-to-end, frontend, and authorization regression coverage.
+- Add document extraction, chunking, embeddings, hybrid retrieval, and grounded RAG in later product phases.
 
-# 🏗 Architecture
+See [the engineering audit](docs/engineering-audit.md) for the evidence-based baseline and prioritized follow-ups.
 
+## Architecture
+
+```text
+Next.js Web
+    │
+    ▼
+NestJS Controllers
+    │
+    ▼
+Application Services
+    │
+    ├── Prisma ───────── PostgreSQL
+    ├── Search Service ─ OpenSearch
+    ├── Object Storage ─ Cloudflare R2 / S3-compatible storage
+    └── Queue Infrastructure ─ Redis / BullMQ
 ```
-                Client
-                   │
-                   ▼
-           NestJS Controllers
-                   │
-                   ▼
-          Business Services
-                   │
-                   ▼
-         Repository Pattern
-                   │
-                   ▼
-              Prisma ORM
-                   │
-                   ▼
-             PostgreSQL
-```
 
----
+The initial architecture is a modular monolith. New infrastructure should be introduced only when a concrete product or reliability requirement justifies it.
 
-# ✨ Current Features
+## Tech stack
 
-## Backend
+| Area | Technology |
+| --- | --- |
+| Web | Next.js, React, TypeScript, Tailwind CSS |
+| API | NestJS, TypeScript |
+| Data | PostgreSQL, Prisma |
+| Search | OpenSearch |
+| Object storage | Cloudflare R2 / S3-compatible API |
+| Jobs | Redis, BullMQ |
+| Workspace | pnpm |
+| Quality | ESLint, Prettier, Jest, TypeScript |
+| CI | GitHub Actions |
 
-- ✅ CRUD Operations
-- ✅ Pagination
-- ✅ Searching
-- ✅ Filtering
-- ✅ Sorting
-- ✅ Validation
-- ✅ Swagger API Documentation
-- ✅ Repository Pattern
-- ✅ Dependency Injection
-- ✅ Response Interceptor
-- ✅ Exception Filter
-- ✅ Enterprise Logging
-- ✅ Environment Validation
-- ✅ Typed Configuration
-- ✅ API Versioning
+## Repository layout
 
----
-
-# 🛠 Tech Stack
-
-## Backend
-
-- NestJS 11
-- TypeScript
-- Prisma ORM
-- PostgreSQL
-- Swagger
-- Joi
-- Winston Logger
-
-## Frontend (Upcoming)
-
-- Next.js
-- React
-- Tailwind CSS
-- TanStack Query
-- Shadcn UI
-
-## DevOps (Upcoming)
-
-- Docker
-- GitHub Actions
-- Azure
-- Redis
-- Kubernetes
-
----
-
-# 📂 Project Structure
-
-```
+```text
 information-os/
-
 ├── apps/
-│   ├── api/
-│   └── web/
-│
-├── docs/
-│   ├── adr/
-│   ├── architecture/
-│   ├── engineering/
-│   ├── retrospectives/
-│   ├── sprint-notes/
-│   └── roadmap.md
-│
-├── packages/
-│
-└── README.md
+│   ├── api/       # NestJS API and worker entry point
+│   └── web/       # Next.js application
+├── docs/          # Engineering and product documentation
+├── docker/        # Local infrastructure definitions
+├── .github/       # CI and contribution templates
+├── package.json
+└── pnpm-workspace.yaml
 ```
 
----
+## Getting started
 
-# 📚 Documentation
+### Requirements
 
-| Document       | Description                     |
-| -------------- | ------------------------------- |
-| ADR            | Architecture Decision Records   |
-| Sprint Notes   | Progress of every sprint        |
-| CTO Principles | Engineering principles followed |
-| Architecture   | System design documentation     |
-| Roadmap        | Future milestones               |
-| Retrospectives | Lessons learned                 |
+- Node.js 22 or newer
+- pnpm 10.34.4
+- Docker (for local infrastructure, if using the supplied Compose setup)
+- Configured environment variables for the services you intend to run
 
----
-
-# 🗺 Roadmap
-
-## ✅ Sprint 0
-
-- Project Setup
-
-## ✅ Sprint 1
-
-- Information CRUD
-
-## ✅ Sprint 2
-
-- Pagination
-- Search
-- Filter
-- Sorting
-- Testing
-
-## ✅ Sprint 3
-
-- Enterprise Architecture
-- Repository Pattern
-- Interceptors
-- Exception Filters
-- Logging
-- Configuration
-- API Versioning
-
-## 🚧 Sprint 4
-
-- Authentication
-- JWT
-- Refresh Tokens
-- Users Module
-
-## Upcoming
-
-- Folder Management
-- AI Integration
-- File Upload
-- Background Jobs
-- Notifications
-- Search Engine
-- Monitoring
-- Docker
-- CI/CD
-- Production Deployment
-
----
-
-# 🧠 Engineering Principles
-
-Information OS follows enterprise software engineering principles.
-
-- Separation of Concerns
-- SOLID Principles
-- Repository Pattern
-- Dependency Injection
-- Fail Fast Configuration
-- Layered Architecture
-- Consistent API Contracts
-- Clean Code
-- Architecture Decision Records (ADR)
-
----
-
-# 📈 Learning Journey
-
-This project is intentionally built sprint-by-sprint to simulate real software development.
-
-Each sprint contains:
-
-- Production-ready code
-- Documentation
-- ADRs
-- Engineering retrospectives
-- Interview notes
-
----
-
-# 🚀 Getting Started
-
-## Clone
-
-```bash
-git clone https://github.com/prasad-shembekar/information-os.git
-```
-
-## Install
+### Install
 
 ```bash
 pnpm install
 ```
 
-## Environment
+### Configure environment
 
-```env
-DATABASE_URL=your_database_url
-PORT=3000
-NODE_ENV=development
-```
+Use the example environment files in the repository as the source of required variable names. Supply your own local credentials and service endpoints; never commit real secrets.
 
-## Start Development Server
+### Run applications
 
 ```bash
-pnpm dev
+pnpm dev:api
+pnpm dev:web
 ```
 
-Backend
+The API and web app have separate development commands. Check their app configuration for the configured ports and URLs rather than assuming a shared port.
 
+### Run quality checks
+
+Generate the Prisma client before running API checks when required:
+
+```bash
+pnpm --filter api prisma:generate
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
 ```
-http://localhost:3000
+
+Formatting can be checked with:
+
+```bash
+pnpm format:check
 ```
 
-Swagger
+The API also defines an E2E test command:
 
+```bash
+pnpm --filter api test:e2e
 ```
-http://localhost:3000/api
-```
 
----
+E2E tests may require configured external dependencies and environment variables; the standard CI workflow currently runs the unit-test command, not the E2E suite.
 
-# 📊 Project Status
+## Engineering workflow
 
-| Sprint   | Status |
-| -------- | ------ |
-| Sprint 0 | ✅     |
-| Sprint 1 | ✅     |
-| Sprint 2 | ✅     |
-| Sprint 3 | ✅     |
-| Sprint 4 | 🚧     |
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
+- Keep changes focused on one complete phase or coherent engineering outcome.
+- Add or update regression tests for behavior changes, especially authorization boundaries.
+- Do not commit secrets, generated credentials, or local environment files.
+- Open a pull request against `main`; do not push directly to `main`.
+- A phase is ready for review only when its scope is complete, the diff is reviewed, and required CI checks pass.
 
----
+## Product direction
 
-# 🎯 Purpose
+1. Secure and complete core knowledge-management workflows.
+2. Build reliable ingestion and background processing.
+3. Add semantic and hybrid discovery.
+4. Deliver grounded RAG with source citations and permission-aware retrieval.
+5. Harden deployment, observability, recovery, and operations.
+6. Expand collaboration, integrations, and agentic actions after the foundation is reliable.
 
-This project serves two purposes:
+## License
 
-1. Build a production-ready SaaS application.
-2. Demonstrate enterprise software engineering practices through architecture, documentation, and iterative development.
-
----
-
-# 👨‍💻 Author
-
-**Prasad Shembekar**
-
-Fullstack AI Engineer @ Deloitte
-
-Building Information OS one sprint at a time.
-
----
-
-## ⭐ If you found this project interesting, consider giving it a star.
+This repository is currently marked private and unlicensed. Do not assume permission to redistribute or reuse its code.

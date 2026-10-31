@@ -112,6 +112,10 @@ export class AttachmentService {
     }
 
     this.validateUploadedFile(file);
+    await this.attachmentRepository.assertContentOwnership(
+      userId,
+      dto.contentId,
+    );
 
     this.logger.info('Uploading attachment', {
       userId,

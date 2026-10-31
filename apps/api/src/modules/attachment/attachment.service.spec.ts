@@ -23,6 +23,7 @@ describe('AttachmentService', () => {
     createUploaded: jest.fn(),
     findByIdForUser: jest.fn(),
     findByContentForUser: jest.fn(),
+    assertContentOwnership: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
   };
@@ -49,6 +50,7 @@ describe('AttachmentService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    attachmentRepository.assertContentOwnership.mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -160,6 +162,10 @@ describe('AttachmentService', () => {
 
       const result = await service.upload(userId, file, dto);
 
+      expect(attachmentRepository.assertContentOwnership).toHaveBeenCalledWith(
+        userId,
+        contentId,
+      );
       expect(idService.generate).toHaveBeenCalledTimes(1);
 
       expect(cloudflareR2Service.upload).toHaveBeenCalledWith(
@@ -198,6 +204,28 @@ describe('AttachmentService', () => {
           contentId: 'content-1',
         } satisfies UploadAttachmentDto),
       ).rejects.toThrow(new BadRequestException('File is required'));
+
+      expect(cloudflareR2Service.upload).not.toHaveBeenCalled();
+      expect(attachmentRepository.createUploaded).not.toHaveBeenCalled();
+    });
+
+    it('should reject a foreign content id before uploading to object storage', async () => {
+      const file = {
+        originalname: 'resume.pdf',
+        mimetype: 'application/pdf',
+        size: 100,
+        buffer: Buffer.from('test'),
+      } as Express.Multer.File;
+
+      attachmentRepository.assertContentOwnership.mockRejectedValue(
+        new Error('Content not found'),
+      );
+
+      await expect(
+        service.upload('user-a', file, {
+          contentId: 'content-owned-by-user-b',
+        }),
+      ).rejects.toThrow('Content not found');
 
       expect(cloudflareR2Service.upload).not.toHaveBeenCalled();
       expect(attachmentRepository.createUploaded).not.toHaveBeenCalled();

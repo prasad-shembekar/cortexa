@@ -1,13 +1,25 @@
 import { Injectable } from '@nestjs/common';
+import { PasswordService } from '../../common/security';
 import { UserRepository } from './user.repository';
 import { CreateUserDto } from './dto/create-user.dto';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly userRepository: UserRepository) {}
+  constructor(
+    private readonly userRepository: UserRepository,
+    private readonly passwordService: PasswordService,
+  ) {}
 
-  create(createUserDto: CreateUserDto) {
-    return this.userRepository.create(createUserDto);
+  async create(createUserDto: CreateUserDto) {
+    const passwordHash = await this.passwordService.hash(
+      createUserDto.password,
+    );
+
+    return this.userRepository.create({
+      email: createUserDto.email,
+      displayName: createUserDto.displayName,
+      passwordHash,
+    });
   }
 
   findById(id: string) {

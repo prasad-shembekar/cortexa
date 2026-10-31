@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 
 import {
   ApiBearerAuth,
@@ -12,7 +12,6 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 
 import { SearchDto } from './dto/search.dto';
-import { SearchIndexService } from './search-index.service';
 import { SearchService } from './search.service';
 
 @ApiTags('Search')
@@ -23,10 +22,7 @@ import { SearchService } from './search.service';
   version: '1',
 })
 export class SearchController {
-  constructor(
-    private readonly searchService: SearchService,
-    private readonly searchIndexService: SearchIndexService,
-  ) {}
+  constructor(private readonly searchService: SearchService) {}
 
   @Get()
   @ApiOperation({
@@ -40,19 +36,4 @@ export class SearchController {
     return this.searchService.search(user.sub, query);
   }
 
-  @Post('reindex')
-  @ApiOperation({
-    summary: 'Rebuild search index',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Search index rebuilt successfully',
-  })
-  async reindex() {
-    await this.searchIndexService.reindexAll();
-
-    return {
-      message: 'Search index rebuilt successfully',
-    };
-  }
 }

@@ -2,11 +2,11 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ContentType, Visibility } from '@prisma/client';
 import {
   IsEnum,
+  IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
   MinLength,
-  ValidateNested,
 } from 'class-validator';
 
 export class CreateContentDto {
@@ -36,9 +36,9 @@ export class CreateContentDto {
   @IsEnum(Visibility)
   visibility!: Visibility;
 
-  @ValidateNested()
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
   folderId?: string;
 }
