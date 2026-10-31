@@ -26,8 +26,8 @@ The main engineering gap is that several production capabilities are represented
    **Recommended direction:** evaluate an HttpOnly, Secure, SameSite cookie-based refresh/session design; keep access-token lifetime short and add CSRF protections appropriate to the chosen cookie model.
 
 4. **[Addressed in this audit branch] Folder ID-based routes lacked tenant ownership checks.**  
-   The original controller passed only folder IDs to service methods; the repository looked up and mutated folders without scoping by user ID. This was a confirmed cross-user authorization gap, not merely a repository-style concern. The audit branch now passes the authenticated user ID through the controller and service, scopes repository lookups by `userId`, validates parent-folder ownership on create/update, and scopes child-folder tree queries by user. Regression expectations in the folder service spec were updated.  
-   **Remaining validation:** add repository-level cross-user tests and execute the CI workflow before merge.
+   The original controller passed only folder IDs to service methods; the repository looked up and mutated folders without scoping by user ID. This was a confirmed cross-user authorization gap, not merely a repository-style concern. The merged engineering changes pass the authenticated user ID through the controller and service, scope repository lookups by `userId`, validate parent-folder ownership on create/update, and scope child-folder tree queries by user. The current Phase 1 pull request adds repository-level negative tests for cross-user access and foreign parent folders.  
+   **Validation:** repository-level regression tests are included in the Phase 1 pull request; the CI workflow must pass before the phase is considered complete.
 
 ### P1 — Background processing
 
@@ -42,7 +42,7 @@ The main engineering gap is that several production capabilities are represented
 ### P2 — Quality and maintainability
 
 7. **[Addressed in this audit branch] No GitHub Actions workflow existed at the audit baseline.**  
-   The audit branch adds `.github/workflows/ci.yml` to run frozen-lockfile installation, lint, typecheck, unit tests, and build on pull requests to and pushes to `main`. Prisma schema validation and migration checks remain follow-up improvements.
+   The merged engineering baseline adds `.github/workflows/ci.yml` to run frozen-lockfile installation, lint, typecheck, unit tests, and build on pull requests to and pushes to `main`. Prisma schema validation and migration checks remain follow-up improvements.
 
 8. **Test coverage visible in the repository is API-only and small in scope.**  
    The tree contains six API spec files: environment validation, attachment service, content service, folder service, health controller, and search service. No web test files or E2E test files were found by the filename scan.  
@@ -56,7 +56,7 @@ The main engineering gap is that several production capabilities are represented
     It describes core web/auth/content/search capabilities as upcoming, although the repository now contains the web app and corresponding API/UI flows.  
     **Recommended direction:** refresh README to reflect verified capabilities, setup requirements, current limitations, and actual scripts.
 
-## Changes made in this audit branch
+## Changes made in the engineering baseline
 
 - Added this engineering audit report.
 - Fixed folder tenant scoping across ID-based controller/service/repository operations.
@@ -88,7 +88,7 @@ The main engineering gap is that several production capabilities are represented
 ## Audit limitations and next checks
 
 - This is a static source review through GitHub; no local runtime, external managed services, secrets, or production environment were accessed.
-- No claim is made that the repository currently passes build/tests after the monorepo merge. Those checks should run in CI.
-- The folder authorization finding needs controller/service call-path verification before being called a confirmed vulnerability.
+- CI is the source of truth for the current branch. Do not infer passing checks from earlier local runs or static inspection.
+- Folder authorization was traced through controller, service, and repository paths; the original ID-based access gap was fixed by passing the authenticated user ID through those layers.
 - The exact state of tags, trash, archive, nested folders, and attachment edge cases needs endpoint/UI/test tracing.
 - README should only be rewritten after the implementation inventory is complete, so it does not replace one set of assumptions with another.
