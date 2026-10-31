@@ -99,70 +99,58 @@ export class FolderService {
     };
   }
 
-  async findOne(id: string) {
-    this.logger.info(`Fetching folder ${id}`);
+  async findOne(userId: string, id: string) {
+    this.logger.info(`Fetching folder ${id} for user ${userId}`);
 
-    return this.repository.findById(id);
+    return this.repository.findById(userId, id);
   }
 
-  async update(id: string, dto: UpdateFolderDto) {
-    this.logger.info(`Updating folder ${id}`);
+  async update(userId: string, id: string, dto: UpdateFolderDto) {
+    this.logger.info(`Updating folder ${id} for user ${userId}`);
 
-    await this.repository.findById(id);
-
-    const folder = await this.repository.update(id, dto);
+    const folder = await this.repository.update(userId, id, dto);
 
     await this.searchIndexService.indexFolder(folder);
 
     return folder;
   }
 
-  async remove(id: string) {
-    this.logger.info(`Deleting folder ${id}`);
+  async remove(userId: string, id: string) {
+    this.logger.info(`Deleting folder ${id} for user ${userId}`);
 
-    await this.repository.findById(id);
-
-    const folder = await this.repository.remove(id);
+    const folder = await this.repository.remove(userId, id);
 
     await this.searchIndexService.deleteFolder(id);
 
     return folder;
   }
 
-  async favorite(id: string) {
-    await this.repository.findById(id);
-
-    const folder = await this.repository.favorite(id, true);
+  async favorite(userId: string, id: string) {
+    const folder = await this.repository.favorite(userId, id, true);
 
     await this.searchIndexService.indexFolder(folder);
 
     return folder;
   }
 
-  async unfavorite(id: string) {
-    await this.repository.findById(id);
-
-    const folder = await this.repository.favorite(id, false);
+  async unfavorite(userId: string, id: string) {
+    const folder = await this.repository.favorite(userId, id, false);
 
     await this.searchIndexService.indexFolder(folder);
 
     return folder;
   }
 
-  async archive(id: string) {
-    await this.repository.findById(id);
-
-    const folder = await this.repository.archive(id, true);
+  async archive(userId: string, id: string) {
+    const folder = await this.repository.archive(userId, id, true);
 
     await this.searchIndexService.indexFolder(folder);
 
     return folder;
   }
 
-  async restore(id: string) {
-    await this.repository.findById(id);
-
-    const folder = await this.repository.archive(id, false);
+  async restore(userId: string, id: string) {
+    const folder = await this.repository.archive(userId, id, false);
 
     await this.searchIndexService.indexFolder(folder);
 
@@ -173,7 +161,7 @@ export class FolderService {
     const roots = await this.repository.findRootFolders(userId);
 
     const build = async (parentId: string): Promise<FolderTree[]> => {
-      const children = await this.repository.findChildren(parentId);
+      const children = await this.repository.findChildren(userId, parentId);
 
       return Promise.all(
         children.map(async (folder) => ({
