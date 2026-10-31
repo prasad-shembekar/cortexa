@@ -97,7 +97,14 @@ export class AttachmentController {
     status: 201,
     description: 'Attachment uploaded successfully',
   })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: 100 * 1024 * 1024,
+        files: 1,
+      },
+    }),
+  )
   upload(
     @CurrentUser() user: JwtPayload,
     @UploadedFile() file: Express.Multer.File,
