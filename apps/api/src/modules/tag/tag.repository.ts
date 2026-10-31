@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { Content, ContentTag, Tag } from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
@@ -13,14 +13,27 @@ export class TagRepository extends BaseRepository {
   }
 
   async create(userId: string, id: string, dto: CreateTagDto): Promise<Tag> {
-    return this.prisma.tag.create({
-      data: {
-        id,
-        userId,
-        name: dto.name.trim(),
-        color: dto.color,
-      },
-    });
+    try {
+      return await this.prisma.tag.create({
+        data: {
+          id,
+          userId,
+          name: dto.name.trim(),
+          color: dto.color,
+        },
+      });
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('A tag with this name already exists');
+      }
+
+      throw error;
+    }
   }
 
   async findManyForUser(userId: string): Promise<Tag[]> {
