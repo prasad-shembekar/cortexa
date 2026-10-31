@@ -3,7 +3,6 @@ import { Injectable } from '@nestjs/common';
 import { BaseRepository } from '../../common/database/base.repository';
 import { PrismaService } from '../../database/prisma/prisma.service';
 
-
 @Injectable()
 export class UserRepository extends BaseRepository {
   constructor(private readonly prisma: PrismaService) {
@@ -36,15 +35,16 @@ export class UserRepository extends BaseRepository {
     return count > 0;
   }
 
-  async create(data: { email: string; displayName: string; passwordHash: string }) {
+  async create(data: {
+    email: string;
+    displayName: string;
+    passwordHash: string;
+  }) {
     return this.prisma.user.create({
       data: {
         id: crypto.randomUUID(),
-
         email: data.email,
-
         passwordHash: data.passwordHash,
-
         displayName: data.displayName,
       },
     });
