@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class MoveContentDto {
   @ApiPropertyOptional({
@@ -8,5 +8,6 @@ export class MoveContentDto {
   })
   @IsOptional()
   @IsString()
+  @IsNotEmpty()
   folderId?: string | null;
 }
