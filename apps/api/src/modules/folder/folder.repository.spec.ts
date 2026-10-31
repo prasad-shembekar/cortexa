@@ -1,0 +1,116 @@
+import { NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { FolderRepository } from './folder.repository';
+
+describe('FolderRepository ownership', () => {
+  const prisma = {
+    folder: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      count: jest.fn(),
+    },
+  };
+
+  let repository: FolderRepository;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    repository = new FolderRepository(prisma as unknown as PrismaService);
+  });
+
+  describe('findById', () => {
+    it('scopes folder lookup to the authenticated owner', async () => {
+      const folder = { id: 'folder-a', userId: 'user-a' };
+      prisma.folder.findFirst.mockResolvedValue(folder);
+
+      await expect(repository.findById('user-a', 'folder-a')).resolves.toBe(folder);
+      expect(prisma.folder.findFirst).toHaveBeenCalledWith({
+        where: { id: 'folder-a', userId: 'user-a', deletedAt: null },
+      });
+    });
+
+    it('does not return a folder owned by another user', async () => {
+      prisma.folder.findFirst.mockResolvedValue(null);
+
+      await expect(repository.findById('user-a', 'folder-b')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.folder.findFirst).toHaveBeenCalledWith({
+        where: { id: 'folder-b', userId: 'user-a', deletedAt: null },
+      });
+    });
+  });
+
+  describe('create', () => {
+    it('rejects a parent folder that is not owned by the caller', async () => {
+      prisma.folder.findFirst.mockResolvedValue(null);
+
+      await expect(
+        repository.create('user-a', 'new-folder', {
+          name: 'Child',
+          parentFolderId: 'foreign-parent',
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(prisma.folder.create).not.toHaveBeenCalled();
+    });
+
+    it('persists the authenticated owner after validating the parent', async () => {
+      prisma.folder.findFirst.mockResolvedValue({
+        id: 'parent-a',
+        userId: 'user-a',
+      });
+      prisma.folder.create.mockResolvedValue({
+        id: 'child-a',
+        userId: 'user-a',
+        parentFolderId: 'parent-a',
+        name: 'Child',
+      });
+
+      await repository.create('user-a', 'child-a', {
+        name: 'Child',
+        parentFolderId: 'parent-a',
+      });
+
+      expect(prisma.folder.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          id: 'child-a',
+          userId: 'user-a',
+          parentFolderId: 'parent-a',
+          name: 'Child',
+        }),
+      });
+    });
+  });
+
+  describe('update', () => {
+    it('rejects moving a folder under a parent owned by another user', async () => {
+      prisma.folder.findFirst
+        .mockResolvedValueOnce({ id: 'folder-a', userId: 'user-a' })
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        repository.update('user-a', 'folder-a', {
+          parentFolderId: 'foreign-parent',
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(prisma.folder.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each([
+    ['favorite', (repo: FolderRepository) => repo.favorite('user-a', 'folder-b', true)],
+    ['archive', (repo: FolderRepository) => repo.archive('user-a', 'folder-b', true)],
+    ['remove', (repo: FolderRepository) => repo.remove('user-a', 'folder-b')],
+  ])('%s ownership guard', (_operation, invoke) => {
+    it('does not mutate a folder the caller does not own', async () => {
+      prisma.folder.findFirst.mockResolvedValue(null);
+
+      await expect(invoke(repository)).rejects.toThrow(NotFoundException);
+      expect(prisma.folder.update).not.toHaveBeenCalled();
+    });
+  });
+});
