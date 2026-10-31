@@ -69,7 +69,7 @@ export class SearchRepository {
     const client = this.openSearchService.getClient();
 
     const from = (page - 1) * limit;
-    const wildcardQuery = query.toLowerCase().replace(/([\\\\*?])/g, '\\\\$1');
+    const wildcardQuery = query.toLowerCase().replace(/([\\*?])/g, '\\$1');
 
     const filters: object[] = [
       {
