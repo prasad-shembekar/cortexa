@@ -18,6 +18,10 @@ export class FolderRepository extends BaseRepository {
     id: string,
     dto: CreateFolderDto,
   ): Promise<Folder> {
+    if (dto.parentFolderId) {
+      await this.findById(userId, dto.parentFolderId);
+    }
+
     return this.prisma.folder.create({
       data: {
         id,
@@ -39,10 +43,11 @@ export class FolderRepository extends BaseRepository {
     });
   }
 
-  async findById(id: string): Promise<Folder> {
+  async findById(userId: string, id: string): Promise<Folder> {
     const folder = await this.prisma.folder.findFirst({
       where: {
         id,
+        userId,
         deletedAt: null,
       },
     });
@@ -60,7 +65,17 @@ export class FolderRepository extends BaseRepository {
     });
   }
 
-  async update(id: string, dto: UpdateFolderDto): Promise<Folder> {
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateFolderDto,
+  ): Promise<Folder> {
+    await this.findById(userId, id);
+
+    if (dto.parentFolderId) {
+      await this.findById(userId, dto.parentFolderId);
+    }
+
     return this.prisma.folder.update({
       where: {
         id,
@@ -81,7 +96,13 @@ export class FolderRepository extends BaseRepository {
     });
   }
 
-  async favorite(id: string, value: boolean): Promise<Folder> {
+  async favorite(
+    userId: string,
+    id: string,
+    value: boolean,
+  ): Promise<Folder> {
+    await this.findById(userId, id);
+
     return this.prisma.folder.update({
       where: {
         id,
@@ -92,7 +113,13 @@ export class FolderRepository extends BaseRepository {
     });
   }
 
-  async archive(id: string, value: boolean): Promise<Folder> {
+  async archive(
+    userId: string,
+    id: string,
+    value: boolean,
+  ): Promise<Folder> {
+    await this.findById(userId, id);
+
     return this.prisma.folder.update({
       where: {
         id,
@@ -103,7 +130,9 @@ export class FolderRepository extends BaseRepository {
     });
   }
 
-  async remove(id: string): Promise<Folder> {
+  async remove(userId: string, id: string): Promise<Folder> {
+    await this.findById(userId, id);
+
     return this.prisma.folder.update({
       where: {
         id,
@@ -114,9 +143,13 @@ export class FolderRepository extends BaseRepository {
     });
   }
 
-  async findChildren(parentFolderId: string): Promise<Folder[]> {
+  async findChildren(
+    userId: string,
+    parentFolderId: string,
+  ): Promise<Folder[]> {
     return this.prisma.folder.findMany({
       where: {
+        userId,
         parentFolderId,
         deletedAt: null,
       },
