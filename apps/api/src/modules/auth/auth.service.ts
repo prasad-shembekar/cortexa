@@ -53,7 +53,7 @@ export class AuthService {
     const user = await this.repository.findUserByEmail(dto.email);
 
     if (!user) {
-      throw new BadRequestException('Invalid email or password');
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     const matches = await this.passwordService.compare(
@@ -62,7 +62,7 @@ export class AuthService {
     );
 
     if (!matches) {
-      throw new BadRequestException('Invalid email or password');
+      throw new UnauthorizedException('Invalid email or password');
     }
 
     return this.issueTokens(user.id, user.email);
@@ -83,6 +83,10 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
+    if (refreshToken.userId !== payload.sub) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
     if (refreshToken.revokedAt) {
       throw new UnauthorizedException('Refresh token revoked');
     }
@@ -100,9 +104,31 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    await this.repository.revokeRefreshToken(refreshToken.id);
+    const tokens = this.tokenService.issueTokenPair({
+      sub: refreshToken.userId,
+      email: payload.email,
+    });
 
-    return this.issueTokens(refreshToken.userId, payload.email);
+    const tokenHash = await this.passwordService.hash(tokens.refreshToken);
+    const rotated = await this.repository.rotateRefreshToken(
+      refreshToken.id,
+      {
+        id: this.idService.generate(),
+        jti: tokens.refreshTokenJti,
+        userId: refreshToken.userId,
+        tokenHash,
+        expiresAt: tokens.refreshTokenExpiresAt,
+      },
+    );
+
+    if (!rotated) {
+      throw new UnauthorizedException('Refresh token already used');
+    }
+
+    return {
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
   }
 
   private async issueTokens(
@@ -144,12 +170,21 @@ export class AuthService {
       payload.jti,
     );
 
-    if (!refreshToken) {
+    if (!refreshToken || refreshToken.userId !== payload.sub) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
     if (refreshToken.revokedAt) {
       return;
+    }
+
+    const matches = await this.passwordService.compare(
+      dto.refreshToken,
+      refreshToken.tokenHash,
+    );
+
+    if (!matches) {
+      throw new UnauthorizedException('Invalid refresh token');
     }
 
     await this.repository.revokeRefreshToken(refreshToken.id);
