@@ -35,5 +35,4 @@ export class SearchController {
   search(@CurrentUser() user: JwtPayload, @Query() query: SearchDto) {
     return this.searchService.search(user.sub, query);
   }
-
 }

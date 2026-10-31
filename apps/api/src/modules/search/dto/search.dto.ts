@@ -21,7 +21,7 @@ export class SearchDto {
     example: 'resume',
   })
   @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
+    typeof value === 'string' ? value.trim() : (value as unknown),
   )
   @IsString()
   @IsNotEmpty()

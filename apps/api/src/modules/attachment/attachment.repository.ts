@@ -263,7 +263,10 @@ export class AttachmentRepository extends BaseRepository {
   /**
    * Validate content ownership before an upload reaches object storage.
    */
-  async assertContentOwnership(userId: string, contentId: string): Promise<void> {
+  async assertContentOwnership(
+    userId: string,
+    contentId: string,
+  ): Promise<void> {
     await this.findContentByIdForUser(userId, contentId);
   }
 

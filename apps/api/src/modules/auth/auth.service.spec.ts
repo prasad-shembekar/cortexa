@@ -2,7 +2,6 @@ import { UnauthorizedException } from '@nestjs/common';
 import { AuthRepository } from './auth.repository';
 import { AuthService } from './auth.service';
 import { PasswordService, TokenService } from '../../common/security';
-import { IdService } from '../../common/id';
 
 describe('AuthService refresh-token rotation', () => {
   const repository = {
@@ -32,7 +31,7 @@ describe('AuthService refresh-token rotation', () => {
       repository as unknown as AuthRepository,
       passwordService as unknown as PasswordService,
       tokenService as unknown as TokenService,
-      idService as unknown as IdService,
+      idService,
     );
 
     tokenService.verifyRefreshToken.mockReturnValue({

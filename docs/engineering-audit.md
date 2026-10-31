@@ -26,8 +26,8 @@ The main engineering gap is that several production capabilities are represented
    **Recommended direction:** evaluate an HttpOnly, Secure, SameSite cookie-based refresh/session design; keep access-token lifetime short and add CSRF protections appropriate to the chosen cookie model.
 
 4. **[Addressed in this audit branch] Folder ID-based routes lacked tenant ownership checks.**  
-   The original controller passed only folder IDs to service methods; the repository looked up and mutated folders without scoping by user ID. This was a confirmed cross-user authorization gap, not merely a repository-style concern. The merged engineering changes pass the authenticated user ID through the controller and service, scope repository lookups by `userId`, validate parent-folder ownership on create/update, and scope child-folder tree queries by user. The current Phase 1 pull request adds repository-level negative tests for cross-user access and foreign parent folders.  
-   **Validation:** repository-level regression tests are included in the Phase 1 pull request; the CI workflow must pass before the phase is considered complete.
+   The original controller passed only folder IDs to service methods; the repository looked up and mutated folders without scoping by user ID. This was a confirmed cross-user authorization gap, not merely a repository-style concern. The merged engineering changes pass the authenticated user ID through the controller and service, scope repository lookups by `userId`, validate parent-folder ownership on create/update, and scope child-folder tree queries by user. The merged Phase 1/2 implementation includes repository-level negative tests for cross-user access and foreign parent folders.  
+   **Validation:** the regression tests are now on `main`. The first CI run for the merge stopped at lint, so typecheck, unit tests, and build were skipped; the consolidated follow-up PR is correcting the lint failures and will rerun the full workflow.
 
 ### P1 — Background processing
 
@@ -77,12 +77,12 @@ The main engineering gap is that several production capabilities are represented
 
 ## Recommended implementation sequence
 
-1. **CI baseline:** add GitHub Actions for install, lint, typecheck, tests, build, and Prisma validation.
-2. **Authorization audit:** trace every folder/content/attachment controller → service → repository path; enforce owner scoping on every read/write and add cross-user negative tests.
-3. **Auth hardening:** make refresh rotation atomic, add refresh reuse detection, and decide on cookie-based refresh storage.
+1. **CI completion:** fix the lint failures on the merged baseline, then get typecheck, unit tests, and build green; add Prisma schema/migration validation.
+2. **Authorization verification:** extend controller-to-repository integration tests across content, folders, attachments, and tags, including cross-user negative cases.
+3. **Browser session hardening:** decide on HttpOnly cookie-based refresh storage and implement CSRF protections appropriate to that design.
 4. **Outbox + search worker:** decouple OpenSearch writes from request transactions and prove retry/reconciliation behavior.
 5. **Worker foundation:** register real queues/processors and operational controls.
-6. **Knowledge-management completeness:** validate tags, trash/restore/permanent-delete, archive, nested folder operations, move, and content lifecycle end-to-end.
+6. **Knowledge-management completeness:** validate trash/restore/permanent-delete, archive, nested folder operations, move, and content lifecycle end-to-end.
 7. **AI ingestion:** extraction, normalization, chunking, embeddings, job state, retry/reprocess, then hybrid search and grounded RAG.
 
 ## Audit limitations and next checks
@@ -111,6 +111,6 @@ Regression tests cover refresh-token replay, content-to-folder ownership, folder
 
 ### Remaining Phase 2 verification
 
-The above changes are authored on the Phase 2 branch. They are not considered complete until the pull-request CI workflow passes. The existing global reindex operation remains an internal service capability only; a future operational reindex workflow must use an explicit privileged/admin boundary or a controlled maintenance job.
+The Phase 2 changes are merged to `main`, but the merge commit's CI run failed during lint with 35 ESLint/Prettier errors. Typecheck, unit tests, and build were skipped by the workflow after that failure. The consolidated follow-up PR fixes those failures and reruns the full validation. The existing global reindex operation remains an internal service capability only; a future operational reindex workflow must use an explicit privileged/admin boundary or a controlled maintenance job.
 
 The browser token-storage risk, durable search outbox/worker, real queue processors, file-content signature verification, and broader API integration/E2E coverage remain separate follow-up work. No claim is made that those concerns are solved by this phase.

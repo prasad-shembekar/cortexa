@@ -29,19 +29,12 @@ export class FolderRepository extends BaseRepository {
     return this.prisma.folder.create({
       data: {
         id,
-
         userId,
-
         parentFolderId: dto.parentFolderId ?? null,
-
         name: dto.name,
-
         description: dto.description,
-
         slug: dto.slug,
-
         icon: dto.icon,
-
         color: dto.color,
       },
     });
@@ -78,11 +71,7 @@ export class FolderRepository extends BaseRepository {
 
     if (dto.parentFolderId) {
       await this.findById(userId, dto.parentFolderId);
-      await this.assertParentDoesNotCreateCycle(
-        userId,
-        id,
-        dto.parentFolderId,
-      );
+      await this.assertParentDoesNotCreateCycle(userId, id, dto.parentFolderId);
     }
 
     return this.prisma.folder.update({
@@ -91,15 +80,10 @@ export class FolderRepository extends BaseRepository {
       },
       data: {
         parentFolderId: dto.parentFolderId,
-
         name: dto.name,
-
         description: dto.description,
-
         slug: dto.slug,
-
         icon: dto.icon,
-
         color: dto.color,
       },
     });
@@ -128,7 +112,7 @@ export class FolderRepository extends BaseRepository {
 
       visited.add(currentFolderId);
 
-      const parent = await this.prisma.folder.findFirst({
+      const parent = (await this.prisma.folder.findFirst({
         where: {
           id: currentFolderId,
           userId,
@@ -137,12 +121,10 @@ export class FolderRepository extends BaseRepository {
         select: {
           parentFolderId: true,
         },
-      });
+      }));
 
       if (!parent) {
-        throw new NotFoundException(
-          `Folder '${currentFolderId}' not found`,
-        );
+        throw new NotFoundException(`Folder '${currentFolderId}' not found`);
       }
 
       currentFolderId = parent.parentFolderId;

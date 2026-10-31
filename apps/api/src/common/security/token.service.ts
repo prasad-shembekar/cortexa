@@ -50,14 +50,21 @@ export class TokenService {
       },
     );
 
-    const expires = new Date();
-    expires.setDate(expires.getDate() + 30);
+    const decodedRefreshToken = this.jwtService.decode<{ exp?: number }>(
+      refreshToken,
+    );
+
+    if (!decodedRefreshToken || typeof decodedRefreshToken.exp !== 'number') {
+      throw new Error('Unable to determine refresh token expiration');
+    }
+
+    const refreshTokenExpiresAt = new Date(decodedRefreshToken.exp * 1000);
 
     return {
       accessToken,
       refreshToken,
       refreshTokenJti,
-      refreshTokenExpiresAt: expires,
+      refreshTokenExpiresAt,
     };
   }
 

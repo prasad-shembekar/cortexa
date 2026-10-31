@@ -9,7 +9,7 @@ import {
 
 export class CreateTagDto {
   @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
+    typeof value === 'string' ? value.trim() : (value as unknown),
   )
   @IsString()
   @MinLength(1)

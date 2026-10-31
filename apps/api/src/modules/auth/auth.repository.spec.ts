@@ -31,6 +31,7 @@ describe('AuthRepository refresh-token rotation', () => {
   });
 
   it('consumes the current token and creates its replacement atomically', async () => {
+    const anyDate = expect.any(Date) as unknown as Date;
     transaction.refreshToken.updateMany.mockResolvedValue({ count: 1 });
     transaction.refreshToken.create.mockResolvedValue({ id: 'replacement' });
 
@@ -50,9 +51,9 @@ describe('AuthRepository refresh-token rotation', () => {
       where: {
         id: 'current-token',
         revokedAt: null,
-        expiresAt: { gt: expect.any(Date) },
+        expiresAt: { gt: anyDate },
       },
-      data: { revokedAt: expect.any(Date) },
+      data: { revokedAt: anyDate },
     });
     expect(transaction.refreshToken.create).toHaveBeenCalledWith({
       data: replacement,

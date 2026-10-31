@@ -22,7 +22,7 @@ This repository is under active development. The presence of an integration or d
 
 ### Known engineering follow-ups
 
-- Harden refresh-token rotation against concurrent reuse.
+- Align persisted refresh-token expiry with the JWT expiry claim (covered by regression tests).
 - Evaluate safer browser session/token storage and associated CSRF/XSS controls.
 - Introduce durable asynchronous indexing (for example, an outbox and idempotent worker) so database writes do not depend on synchronous search indexing.
 - Implement and verify real queue processors, retries, and operational controls.

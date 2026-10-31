@@ -123,16 +123,13 @@ export class AuthService {
     });
 
     const tokenHash = await this.passwordService.hash(tokens.refreshToken);
-    const rotated = await this.repository.rotateRefreshToken(
-      refreshToken.id,
-      {
-        id: this.idService.generate(),
-        jti: tokens.refreshTokenJti,
-        userId: refreshToken.userId,
-        tokenHash,
-        expiresAt: tokens.refreshTokenExpiresAt,
-      },
-    );
+    const rotated = await this.repository.rotateRefreshToken(refreshToken.id, {
+      id: this.idService.generate(),
+      jti: tokens.refreshTokenJti,
+      userId: refreshToken.userId,
+      tokenHash,
+      expiresAt: tokens.refreshTokenExpiresAt,
+    });
 
     if (!rotated) {
       throw new UnauthorizedException('Refresh token already used');

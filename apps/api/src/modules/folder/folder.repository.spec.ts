@@ -112,7 +112,9 @@ describe('FolderRepository ownership', () => {
         repository.update('user-a', 'folder-a', {
           parentFolderId: 'folder-b',
         }),
-      ).rejects.toThrow('A folder cannot be moved into itself or one of its descendants');
+      ).rejects.toThrow(
+        'A folder cannot be moved into itself or one of its descendants',
+      );
 
       expect(prisma.folder.update).not.toHaveBeenCalled();
     });
