@@ -121,7 +121,7 @@ export class FolderRepository extends BaseRepository {
         select: {
           parentFolderId: true,
         },
-      })) as Pick<Folder, 'parentFolderId'> | null;
+      }));
 
       if (!parent) {
         throw new NotFoundException(`Folder '${currentFolderId}' not found`);
