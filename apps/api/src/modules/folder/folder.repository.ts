@@ -29,19 +29,12 @@ export class FolderRepository extends BaseRepository {
     return this.prisma.folder.create({
       data: {
         id,
-
         userId,
-
         parentFolderId: dto.parentFolderId ?? null,
-
         name: dto.name,
-
         description: dto.description,
-
         slug: dto.slug,
-
         icon: dto.icon,
-
         color: dto.color,
       },
     });
@@ -87,15 +80,10 @@ export class FolderRepository extends BaseRepository {
       },
       data: {
         parentFolderId: dto.parentFolderId,
-
         name: dto.name,
-
         description: dto.description,
-
         slug: dto.slug,
-
         icon: dto.icon,
-
         color: dto.color,
       },
     });
@@ -124,7 +112,7 @@ export class FolderRepository extends BaseRepository {
 
       visited.add(currentFolderId);
 
-      const parent = await this.prisma.folder.findFirst({
+      const parent = (await this.prisma.folder.findFirst({
         where: {
           id: currentFolderId,
           userId,
@@ -133,7 +121,7 @@ export class FolderRepository extends BaseRepository {
         select: {
           parentFolderId: true,
         },
-      });
+      })) as Pick<Folder, 'parentFolderId'> | null;
 
       if (!parent) {
         throw new NotFoundException(`Folder '${currentFolderId}' not found`);
@@ -210,4 +198,4 @@ export class FolderRepository extends BaseRepository {
       },
     });
   }
-}
+});
