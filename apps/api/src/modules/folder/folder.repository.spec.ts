@@ -25,9 +25,9 @@ describe('FolderRepository ownership', () => {
       const folder = { id: 'folder-a', userId: 'user-a' };
       prisma.folder.findFirst.mockResolvedValue(folder);
 
-      await expect(
-        repository.findById('user-a', 'folder-a'),
-      ).resolves.toBe(folder);
+      await expect(repository.findById('user-a', 'folder-a')).resolves.toBe(
+        folder,
+      );
       expect(prisma.folder.findFirst).toHaveBeenCalledWith({
         where: { id: 'folder-a', userId: 'user-a', deletedAt: null },
       });
