@@ -73,6 +73,42 @@ export class AuthRepository extends BaseRepository {
     });
   }
 
+  async rotateRefreshToken(
+    currentTokenId: string,
+    replacement: {
+      id: string;
+      jti: string;
+      userId: string;
+      tokenHash: string;
+      expiresAt: Date;
+    },
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (transaction) => {
+      const consumed = await transaction.refreshToken.updateMany({
+        where: {
+          id: currentTokenId,
+          revokedAt: null,
+          expiresAt: {
+            gt: new Date(),
+          },
+        },
+        data: {
+          revokedAt: new Date(),
+        },
+      });
+
+      if (consumed.count !== 1) {
+        return false;
+      }
+
+      await transaction.refreshToken.create({
+        data: replacement,
+      });
+
+      return true;
+    });
+  }
+
   async revokeRefreshToken(id: string): Promise<RefreshToken> {
     return this.prisma.refreshToken.update({
       where: {
