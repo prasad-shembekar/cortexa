@@ -26,7 +26,7 @@ import { MetricsModule } from './modules/metrics/metrics.module';
 import { OpenSearchModule } from './common/opensearch/opensearch.module';
 import { SearchModule } from './modules/search/search.module';
 import { TagModule } from './modules/tag/tag.module';
-import { UserModule } from './modules/user/user.module.js';
+import { UserModule } from './modules/user/user.module';
 
 @Module({
   imports: [
