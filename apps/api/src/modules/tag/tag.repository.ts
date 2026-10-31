@@ -62,9 +62,7 @@ export class TagRepository extends BaseRepository {
       });
     } catch (error) {
       if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
         throw new ConflictException('A tag with this name already exists');
