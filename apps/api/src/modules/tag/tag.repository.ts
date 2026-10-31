@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { Content, ContentTag, Tag } from '@prisma/client';
+import { Content, ContentTag, Prisma, Tag } from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -24,9 +24,7 @@ export class TagRepository extends BaseRepository {
       });
     } catch (error) {
       if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
         throw new ConflictException('A tag with this name already exists');
@@ -141,9 +139,6 @@ export class TagRepository extends BaseRepository {
       },
     });
 
-    return this.throwIfNotFound(
-      content,
-      `Content '${contentId}' not found`,
-    );
+    return this.throwIfNotFound(content, `Content '${contentId}' not found`);
   }
 }
