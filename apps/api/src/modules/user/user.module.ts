@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../database/prisma/prisma.module.js';
+import { SecurityModule } from '../../common/security';
 
 import { UserController } from './user.controller.js';
 import { UserService } from './user.service.js';
 import { UserRepository } from './user.repository.js';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, SecurityModule],
 
   controllers: [UserController],
 
