@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -34,12 +35,27 @@ export class AuthService {
 
     const passwordHash = await this.passwordService.hash(dto.password);
 
-    const user = await this.repository.createUser({
-      id: this.idService.generate(),
-      email: dto.email,
-      displayName: dto.displayName,
-      passwordHash,
-    });
+    let user;
+
+    try {
+      user = await this.repository.createUser({
+        id: this.idService.generate(),
+        email: dto.email,
+        displayName: dto.displayName,
+        passwordHash,
+      });
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('Email already exists');
+      }
+
+      throw error;
+    }
 
     return {
       id: user.id,
