@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -30,32 +29,30 @@ export class AuthService {
     const existingUser = await this.repository.findUserByEmail(dto.email);
 
     if (existingUser) {
-      throw new BadRequestException('Email already exists');
+      throw new ConflictException('Email already exists');
     }
 
     const passwordHash = await this.passwordService.hash(dto.password);
 
-    let user;
-
-    try {
-      user = await this.repository.createUser({
+    const user = await this.repository
+      .createUser({
         id: this.idService.generate(),
         email: dto.email,
         displayName: dto.displayName,
         passwordHash,
-      });
-    } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException('Email already exists');
-      }
+      })
+      .catch((error: unknown) => {
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          'code' in error &&
+          error.code === 'P2002'
+        ) {
+          throw new ConflictException('Email already exists');
+        }
 
-      throw error;
-    }
+        throw error;
+      });
 
     return {
       id: user.id,
