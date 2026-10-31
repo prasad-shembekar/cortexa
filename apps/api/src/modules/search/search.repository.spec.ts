@@ -40,9 +40,14 @@ describe('SearchRepository tenant isolation', () => {
     await repository.search('user-a', 'report*?', 1, 10);
 
     const request = client.search.mock.calls[0][0];
-    const should = request.body.query.bool.must[0].bool.should;
-    const wildcard = should.find((clause: Record<string, any>) => clause.wildcard);
 
-    expect(wildcard.wildcard.originalFileName.value).toBe('*report\\*\\?*');
+    expect(request.body.query.bool.must[0].bool.should).toContainEqual({
+      wildcard: {
+        originalFileName: {
+          value: '*report\\*\\?*',
+          case_insensitive: true,
+        },
+      },
+    });
   });
 });
