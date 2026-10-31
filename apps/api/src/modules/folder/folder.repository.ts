@@ -96,11 +96,7 @@ export class FolderRepository extends BaseRepository {
     });
   }
 
-  async favorite(
-    userId: string,
-    id: string,
-    value: boolean,
-  ): Promise<Folder> {
+  async favorite(userId: string, id: string, value: boolean): Promise<Folder> {
     await this.findById(userId, id);
 
     return this.prisma.folder.update({
@@ -113,11 +109,7 @@ export class FolderRepository extends BaseRepository {
     });
   }
 
-  async archive(
-    userId: string,
-    id: string,
-    value: boolean,
-  ): Promise<Folder> {
+  async archive(userId: string, id: string, value: boolean): Promise<Folder> {
     await this.findById(userId, id);
 
     return this.prisma.folder.update({
