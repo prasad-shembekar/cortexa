@@ -124,7 +124,7 @@ export class FolderRepository extends BaseRepository {
 
       visited.add(currentFolderId);
 
-      const parent = (await this.prisma.folder.findFirst({
+      const parent = await this.prisma.folder.findFirst({
         where: {
           id: currentFolderId,
           userId,
@@ -133,7 +133,7 @@ export class FolderRepository extends BaseRepository {
         select: {
           parentFolderId: true,
         },
-      })) as { parentFolderId: string | null } | null;
+      });
 
       if (!parent) {
         throw new NotFoundException(`Folder '${currentFolderId}' not found`);
