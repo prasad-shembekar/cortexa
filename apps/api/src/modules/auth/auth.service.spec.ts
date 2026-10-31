@@ -32,7 +32,7 @@ describe('AuthService refresh-token rotation', () => {
       repository as unknown as AuthRepository,
       passwordService as unknown as PasswordService,
       tokenService as unknown as TokenService,
-      idService as unknown as IdService,
+      idService,
     );
 
     tokenService.verifyRefreshToken.mockReturnValue({
