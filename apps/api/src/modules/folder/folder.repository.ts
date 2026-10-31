@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Folder, Prisma } from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
@@ -136,8 +140,7 @@ export class FolderRepository extends BaseRepository {
       });
 
       if (!parent) {
-        this.throwIfNotFound(
-          null,
+        throw new NotFoundException(
           `Folder '${currentFolderId}' not found`,
         );
       }
