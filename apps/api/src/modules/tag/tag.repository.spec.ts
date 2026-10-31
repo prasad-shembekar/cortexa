@@ -31,9 +31,9 @@ describe('TagRepository ownership', () => {
   it('scopes tag lookup to its owner', async () => {
     prisma.tag.findFirst.mockResolvedValue(null);
 
-    await expect(
-      repository.findByIdForUser('user-a', 'tag-b'),
-    ).rejects.toThrow(NotFoundException);
+    await expect(repository.findByIdForUser('user-a', 'tag-b')).rejects.toThrow(
+      NotFoundException,
+    );
 
     expect(prisma.tag.findFirst).toHaveBeenCalledWith({
       where: { id: 'tag-b', userId: 'user-a' },
