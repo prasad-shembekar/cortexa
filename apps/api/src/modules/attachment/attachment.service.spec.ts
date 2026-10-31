@@ -9,7 +9,11 @@ import { IdService } from '../../common/id';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { SearchIndexService } from '../search/search-index.service';
 
-import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
+import { LoggerService } from '../../common/logger/logger.service';
+
+import { CreateAttachmentDto } from './dto/create-attachment.dto';
+import { UploadAttachmentDto } from './dto/upload-attachment.dto';
+import { UpdateAttachmentDto } from './dto/update-attachment.dto';
 
 describe('AttachmentService', () => {
   let service: AttachmentService;
@@ -66,7 +70,7 @@ describe('AttachmentService', () => {
           useValue: searchIndexService,
         },
         {
-          provide: WINSTON_MODULE_PROVIDER,
+          provide: LoggerService,
           useValue: logger,
         },
       ],
@@ -84,7 +88,7 @@ describe('AttachmentService', () => {
       const userId = 'user-1';
       const attachmentId = 'attachment-1';
 
-      const dto = {
+      const dto: CreateAttachmentDto = {
         contentId: 'content-1',
         storageProvider: StorageProvider.CLOUDFLARE_R2,
         originalFileName: 'resume.pdf',
@@ -92,7 +96,7 @@ describe('AttachmentService', () => {
         path: 'attachments/resume.pdf',
         mimeType: 'application/pdf',
         size: 1000,
-      } as any;
+      };
 
       const attachment = {
         id: attachmentId,
@@ -134,9 +138,9 @@ describe('AttachmentService', () => {
         buffer: Buffer.from('test'),
       } as Express.Multer.File;
 
-      const dto = {
+      const dto: UploadAttachmentDto = {
         contentId,
-      } as any;
+      };
 
       const attachment = {
         id: attachmentId,
@@ -190,13 +194,9 @@ describe('AttachmentService', () => {
 
     it('should reject upload when file is missing', async () => {
       await expect(
-        service.upload(
-          'user-1',
-          undefined as unknown as Express.Multer.File,
-          {
-            contentId: 'content-1',
-          } as any,
-        ),
+        service.upload('user-1', undefined as unknown as Express.Multer.File, {
+          contentId: 'content-1',
+        } satisfies UploadAttachmentDto),
       ).rejects.toThrow(new BadRequestException('File is required'));
 
       expect(cloudflareR2Service.upload).not.toHaveBeenCalled();
@@ -211,7 +211,11 @@ describe('AttachmentService', () => {
         buffer: Buffer.from('test'),
       } as Express.Multer.File;
 
-      await expect(service.upload('user-1', file, {} as any)).rejects.toThrow(
+      const dto: UploadAttachmentDto = {
+        contentId: '',
+      };
+
+      await expect(service.upload('user-1', file, dto)).rejects.toThrow(
         new BadRequestException('Content id is required'),
       );
 
@@ -244,7 +248,7 @@ describe('AttachmentService', () => {
       await expect(
         service.upload(userId, file, {
           contentId,
-        } as any),
+        } satisfies UploadAttachmentDto),
       ).rejects.toThrow(error);
 
       expect(cloudflareR2Service.delete).toHaveBeenCalledWith(storageKey);
@@ -258,9 +262,9 @@ describe('AttachmentService', () => {
       const userId = 'user-1';
       const attachmentId = 'attachment-1';
 
-      const dto = {
+      const dto: UpdateAttachmentDto = {
         originalFileName: 'updated-resume.pdf',
-      } as any;
+      };
 
       const attachment = {
         id: attachmentId,

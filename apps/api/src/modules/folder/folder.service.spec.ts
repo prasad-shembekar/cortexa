@@ -6,7 +6,10 @@ import { FolderRepository } from './folder.repository';
 import { IdService } from '../../common/id';
 import { SearchIndexService } from '../search/search-index.service';
 
-import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
+import { LoggerService } from '../../common/logger/logger.service';
+
+import { CreateFolderDto } from './dto/create-folder.dto';
+import { UpdateFolderDto } from './dto/update-folder.dto';
 
 describe('FolderService', () => {
   let service: FolderService;
@@ -58,7 +61,7 @@ describe('FolderService', () => {
           useValue: searchIndexService,
         },
         {
-          provide: WINSTON_MODULE_PROVIDER,
+          provide: LoggerService,
           useValue: logger,
         },
       ],
@@ -76,10 +79,10 @@ describe('FolderService', () => {
       const userId = 'user-1';
       const folderId = 'folder-1';
 
-      const dto = {
+      const dto: CreateFolderDto = {
         name: 'Angular',
         description: 'Angular resources',
-      } as any;
+      };
 
       const folder = {
         id: folderId,
@@ -111,9 +114,9 @@ describe('FolderService', () => {
     it('should update and re-index folder', async () => {
       const folderId = 'folder-1';
 
-      const dto = {
+      const dto: UpdateFolderDto = {
         name: 'Updated Angular',
-      } as any;
+      };
 
       const existingFolder = {
         id: folderId,

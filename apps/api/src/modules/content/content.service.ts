@@ -1,8 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
-import { Logger } from 'winston';
 
+import { LoggerService } from '../../common/logger/logger.service';
 import { IdService } from '../../common/id';
 import { SearchIndexService } from '../search/search-index.service';
 
@@ -20,8 +19,7 @@ export class ContentService {
 
     private readonly searchIndexService: SearchIndexService,
 
-    @Inject(WINSTON_MODULE_PROVIDER)
-    private readonly logger: Logger,
+    private readonly logger: LoggerService,
   ) {}
 
   async create(userId: string, dto: CreateContentDto) {

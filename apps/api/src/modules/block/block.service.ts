@@ -1,8 +1,7 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { ContentBlock } from '@prisma/client';
-import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
-import { Logger } from 'winston';
 
+import { LoggerService } from '../../common/logger/logger.service';
 import { IdService } from '../../common/id';
 
 import { BlockRepository } from './block.repository';
@@ -18,8 +17,7 @@ export class BlockService {
 
     private readonly idService: IdService,
 
-    @Inject(WINSTON_MODULE_PROVIDER)
-    private readonly logger: Logger,
+    private readonly logger: LoggerService,
   ) {}
 
   /**

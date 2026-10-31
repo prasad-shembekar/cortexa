@@ -1,7 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 
-import { SearchService } from './search.service';
+import { SearchDto, SearchEntityType } from './dto/search.dto';
 import { SearchRepository } from './search.repository';
+import { SearchService } from './search.service';
 
 describe('SearchService', () => {
   let service: SearchService;
@@ -34,12 +35,11 @@ describe('SearchService', () => {
     it('should pass search parameters to repository', async () => {
       const userId = 'user-1';
 
-      const query = {
-        q: 'resume',
-        page: 1,
-        limit: 10,
-        type: 'ATTACHMENT',
-      } as any;
+      const query = new SearchDto();
+      query.q = 'resume';
+      query.page = 1;
+      query.limit = 10;
+      query.type = SearchEntityType.ATTACHMENT;
 
       const response = {
         data: [
@@ -77,11 +77,10 @@ describe('SearchService', () => {
     it('should support search without entity type', async () => {
       const userId = 'user-1';
 
-      const query = {
-        q: 'auth',
-        page: 2,
-        limit: 2,
-      } as any;
+      const query = new SearchDto();
+      query.q = 'auth';
+      query.page = 2;
+      query.limit = 2;
 
       const response = {
         data: [],

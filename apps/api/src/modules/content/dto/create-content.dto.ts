@@ -1,32 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BlockType, ContentType, Visibility } from '@prisma/client';
+import { ContentType, Visibility } from '@prisma/client';
 import {
   IsEnum,
-  IsObject,
   IsOptional,
   IsString,
   MaxLength,
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
-
-// export class FirstBlockDto {
-//   @ApiProperty({
-//     enum: BlockType,
-//     example: BlockType.PARAGRAPH,
-//   })
-//   @IsEnum(BlockType)
-//   type!: BlockType;
-
-//   @ApiProperty({
-//     example: {
-//       text: 'Hello Information OS',
-//     },
-//   })
-//   @IsObject()
-//   data!: Record<string, unknown>;
-// }
 
 export class CreateContentDto {
   @ApiProperty({
@@ -55,12 +36,7 @@ export class CreateContentDto {
   @IsEnum(Visibility)
   visibility!: Visibility;
 
-  // @ApiProperty({
-  //   type: FirstBlockDto,
-  // })
   @ValidateNested()
-  // @Type(() => FirstBlockDto)
-  // firstBlock!: FirstBlockDto;
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

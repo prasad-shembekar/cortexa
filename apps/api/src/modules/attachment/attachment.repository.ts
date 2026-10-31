@@ -118,6 +118,51 @@ export class AttachmentRepository extends BaseRepository {
   }
 
   /**
+   * Find all attachments for authenticated user.
+   */
+  async findManyForUser(
+    userId: string,
+    storageProvider?: StorageProvider,
+  ): Promise<Attachment[]> {
+    return this.prisma.attachment.findMany({
+      where: {
+        content: {
+          userId,
+        },
+        ...(storageProvider
+          ? {
+              storageProvider,
+            }
+          : {}),
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+  }
+
+  /**
+   * Count attachments for authenticated user.
+   */
+  async countForUser(
+    userId: string,
+    storageProvider?: StorageProvider,
+  ): Promise<number> {
+    return this.prisma.attachment.count({
+      where: {
+        content: {
+          userId,
+        },
+        ...(storageProvider
+          ? {
+              storageProvider,
+            }
+          : {}),
+      },
+    });
+  }
+
+  /**
    * Find attachments by content.
    */
   async findByContent(contentId: string): Promise<Attachment[]> {

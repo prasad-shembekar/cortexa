@@ -11,6 +11,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+
 import { Attachment } from '@prisma/client';
 
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -57,6 +58,18 @@ export class AttachmentController {
     @Body() dto: CreateAttachmentDto,
   ): Promise<Attachment> {
     return this.attachmentService.create(user.sub, dto);
+  }
+
+  @Get()
+  @ApiOperation({
+    summary: 'Retrieve all attachments for authenticated user',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Attachments retrieved successfully',
+  })
+  findAll(@CurrentUser() user: JwtPayload, @Query() query: QueryAttachmentDto) {
+    return this.attachmentService.findAll(user.sub, query);
   }
 
   @Post('upload')

@@ -1,23 +1,62 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { AppModule } from './app.module';
-import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor';
-import { HttpExceptionFilter } from './common/filters/http-exception.filter';
-import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { ConfigService } from '@nestjs/config';
-import { VersioningType } from '@nestjs/common';
+import helmet from 'helmet';
+import { Logger } from 'nestjs-pino';
+
+import { AppModule } from './app.module';
+
+import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor';
+import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+
+import { MetricsService } from './modules/metrics/metrics.service';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+  });
+
+  const logger = app.get(Logger);
+  app.useLogger(logger);
+  app.flushLogs();
+
+  const configService = app.get(ConfigService);
+
+  // Security
+  app.use(helmet());
+
+  // CORS
+  const corsOrigins = configService
+    .get<string>('CORS_ORIGINS')
+    ?.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean) || ['http://localhost:3000'];
+
+  app.enableCors({
+    origin: corsOrigins,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+  });
+
+  // API versioning
   app.enableVersioning({
     type: VersioningType.URI,
   });
+
+  // Global interceptors
+  const metricsService = app.get(MetricsService);
   app.useGlobalInterceptors(
-    new LoggingInterceptor(),
+    new MetricsInterceptor(metricsService),
     new TransformResponseInterceptor(),
   );
+
+  // Global exception filter
   app.useGlobalFilters(new HttpExceptionFilter());
+
+  // Global validation
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -26,24 +65,27 @@ async function bootstrap() {
     }),
   );
 
-  const config = new DocumentBuilder()
+  // Swagger
+  const swaggerConfig = new DocumentBuilder()
     .setTitle('Information OS API')
     .setDescription('Backend APIs for Information OS')
     .setVersion('1.0')
     .build();
 
-  const document = SwaggerModule.createDocument(app, config);
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
 
   SwaggerModule.setup('api', app, document);
 
-  const configService = app.get(ConfigService);
+  // Port
+  const port = configService.get<number>('app.port') || 3001;
 
-  const port = configService.get<number>('app.port') || 3000;
+  // Graceful shutdown
+  app.enableShutdownHooks();
 
   await app.listen(port);
 
-  console.log(`🚀 Server: http://localhost:${port}`);
-  console.log(`📖 Swagger: http://localhost:${port}/api`);
+  logger.log(`Server running on http://localhost:${port}`);
+  logger.log(`Swagger docs at http://localhost:${port}/api`);
 }
 
-bootstrap();
+void bootstrap();

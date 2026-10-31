@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-
+import { Transform, Type } from 'class-transformer';
 import {
-  IsBooleanString,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -10,7 +10,17 @@ import {
   Min,
 } from 'class-validator';
 
-import { Transform, Type } from 'class-transformer';
+function transformBoolean(value: unknown): unknown {
+  if (value === 'true' || value === true) {
+    return true;
+  }
+
+  if (value === 'false' || value === false) {
+    return false;
+  }
+
+  return value;
+}
 
 export class QueryFolderDto {
   @ApiPropertyOptional({
@@ -43,16 +53,16 @@ export class QueryFolderDto {
     example: false,
   })
   @IsOptional()
-  @Transform(({ value }) => value === 'true')
-  @IsBooleanString()
+  @Transform(({ value }: { value: unknown }) => transformBoolean(value))
+  @IsBoolean()
   favorite?: boolean;
 
   @ApiPropertyOptional({
     example: false,
   })
   @IsOptional()
-  @Transform(({ value }) => value === 'true')
-  @IsBooleanString()
+  @Transform(({ value }: { value: unknown }) => transformBoolean(value))
+  @IsBoolean()
   archived?: boolean;
 
   @ApiPropertyOptional({

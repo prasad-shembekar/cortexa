@@ -4,6 +4,20 @@ import { Attachment, Content, Folder } from '@prisma/client';
 import { OpenSearchService } from '../../common/opensearch/opensearch.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isNotFoundError(error: unknown): boolean {
+  if (!isRecord(error)) {
+    return false;
+  }
+
+  const body = error.body;
+
+  return isRecord(body) && body.result === 'not_found';
+}
+
 @Injectable()
 export class SearchIndexService implements OnModuleInit {
   private readonly indexName = 'information-os';
@@ -37,57 +51,19 @@ export class SearchIndexService implements OnModuleInit {
         },
         mappings: {
           properties: {
-            entityType: {
-              type: 'keyword',
-            },
-
-            entityId: {
-              type: 'keyword',
-            },
-
-            userId: {
-              type: 'keyword',
-            },
-
-            contentId: {
-              type: 'keyword',
-            },
-
-            title: {
-              type: 'text',
-            },
-
-            description: {
-              type: 'text',
-            },
-
-            name: {
-              type: 'text',
-            },
-
-            originalFileName: {
-              type: 'text',
-            },
-
-            extension: {
-              type: 'keyword',
-            },
-
-            mimeType: {
-              type: 'keyword',
-            },
-
-            contentType: {
-              type: 'keyword',
-            },
-
-            createdAt: {
-              type: 'date',
-            },
-
-            updatedAt: {
-              type: 'date',
-            },
+            entityType: { type: 'keyword' },
+            entityId: { type: 'keyword' },
+            userId: { type: 'keyword' },
+            contentId: { type: 'keyword' },
+            title: { type: 'text' },
+            description: { type: 'text' },
+            name: { type: 'text' },
+            originalFileName: { type: 'text' },
+            extension: { type: 'keyword' },
+            mimeType: { type: 'keyword' },
+            contentType: { type: 'keyword' },
+            createdAt: { type: 'date' },
+            updatedAt: { type: 'date' },
           },
         },
       },
@@ -123,8 +99,8 @@ export class SearchIndexService implements OnModuleInit {
         id: `CONTENT:${contentId}`,
         refresh: true,
       });
-    } catch (error: any) {
-      if (error?.body?.result === 'not_found') {
+    } catch (error: unknown) {
+      if (isNotFoundError(error)) {
         return;
       }
 
@@ -160,8 +136,8 @@ export class SearchIndexService implements OnModuleInit {
         id: `FOLDER:${folderId}`,
         refresh: true,
       });
-    } catch (error: any) {
-      if (error?.body?.result === 'not_found') {
+    } catch (error: unknown) {
+      if (isNotFoundError(error)) {
         return;
       }
 
@@ -212,8 +188,8 @@ export class SearchIndexService implements OnModuleInit {
         id: `ATTACHMENT:${attachmentId}`,
         refresh: true,
       });
-    } catch (error: any) {
-      if (error?.body?.result === 'not_found') {
+    } catch (error: unknown) {
+      if (isNotFoundError(error)) {
         return;
       }
 
