@@ -1,13 +1,15 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { LoggerModule } from './common/logger/logger.module';
 import { SecurityModule } from './common/security';
+import { RedisModule } from './common/redis/redis.module';
+import { QueueModule } from './common/queue/queue.module';
 
-import authConfiguration from './config/auth.config';
-import configuration from './config/database.config';
-import { envValidationSchema } from './config/env.validation';
+import { createAppConfigModule } from './config/config-module.factory';
 
 import { IdModule } from './common/id';
 import { StorageModule } from './common/storage/storage.module';
@@ -20,25 +22,37 @@ import { BlockModule } from './modules/block/block.module';
 import { ContentModule } from './modules/content/content.module';
 import { FolderModule } from './modules/folder/folder.module';
 import { HealthModule } from './modules/health/health.module';
+import { MetricsModule } from './modules/metrics/metrics.module';
 import { OpenSearchModule } from './common/opensearch/opensearch.module';
 import { SearchModule } from './modules/search/search.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      cache: true,
-      expandVariables: true,
-      envFilePath: '../../.env',
-      validationSchema: envValidationSchema,
-      load: [configuration, authConfiguration],
-    }),
+    createAppConfigModule(),
 
     LoggerModule,
 
     PrismaModule,
 
+    RedisModule,
+
+    QueueModule,
+
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        throttlers: [
+          {
+            ttl: configService.get<number>('THROTTLER_TTL') || 60000,
+            limit: configService.get<number>('THROTTLER_LIMIT') || 300,
+          },
+        ],
+      }),
+    }),
+
     HealthModule,
+
+    MetricsModule,
 
     AuthModule,
 
@@ -59,6 +73,12 @@ import { SearchModule } from './modules/search/search.module';
     OpenSearchModule,
 
     SearchModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
   ],
 })
 export class AppModule implements NestModule {

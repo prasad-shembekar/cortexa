@@ -1,11 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ContentType, Visibility } from '@prisma/client';
 
 import { ContentService } from './content.service';
 import { ContentRepository } from './content.repository';
 import { SearchIndexService } from '../search/search-index.service';
 import { IdService } from '../../common/id';
 
-import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
+import { LoggerService } from '../../common/logger/logger.service';
+
+import { CreateContentDto } from './dto/create-content.dto';
+import { UpdateContentDto } from './dto/update-content.dto';
 
 describe('ContentService', () => {
   let service: ContentService;
@@ -58,7 +62,7 @@ describe('ContentService', () => {
           useValue: searchIndexService,
         },
         {
-          provide: WINSTON_MODULE_PROVIDER,
+          provide: LoggerService,
           useValue: logger,
         },
       ],
@@ -76,10 +80,12 @@ describe('ContentService', () => {
       const userId = 'user-1';
       const generatedId = 'content-1';
 
-      const dto = {
+      const dto: CreateContentDto = {
         title: 'Test Content',
         description: 'Test Description',
-      } as any;
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      };
 
       const content = {
         id: generatedId,
@@ -112,9 +118,9 @@ describe('ContentService', () => {
       const userId = 'user-1';
       const contentId = 'content-1';
 
-      const dto = {
+      const dto: UpdateContentDto = {
         title: 'Updated Content',
-      } as any;
+      };
 
       const content = {
         id: contentId,

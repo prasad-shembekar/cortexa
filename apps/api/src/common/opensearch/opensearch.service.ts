@@ -7,11 +7,24 @@ export class OpenSearchService implements OnModuleDestroy {
   private readonly client: Client;
 
   constructor(private readonly configService: ConfigService) {
+    const node = this.configService.get<string>(
+      'OPENSEARCH_NODE',
+      'http://localhost:9200',
+    );
+
+    const username = this.configService.get<string>('OPENSEARCH_USERNAME');
+    const password = this.configService.get<string>('OPENSEARCH_PASSWORD');
+
     this.client = new Client({
-      node: this.configService.get<string>(
-        'OPENSEARCH_NODE',
-        'http://localhost:9200',
-      ),
+      node,
+      ...(username && password
+        ? {
+            auth: {
+              username,
+              password,
+            },
+          }
+        : {}),
     });
   }
 

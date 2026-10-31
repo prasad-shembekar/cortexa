@@ -5,7 +5,41 @@ export const envValidationSchema = Joi.object({
     .valid('development', 'production', 'test')
     .default('development'),
 
-  PORT: Joi.number().default(3000),
+  PORT: Joi.number().port().default(3001),
 
   DATABASE_URL: Joi.string().uri().required(),
+
+  JWT_ACCESS_SECRET: Joi.string().min(32).required(),
+  JWT_REFRESH_SECRET: Joi.string().min(32).required(),
+  JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
+  JWT_REFRESH_EXPIRES_IN: Joi.string().default('30d'),
+
+  CORS_ORIGINS: Joi.string().default('http://localhost:3000'),
+
+  REDIS_URL: Joi.string()
+    .uri({ scheme: ['redis', 'rediss'] })
+    .default('redis://localhost:6379'),
+
+  EMBEDDED_WORKERS: Joi.string()
+    .valid('true', 'false')
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().valid('true', 'false').default('false'),
+      otherwise: Joi.string().valid('true', 'false').default('true'),
+    }),
+
+  OPENSEARCH_NODE: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('http://localhost:9200'),
+  OPENSEARCH_USERNAME: Joi.string().optional().allow(''),
+  OPENSEARCH_PASSWORD: Joi.string().optional().allow(''),
+
+  R2_ENDPOINT: Joi.string().uri().required(),
+  R2_ACCESS_KEY_ID: Joi.string().required(),
+  R2_SECRET_ACCESS_KEY: Joi.string().required(),
+  R2_BUCKET_NAME: Joi.string().required(),
+  R2_ACCOUNT_ID: Joi.string().optional(),
+
+  THROTTLER_TTL: Joi.number().integer().min(1000).default(60000),
+  THROTTLER_LIMIT: Joi.number().integer().min(1).default(300),
 });

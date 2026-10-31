@@ -1,8 +1,8 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import { Attachment, StorageProvider } from '@prisma/client';
-import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
-import { Logger } from 'winston';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
+import { Attachment, StorageProvider } from '@prisma/client';
+
+import { LoggerService } from '../../common/logger/logger.service';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { IdService } from '../../common/id';
 import { SearchIndexService } from '../search/search-index.service';
@@ -12,6 +12,31 @@ import { CreateAttachmentDto } from './dto/create-attachment.dto';
 import { QueryAttachmentDto } from './dto/query-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
 import { UploadAttachmentDto } from './dto/upload-attachment.dto';
+
+const MAX_FILE_SIZE = 100 * 1024 * 1024;
+
+const ALLOWED_MIME_TYPES = new Set([
+  // PDF
+  'application/pdf',
+
+  // Images
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+
+  // Video
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+
+  // Audio
+  'audio/mpeg',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/mp4',
+  'audio/ogg',
+]);
 
 @Injectable()
 export class AttachmentService {
@@ -24,8 +49,7 @@ export class AttachmentService {
 
     private readonly searchIndexService: SearchIndexService,
 
-    @Inject(WINSTON_MODULE_PROVIDER)
-    private readonly logger: Logger,
+    private readonly logger: LoggerService,
   ) {}
 
   /**
@@ -49,7 +73,30 @@ export class AttachmentService {
   }
 
   /**
-   * Upload a file to Cloudflare R2 and persist attachment metadata.
+   * Retrieve all attachments for authenticated user.
+   */
+  async findAll(userId: string, query: QueryAttachmentDto) {
+    this.logger.info('Fetching user attachments', {
+      userId,
+    });
+
+    const [data, total] = await Promise.all([
+      this.attachmentRepository.findManyForUser(userId, query.storageProvider),
+
+      this.attachmentRepository.countForUser(userId, query.storageProvider),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+      },
+    };
+  }
+
+  /**
+   * Upload a file to Cloudflare R2
+   * and persist attachment metadata.
    */
   async upload(
     userId: string,
@@ -63,6 +110,8 @@ export class AttachmentService {
     if (!dto.contentId) {
       throw new BadRequestException('Content id is required');
     }
+
+    this.validateUploadedFile(file);
 
     this.logger.info('Uploading attachment', {
       userId,
@@ -97,12 +146,19 @@ export class AttachmentService {
         attachmentId,
         {
           contentId: dto.contentId,
+
           storageProvider: StorageProvider.CLOUDFLARE_R2,
+
           originalFileName: file.originalname,
+
           extension,
+
           path: storageKey,
+
           mimeType: file.mimetype,
+
           size: file.size,
+
           metadata: {
             uploadedBy: userId,
           },
@@ -219,6 +275,20 @@ export class AttachmentService {
     await this.searchIndexService.deleteAttachment(id);
 
     return deletedAttachment;
+  }
+
+  /**
+   * Validate uploaded file before
+   * sending anything to object storage.
+   */
+  private validateUploadedFile(file: Express.Multer.File): void {
+    if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      throw new BadRequestException(`Unsupported file type: ${file.mimetype}`);
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      throw new BadRequestException('File must be smaller than 100 MB.');
+    }
   }
 
   /**

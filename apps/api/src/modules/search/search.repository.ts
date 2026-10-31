@@ -31,6 +31,28 @@ export interface SearchResponse {
   };
 }
 
+type SearchDocument = Omit<SearchResult, 'score'>;
+
+interface OpenSearchHit {
+  _source: SearchDocument;
+  _score: number | null;
+}
+
+interface OpenSearchSearchResponse {
+  hits: {
+    total:
+      | number
+      | {
+          value: number;
+        };
+    hits: OpenSearchHit[];
+  };
+}
+
+interface OpenSearchTransportResponse {
+  body: OpenSearchSearchResponse;
+}
+
 @Injectable()
 export class SearchRepository {
   private readonly indexName = 'information-os';
@@ -64,17 +86,15 @@ export class SearchRepository {
       });
     }
 
-    const response = await client.search({
+    const rawResponse = await client.search({
       index: this.indexName,
       body: {
         from,
         size: limit,
         track_total_hits: true,
-
         query: {
           bool: {
             filter: filters,
-
             must: [
               {
                 bool: {
@@ -119,15 +139,17 @@ export class SearchRepository {
       },
     });
 
-    const total =
-      typeof response.body.hits.total === 'number'
-        ? response.body.hits.total
-        : (response.body.hits.total?.value ?? 0);
+    const response = rawResponse as unknown as OpenSearchTransportResponse;
+    const responseBody = response.body;
+
+    const totalHits = responseBody.hits.total;
+
+    const total = typeof totalHits === 'number' ? totalHits : totalHits.value;
 
     const totalPages = Math.ceil(total / limit);
 
-    const data = response.body.hits.hits.map((hit: any) => ({
-      ...(hit._source as Omit<SearchResult, 'score'>),
+    const data: SearchResult[] = responseBody.hits.hits.map((hit) => ({
+      ...hit._source,
       score: hit._score ?? 0,
     }));
 
