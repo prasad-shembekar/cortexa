@@ -54,13 +54,26 @@ export class TagRepository extends BaseRepository {
   async update(userId: string, id: string, dto: UpdateTagDto): Promise<Tag> {
     await this.findByIdForUser(userId, id);
 
-    return this.prisma.tag.update({
-      where: { id },
-      data: {
-        name: dto.name?.trim(),
-        color: dto.color,
-      },
-    });
+    try {
+      return await this.prisma.tag.update({
+        where: { id },
+        data: {
+          name: dto.name?.trim(),
+          color: dto.color,
+        },
+      });
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('A tag with this name already exists');
+      }
+
+      throw error;
+    }
   }
 
   async remove(userId: string, id: string): Promise<Tag> {
