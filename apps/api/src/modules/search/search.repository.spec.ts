@@ -1,6 +1,17 @@
 import { OpenSearchService } from '../../common/opensearch/opensearch.service';
 import { SearchRepository } from './search.repository';
 
+interface SearchRequest {
+  body: {
+    query: {
+      bool: {
+        filter: unknown[];
+        must: Array<{ bool: { should: unknown[] } }>;
+      };
+    };
+  };
+}
+
 describe('SearchRepository tenant isolation', () => {
   const client = {
     search: jest.fn(),
@@ -29,7 +40,9 @@ describe('SearchRepository tenant isolation', () => {
   it('always filters search results to the authenticated user', async () => {
     await repository.search('user-a', 'meeting notes', 1, 10);
 
-    const request = client.search.mock.calls[0][0];
+    const call = client.search.mock.calls.at(0);
+    if (!call) throw new Error('Expected OpenSearch search call');
+    const request = call[0] as unknown as SearchRequest;
 
     expect(request.body.query.bool.filter).toContainEqual({
       term: { userId: 'user-a' },
