@@ -25,9 +25,9 @@ The main engineering gap is that several production capabilities are represented
    `apps/web/lib/auth/storage.ts` stores access and refresh tokens in browser localStorage. This exposes bearer tokens to JavaScript executing in the origin; an XSS vulnerability could therefore expose them. This is a risk assessment, not evidence that an XSS vulnerability currently exists.  
    **Recommended direction:** evaluate an HttpOnly, Secure, SameSite cookie-based refresh/session design; keep access-token lifetime short and add CSRF protections appropriate to the chosen cookie model.
 
-4. **Folder repository ownership enforcement is inconsistent at the repository API boundary.**  
-   The inspected `FolderRepository.findById(id)`, `update(id)`, `favorite(id)`, `archive(id)`, and `remove(id)` methods accept a folder ID without a user ID. The folder service/controller call paths must be traced before concluding that this is an exploitable authorization defect.  
-   **Recommended direction:** make ownership explicit in repository operations and verify parent-folder ownership when creating/moving nested folders.
+4. **[Addressed in this audit branch] Folder ID-based routes lacked tenant ownership checks.**  
+   The original controller passed only folder IDs to service methods; the repository looked up and mutated folders without scoping by user ID. This was a confirmed cross-user authorization gap, not merely a repository-style concern. The audit branch now passes the authenticated user ID through the controller and service, scopes repository lookups by `userId`, validates parent-folder ownership on create/update, and scopes child-folder tree queries by user. Regression expectations in the folder service spec were updated.  
+   **Remaining validation:** add repository-level cross-user tests and execute the CI workflow before merge.
 
 ### P1 — Background processing
 
@@ -41,9 +41,8 @@ The main engineering gap is that several production capabilities are represented
 
 ### P2 — Quality and maintainability
 
-7. **No GitHub Actions workflow files are present in the repository tree.**  
-   The checked-in tree contains no `.github/workflows/*` files. Prior local validation is not a substitute for repeatable pull-request CI.  
-   **Recommended direction:** add PR checks for frozen-lockfile install, lint, typecheck, unit tests, build, Prisma schema validation, and migration checks.
+7. **[Addressed in this audit branch] No GitHub Actions workflow existed at the audit baseline.**  
+   The audit branch adds `.github/workflows/ci.yml` to run frozen-lockfile installation, lint, typecheck, unit tests, and build on pull requests to and pushes to `main`. Prisma schema validation and migration checks remain follow-up improvements.
 
 8. **Test coverage visible in the repository is API-only and small in scope.**  
    The tree contains six API spec files: environment validation, attachment service, content service, folder service, health controller, and search service. No web test files or E2E test files were found by the filename scan.  
@@ -56,6 +55,15 @@ The main engineering gap is that several production capabilities are represented
 10. **Root README is behind the implementation.**  
     It describes core web/auth/content/search capabilities as upcoming, although the repository now contains the web app and corresponding API/UI flows.  
     **Recommended direction:** refresh README to reflect verified capabilities, setup requirements, current limitations, and actual scripts.
+
+## Changes made in this audit branch
+
+- Added this engineering audit report.
+- Fixed folder tenant scoping across ID-based controller/service/repository operations.
+- Added parent-folder ownership validation for folder creation and moves.
+- Scoped folder-tree child queries by authenticated user.
+- Updated folder service unit-test expectations for the user-scoped method signatures.
+- Added a GitHub Actions quality workflow for install, lint, typecheck, unit tests, and build.
 
 ## Existing strengths
 
