@@ -198,4 +198,4 @@ export class FolderRepository extends BaseRepository {
       },
     });
   }
-});
+}
