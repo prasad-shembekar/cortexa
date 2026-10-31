@@ -1,0 +1,73 @@
+import { NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { ContentRepository } from './content.repository';
+import { ContentType, Visibility } from '@prisma/client';
+
+describe('ContentRepository folder ownership', () => {
+  const prisma = {
+    content: {
+      create: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
+    folder: {
+      findFirst: jest.fn(),
+    },
+  };
+
+  let repository: ContentRepository;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    repository = new ContentRepository(prisma as unknown as PrismaService);
+  });
+
+  it('rejects creating content inside a folder owned by another user', async () => {
+    prisma.folder.findFirst.mockResolvedValue(null);
+
+    await expect(
+      repository.create('content-a', 'user-a', {
+        title: 'Private note',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+        folderId: 'folder-b',
+      }),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(prisma.folder.findFirst).toHaveBeenCalledWith({
+      where: { id: 'folder-b', userId: 'user-a', deletedAt: null },
+      select: { id: true },
+    });
+    expect(prisma.content.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects moving content into a folder owned by another user', async () => {
+    prisma.content.findFirst.mockResolvedValue({
+      id: 'content-a',
+      userId: 'user-a',
+    });
+    prisma.folder.findFirst.mockResolvedValue(null);
+
+    await expect(
+      repository.move('user-a', 'content-a', 'folder-b'),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(prisma.content.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects updating content to reference a deleted or foreign folder', async () => {
+    prisma.content.findFirst.mockResolvedValue({
+      id: 'content-a',
+      userId: 'user-a',
+    });
+    prisma.folder.findFirst.mockResolvedValue(null);
+
+    await expect(
+      repository.update('user-a', 'content-a', {
+        folderId: 'folder-b',
+      }),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(prisma.content.update).not.toHaveBeenCalled();
+  });
+});
