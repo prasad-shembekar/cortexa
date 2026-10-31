@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Folder, Prisma } from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
@@ -74,6 +74,11 @@ export class FolderRepository extends BaseRepository {
 
     if (dto.parentFolderId) {
       await this.findById(userId, dto.parentFolderId);
+      await this.assertParentDoesNotCreateCycle(
+        userId,
+        id,
+        dto.parentFolderId,
+      );
     }
 
     return this.prisma.folder.update({
@@ -94,6 +99,51 @@ export class FolderRepository extends BaseRepository {
         color: dto.color,
       },
     });
+  }
+
+  private async assertParentDoesNotCreateCycle(
+    userId: string,
+    folderId: string,
+    parentFolderId: string,
+  ): Promise<void> {
+    const visited = new Set<string>();
+    let currentFolderId: string | null = parentFolderId;
+
+    while (currentFolderId) {
+      if (currentFolderId === folderId) {
+        throw new BadRequestException(
+          'A folder cannot be moved into itself or one of its descendants',
+        );
+      }
+
+      if (visited.has(currentFolderId)) {
+        throw new BadRequestException(
+          'The existing folder hierarchy contains a cycle',
+        );
+      }
+
+      visited.add(currentFolderId);
+
+      const parent = await this.prisma.folder.findFirst({
+        where: {
+          id: currentFolderId,
+          userId,
+          deletedAt: null,
+        },
+        select: {
+          parentFolderId: true,
+        },
+      });
+
+      if (!parent) {
+        this.throwIfNotFound(
+          null,
+          `Folder '${currentFolderId}' not found`,
+        );
+      }
+
+      currentFolderId = parent.parentFolderId;
+    }
   }
 
   async favorite(userId: string, id: string, value: boolean): Promise<Folder> {
