@@ -1,0 +1,94 @@
+# Information OS — Repository Engineering Audit
+
+**Audit baseline:** `main` at `b60fce7f27084d8e7d015ea9c30b22e6137d43aa`  
+**Scope:** Static repository inspection through the GitHub repository API. No code was executed as part of this audit. Findings below are classified by what the checked-in source proves; runtime behavior still requires CI or environment-backed tests.
+
+## Executive summary
+
+The repository has a credible monorepo foundation: a Next.js web application, NestJS API, Prisma/PostgreSQL data model, OpenSearch integration, Cloudflare R2 attachment storage, Redis/BullMQ dependencies, and basic health/metrics endpoints.
+
+The main engineering gap is that several production capabilities are represented by infrastructure or schema but are not yet backed by complete processing flows. Reliability, authorization consistency, automated CI, and frontend security deserve attention before expanding into ingestion and RAG.
+
+## Confirmed findings
+
+### P0/P1 — Reliability and security
+
+1. **Search indexing is synchronous with content mutations.**  
+   `ContentService` writes through `ContentRepository` and then calls `SearchIndexService` in the same request path for create/update/delete/archive/restore/favorite/move/duplicate. A search-index failure can therefore make an API request fail after the PostgreSQL mutation has already committed. This creates a partial-success state and no durable retry record is visible in this flow.  
+   **Recommended direction:** transactional outbox in PostgreSQL, asynchronous idempotent indexing worker, retry/backoff, dead-letter handling, and reconciliation/reindex support.
+
+2. **Refresh-token rotation is not visibly atomic.**  
+   `AuthService.refresh()` reads a token, checks `revokedAt`, then revokes it and issues a replacement in separate operations. Concurrent refresh requests could both pass the initial read before either revocation is observed.  
+   **Recommended direction:** conditional single-use consumption (for example, update-many where `revokedAt IS NULL` and require count=1) inside a transaction, with token-family/reuse detection.
+
+3. **Browser tokens are stored in localStorage.**  
+   `apps/web/lib/auth/storage.ts` stores access and refresh tokens in browser localStorage. This exposes bearer tokens to JavaScript executing in the origin; an XSS vulnerability could therefore expose them. This is a risk assessment, not evidence that an XSS vulnerability currently exists.  
+   **Recommended direction:** evaluate an HttpOnly, Secure, SameSite cookie-based refresh/session design; keep access-token lifetime short and add CSRF protections appropriate to the chosen cookie model.
+
+4. **[Addressed in this audit branch] Folder ID-based routes lacked tenant ownership checks.**  
+   The original controller passed only folder IDs to service methods; the repository looked up and mutated folders without scoping by user ID. This was a confirmed cross-user authorization gap, not merely a repository-style concern. The audit branch now passes the authenticated user ID through the controller and service, scopes repository lookups by `userId`, validates parent-folder ownership on create/update, and scopes child-folder tree queries by user. Regression expectations in the folder service spec were updated.  
+   **Remaining validation:** add repository-level cross-user tests and execute the CI workflow before merge.
+
+### P1 — Background processing
+
+5. **The worker is currently a bootstrap shell, not a demonstrated job-processing system.**  
+   `WorkerModule` imports logging, Redis, BullMQ configuration, and Prisma. The inspected module registers no queue-specific processors/consumers. `worker.ts` starts an application context and logs “Worker started”.  
+   **Recommended direction:** register named queues and processors, define typed job payloads, idempotency, retry/backoff, concurrency limits, graceful shutdown, and job observability. Do not treat the current worker bootstrap as completed ingestion infrastructure.
+
+6. **The current search implementation is lexical, not semantic.**  
+   The inspected OpenSearch mapping contains text/keyword/date fields and the repository uses `multi_match`, filename matching, and wildcard matching. No vector field, embedding generation, or hybrid/vector retrieval path was found in the inspected search implementation.  
+   **Recommended direction:** add ingestion/chunking/embedding pipeline first, then vector/hybrid retrieval with relevance evaluation. Preserve lexical search as a baseline.
+
+### P2 — Quality and maintainability
+
+7. **[Addressed in this audit branch] No GitHub Actions workflow existed at the audit baseline.**  
+   The audit branch adds `.github/workflows/ci.yml` to run frozen-lockfile installation, lint, typecheck, unit tests, and build on pull requests to and pushes to `main`. Prisma schema validation and migration checks remain follow-up improvements.
+
+8. **Test coverage visible in the repository is API-only and small in scope.**  
+   The tree contains six API spec files: environment validation, attachment service, content service, folder service, health controller, and search service. No web test files or E2E test files were found by the filename scan.  
+   **Recommended direction:** add frontend component/unit tests, API integration tests against disposable dependencies, and E2E coverage for authentication, content, folders, attachments, and search.
+
+9. **Several storage adapters and supporting files are empty placeholders.**  
+   The following checked-in files have size zero: `azure-storage.service.ts`, `cloudinary-storage.service.ts`, `local-storage.service.ts`, `s3-storage.service.ts`, `common/opensearch/index.ts`, `authenticated-user.interface.ts`, `folder.entity.ts`, and `docs/concepts/cto-principles.md`.  
+   **Recommended direction:** remove unused placeholders or implement them when a real provider abstraction is required. Avoid advertising empty adapters as supported capabilities.
+
+10. **Root README is behind the implementation.**  
+    It describes core web/auth/content/search capabilities as upcoming, although the repository now contains the web app and corresponding API/UI flows.  
+    **Recommended direction:** refresh README to reflect verified capabilities, setup requirements, current limitations, and actual scripts.
+
+## Changes made in this audit branch
+
+- Added this engineering audit report.
+- Fixed folder tenant scoping across ID-based controller/service/repository operations.
+- Added parent-folder ownership validation for folder creation and moves.
+- Scoped folder-tree child queries by authenticated user.
+- Updated folder service unit-test expectations for the user-scoped method signatures.
+- Added a GitHub Actions quality workflow for install, lint, typecheck, unit tests, and build.
+
+## Existing strengths
+
+- pnpm workspace monorepo with separate `apps/api` and `apps/web`.
+- Prisma/PostgreSQL schema models users, hierarchical folders, content blocks, attachments, tags, and refresh tokens.
+- API-wide request validation, Helmet, CORS configuration, URI versioning, Swagger, structured logging, metrics, and health endpoints.
+- Refresh tokens are hashed before persistence and tracked by JTI.
+- Attachment upload validates a file allowlist and size limit before storage; upload failure attempts object cleanup.
+- Search queries include a user ID filter in OpenSearch.
+- Content and attachment repositories include user-scoped lookups in the inspected paths.
+
+## Recommended implementation sequence
+
+1. **CI baseline:** add GitHub Actions for install, lint, typecheck, tests, build, and Prisma validation.
+2. **Authorization audit:** trace every folder/content/attachment controller → service → repository path; enforce owner scoping on every read/write and add cross-user negative tests.
+3. **Auth hardening:** make refresh rotation atomic, add refresh reuse detection, and decide on cookie-based refresh storage.
+4. **Outbox + search worker:** decouple OpenSearch writes from request transactions and prove retry/reconciliation behavior.
+5. **Worker foundation:** register real queues/processors and operational controls.
+6. **Knowledge-management completeness:** validate tags, trash/restore/permanent-delete, archive, nested folder operations, move, and content lifecycle end-to-end.
+7. **AI ingestion:** extraction, normalization, chunking, embeddings, job state, retry/reprocess, then hybrid search and grounded RAG.
+
+## Audit limitations and next checks
+
+- This is a static source review through GitHub; no local runtime, external managed services, secrets, or production environment were accessed.
+- No claim is made that the repository currently passes build/tests after the monorepo merge. Those checks should run in CI.
+- The folder authorization finding needs controller/service call-path verification before being called a confirmed vulnerability.
+- The exact state of tags, trash, archive, nested folders, and attachment edge cases needs endpoint/UI/test tracing.
+- README should only be rewritten after the implementation inventory is complete, so it does not replace one set of assumptions with another.

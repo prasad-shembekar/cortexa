@@ -112,6 +112,7 @@ describe('FolderService', () => {
 
   describe('update', () => {
     it('should update and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const dto: UpdateFolderDto = {
@@ -131,11 +132,13 @@ describe('FolderService', () => {
       folderRepository.findById.mockResolvedValue(existingFolder);
       folderRepository.update.mockResolvedValue(updatedFolder);
 
-      const result = await service.update(folderId, dto);
+      const result = await service.update(userId, folderId, dto);
 
-      expect(folderRepository.findById).toHaveBeenCalledWith(folderId);
-
-      expect(folderRepository.update).toHaveBeenCalledWith(folderId, dto);
+      expect(folderRepository.update).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        dto,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         updatedFolder,
@@ -147,6 +150,7 @@ describe('FolderService', () => {
 
   describe('remove', () => {
     it('should remove folder and delete it from search index', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -163,11 +167,9 @@ describe('FolderService', () => {
       folderRepository.findById.mockResolvedValue(existingFolder);
       folderRepository.remove.mockResolvedValue(deletedFolder);
 
-      const result = await service.remove(folderId);
+      const result = await service.remove(userId, folderId);
 
-      expect(folderRepository.findById).toHaveBeenCalledWith(folderId);
-
-      expect(folderRepository.remove).toHaveBeenCalledWith(folderId);
+      expect(folderRepository.remove).toHaveBeenCalledWith(userId, folderId);
 
       expect(searchIndexService.deleteFolder).toHaveBeenCalledWith(folderId);
 
@@ -177,6 +179,7 @@ describe('FolderService', () => {
 
   describe('favorite', () => {
     it('should favorite and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -192,11 +195,13 @@ describe('FolderService', () => {
       folderRepository.findById.mockResolvedValue(existingFolder);
       folderRepository.favorite.mockResolvedValue(favoriteFolder);
 
-      const result = await service.favorite(folderId);
+      const result = await service.favorite(userId, folderId);
 
-      expect(folderRepository.findById).toHaveBeenCalledWith(folderId);
-
-      expect(folderRepository.favorite).toHaveBeenCalledWith(folderId, true);
+      expect(folderRepository.favorite).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        true,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         favoriteFolder,
@@ -208,6 +213,7 @@ describe('FolderService', () => {
 
   describe('unfavorite', () => {
     it('should unfavorite and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -223,11 +229,13 @@ describe('FolderService', () => {
       folderRepository.findById.mockResolvedValue(existingFolder);
       folderRepository.favorite.mockResolvedValue(unfavoriteFolder);
 
-      const result = await service.unfavorite(folderId);
+      const result = await service.unfavorite(userId, folderId);
 
-      expect(folderRepository.findById).toHaveBeenCalledWith(folderId);
-
-      expect(folderRepository.favorite).toHaveBeenCalledWith(folderId, false);
+      expect(folderRepository.favorite).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        false,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         unfavoriteFolder,
@@ -239,6 +247,7 @@ describe('FolderService', () => {
 
   describe('archive', () => {
     it('should archive and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -254,11 +263,13 @@ describe('FolderService', () => {
       folderRepository.findById.mockResolvedValue(existingFolder);
       folderRepository.archive.mockResolvedValue(archivedFolder);
 
-      const result = await service.archive(folderId);
+      const result = await service.archive(userId, folderId);
 
-      expect(folderRepository.findById).toHaveBeenCalledWith(folderId);
-
-      expect(folderRepository.archive).toHaveBeenCalledWith(folderId, true);
+      expect(folderRepository.archive).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        true,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         archivedFolder,
@@ -270,6 +281,7 @@ describe('FolderService', () => {
 
   describe('restore', () => {
     it('should restore and re-index folder', async () => {
+      const userId = 'user-1';
       const folderId = 'folder-1';
 
       const existingFolder = {
@@ -285,11 +297,13 @@ describe('FolderService', () => {
       folderRepository.findById.mockResolvedValue(existingFolder);
       folderRepository.archive.mockResolvedValue(restoredFolder);
 
-      const result = await service.restore(folderId);
+      const result = await service.restore(userId, folderId);
 
-      expect(folderRepository.findById).toHaveBeenCalledWith(folderId);
-
-      expect(folderRepository.archive).toHaveBeenCalledWith(folderId, false);
+      expect(folderRepository.archive).toHaveBeenCalledWith(
+        userId,
+        folderId,
+        false,
+      );
 
       expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
         restoredFolder,

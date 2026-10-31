@@ -73,55 +73,59 @@ export class FolderController {
   @ApiOperation({
     summary: 'Retrieve folder by id',
   })
-  findOne(@Param('id') id: string) {
-    return this.folderService.findOne(id);
+  findOne(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.folderService.findOne(user.sub, id);
   }
 
   @Patch(':id')
   @ApiOperation({
     summary: 'Update folder',
   })
-  update(@Param('id') id: string, @Body() dto: UpdateFolderDto) {
-    return this.folderService.update(id, dto);
+  update(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: UpdateFolderDto,
+  ) {
+    return this.folderService.update(user.sub, id, dto);
   }
 
   @Delete(':id')
   @ApiOperation({
     summary: 'Delete folder',
   })
-  remove(@Param('id') id: string) {
-    return this.folderService.remove(id);
+  remove(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.folderService.remove(user.sub, id);
   }
 
   @Post(':id/favorite')
   @ApiOperation({
     summary: 'Mark folder as favorite',
   })
-  favorite(@Param('id') id: string) {
-    return this.folderService.favorite(id);
+  favorite(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.folderService.favorite(user.sub, id);
   }
 
   @Post(':id/unfavorite')
   @ApiOperation({
     summary: 'Remove folder from favorites',
   })
-  unfavorite(@Param('id') id: string) {
-    return this.folderService.unfavorite(id);
+  unfavorite(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.folderService.unfavorite(user.sub, id);
   }
 
   @Post(':id/archive')
   @ApiOperation({
     summary: 'Archive folder',
   })
-  archive(@Param('id') id: string) {
-    return this.folderService.archive(id);
+  archive(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.folderService.archive(user.sub, id);
   }
 
   @Post(':id/restore')
   @ApiOperation({
     summary: 'Restore archived folder',
   })
-  restore(@Param('id') id: string) {
-    return this.folderService.restore(id);
+  restore(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.folderService.restore(user.sub, id);
   }
 }
