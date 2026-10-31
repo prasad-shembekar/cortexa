@@ -7,7 +7,7 @@ export class LoginDto {
     example: 'john@example.com',
   })
   @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
+    typeof value === 'string' ? value.trim().toLowerCase() : (value as unknown),
   )
   @IsEmail()
   @MaxLength(254)
