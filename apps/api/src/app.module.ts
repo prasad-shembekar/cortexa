@@ -25,6 +25,8 @@ import { HealthModule } from './modules/health/health.module';
 import { MetricsModule } from './modules/metrics/metrics.module';
 import { OpenSearchModule } from './common/opensearch/opensearch.module';
 import { SearchModule } from './modules/search/search.module';
+import { TagModule } from './modules/tag/tag.module';
+import { UserModule } from './modules/user/user.module.js';
 
 @Module({
   imports: [
@@ -73,6 +75,10 @@ import { SearchModule } from './modules/search/search.module';
     OpenSearchModule,
 
     SearchModule,
+
+    TagModule,
+
+    UserModule,
   ],
   providers: [
     {
