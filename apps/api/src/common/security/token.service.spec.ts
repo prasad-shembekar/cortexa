@@ -43,7 +43,10 @@ describe('TokenService refresh-token expiry', () => {
 
   it('fails closed if the signed refresh token has no expiry claim', () => {
     const jwtService = {
-      sign: jest.fn().mockReturnValueOnce('access-token').mockReturnValueOnce('refresh-token'),
+      sign: jest
+        .fn()
+        .mockReturnValueOnce('access-token')
+        .mockReturnValueOnce('refresh-token'),
       decode: jest.fn().mockReturnValue({}),
     };
     const configService = {
