@@ -50,6 +50,7 @@ describe('AttachmentService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    attachmentRepository.assertContentOwnership.mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
