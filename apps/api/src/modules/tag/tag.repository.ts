@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Content, ContentTag, Prisma, Tag } from '@prisma/client';
+import { Content, ContentTag, Tag } from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
 import { PrismaService } from '../../database/prisma/prisma.service';
