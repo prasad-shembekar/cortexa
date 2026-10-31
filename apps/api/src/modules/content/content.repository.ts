@@ -18,6 +18,10 @@ export class ContentRepository extends BaseRepository {
     userId: string,
     dto: CreateContentDto,
   ): Promise<Content> {
+    if (dto.folderId) {
+      await this.assertFolderOwnership(userId, dto.folderId);
+    }
+
     return this.prisma.content.create({
       data: {
         id,
@@ -62,6 +66,10 @@ export class ContentRepository extends BaseRepository {
     dto: UpdateContentDto,
   ): Promise<Content> {
     await this.findById(userId, id);
+
+    if (dto.folderId) {
+      await this.assertFolderOwnership(userId, dto.folderId);
+    }
 
     return this.prisma.content.update({
       where: {
@@ -136,6 +144,10 @@ export class ContentRepository extends BaseRepository {
   ): Promise<Content> {
     await this.findById(userId, id);
 
+    if (folderId) {
+      await this.assertFolderOwnership(userId, folderId);
+    }
+
     return this.prisma.content.update({
       where: {
         id,
@@ -144,6 +156,24 @@ export class ContentRepository extends BaseRepository {
         folderId,
       },
     });
+  }
+
+  private async assertFolderOwnership(
+    userId: string,
+    folderId: string,
+  ): Promise<void> {
+    const folder = await this.prisma.folder.findFirst({
+      where: {
+        id: folderId,
+        userId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    this.throwIfNotFound(folder, `Folder '${folderId}' not found`);
   }
 
   async duplicate(id: string, userId: string, newId: string): Promise<Content> {
