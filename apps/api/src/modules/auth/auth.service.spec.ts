@@ -2,7 +2,6 @@ import { UnauthorizedException } from '@nestjs/common';
 import { AuthRepository } from './auth.repository';
 import { AuthService } from './auth.service';
 import { PasswordService, TokenService } from '../../common/security';
-import { IdService } from '../../common/id';
 
 describe('AuthService refresh-token rotation', () => {
   const repository = {
