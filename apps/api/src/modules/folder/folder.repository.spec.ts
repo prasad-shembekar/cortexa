@@ -25,7 +25,9 @@ describe('FolderRepository ownership', () => {
       const folder = { id: 'folder-a', userId: 'user-a' };
       prisma.folder.findFirst.mockResolvedValue(folder);
 
-      await expect(repository.findById('user-a', 'folder-a')).resolves.toBe(folder);
+      await expect(
+        repository.findById('user-a', 'folder-a'),
+      ).resolves.toBe(folder);
       expect(prisma.folder.findFirst).toHaveBeenCalledWith({
         where: { id: 'folder-a', userId: 'user-a', deletedAt: null },
       });
@@ -75,12 +77,16 @@ describe('FolderRepository ownership', () => {
       });
 
       expect(prisma.folder.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
+        data: {
           id: 'child-a',
           userId: 'user-a',
           parentFolderId: 'parent-a',
           name: 'Child',
-        }),
+          description: undefined,
+          slug: undefined,
+          icon: undefined,
+          color: undefined,
+        },
       });
     });
   });
@@ -102,8 +108,14 @@ describe('FolderRepository ownership', () => {
   });
 
   describe.each([
-    ['favorite', (repo: FolderRepository) => repo.favorite('user-a', 'folder-b', true)],
-    ['archive', (repo: FolderRepository) => repo.archive('user-a', 'folder-b', true)],
+    [
+      'favorite',
+      (repo: FolderRepository) => repo.favorite('user-a', 'folder-b', true),
+    ],
+    [
+      'archive',
+      (repo: FolderRepository) => repo.archive('user-a', 'folder-b', true),
+    ],
     ['remove', (repo: FolderRepository) => repo.remove('user-a', 'folder-b')],
   ])('%s ownership guard', (_operation, invoke) => {
     it('does not mutate a folder the caller does not own', async () => {
