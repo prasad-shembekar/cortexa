@@ -54,6 +54,14 @@ jobs:
       - name: API unit tests and coverage
         run: pnpm --filter api test:cov
 
+      - name: Upload API coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: apps/api/coverage
+          if-no-files-found: ignore
+
       - name: API HTTP end-to-end tests
         run: pnpm --filter api test:e2e
 
