@@ -6,6 +6,7 @@ describe('FolderRepository ownership', () => {
   const prisma = {
     folder: {
       findFirst: jest.fn(),
+      findUnique: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -103,10 +104,10 @@ describe('FolderRepository ownership', () => {
           id: 'folder-b',
           userId: 'user-a',
           parentFolderId: 'folder-a',
-        })
-        .mockResolvedValueOnce({
-          parentFolderId: 'folder-a',
         });
+      prisma.folder.findUnique.mockResolvedValue({
+        parentFolderId: 'folder-a',
+      });
 
       await expect(
         repository.update('user-a', 'folder-a', {
