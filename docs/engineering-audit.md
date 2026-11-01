@@ -1,6 +1,6 @@
 # Information OS — Repository Engineering Audit
 
-**Audit baseline:** `main` at `b60fce7f27084d8e7d015ea9c30b22e6137d43aa`  
+**Audit baseline:** merged Phase 1/2 engineering foundation on `main`; follow-up validation tracked in PR #7  
 **Scope:** Static repository inspection through the GitHub repository API. No code was executed as part of this audit. Findings below are classified by what the checked-in source proves; runtime behavior still requires CI or environment-backed tests.
 
 ## Executive summary
@@ -42,7 +42,7 @@ The main engineering gap is that several production capabilities are represented
 ### P2 — Quality and maintainability
 
 7. **[Addressed in this audit branch] No GitHub Actions workflow existed at the audit baseline.**  
-   The merged engineering baseline adds `.github/workflows/ci.yml` to run frozen-lockfile installation, lint, typecheck, unit tests, and build on pull requests to and pushes to `main`. Prisma schema validation and migration checks remain follow-up improvements.
+   The merged engineering baseline adds `.github/workflows/ci.yml` for frozen-lockfile installation, Prisma generation, lint, typecheck, API unit tests, and build. PR #7 adds explicit Prisma schema validation and API coverage reporting. A migration-status check is not configured because the checked-in Prisma migrations directory currently contains only the provider lock file and no SQL migrations.
 
 8. **Test coverage visible in the repository is API-only and small in scope.**  
    The tree contains six API spec files: environment validation, attachment service, content service, folder service, health controller, and search service. No web test files or E2E test files were found by the filename scan.  
@@ -77,7 +77,7 @@ The main engineering gap is that several production capabilities are represented
 
 ## Recommended implementation sequence
 
-1. **CI completion:** fix the lint failures on the merged baseline, then get typecheck, unit tests, and build green; add Prisma schema/migration validation.
+1. **CI completion:** keep schema validation, lint, typecheck, API unit tests with coverage reporting, and build green; add migration checks when real SQL migrations are introduced.
 2. **Authorization verification:** extend controller-to-repository integration tests across content, folders, attachments, and tags, including cross-user negative cases.
 3. **Browser session hardening:** decide on HttpOnly cookie-based refresh storage and implement CSRF protections appropriate to that design.
 4. **Outbox + search worker:** decouple OpenSearch writes from request transactions and prove retry/reconciliation behavior.
@@ -111,6 +111,6 @@ Regression tests cover refresh-token replay, content-to-folder ownership, folder
 
 ### Remaining Phase 2 verification
 
-The Phase 2 changes are merged to `main`, but the merge commit's CI run failed during lint with 35 ESLint/Prettier errors. Typecheck, unit tests, and build were skipped by the workflow after that failure. The consolidated follow-up PR fixes those failures and reruns the full validation. The existing global reindex operation remains an internal service capability only; a future operational reindex workflow must use an explicit privileged/admin boundary or a controlled maintenance job.
+The Phase 2 changes are merged to `main`. PR #6 consolidated the Phase 1/2 fixes, and PR #7 addresses the final folder hierarchy lint/type-safety correction. CI run #21 passed the configured install, Prisma generation, lint, typecheck, unit-test, and build steps. PR #7 adds Prisma schema validation and coverage reporting; those additions must be confirmed by a new CI run before merge. The existing global reindex operation remains an internal service capability only; a future operational reindex workflow must use an explicit privileged/admin boundary or a controlled maintenance job.
 
-The browser token-storage risk, durable search outbox/worker, real queue processors, file-content signature verification, and broader API integration/E2E coverage remain separate follow-up work. No claim is made that those concerns are solved by this phase.
+The browser token-storage risk, durable search outbox/worker, real queue processors, file-content signature verification, frontend component testing, and broader API integration/E2E coverage remain separate follow-up work. No claim is made that those concerns are solved by this phase.

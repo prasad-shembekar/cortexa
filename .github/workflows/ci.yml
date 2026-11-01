@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Install, lint, typecheck, test, build
+    name: Install, validate, lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -42,14 +42,17 @@ jobs:
       - name: Generate Prisma client
         run: pnpm --filter api prisma:generate
 
+      - name: Validate Prisma schema
+        run: pnpm --filter api exec prisma validate --schema prisma/schema.prisma
+
       - name: Lint
         run: pnpm lint
 
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Unit tests
-        run: pnpm test
+      - name: API unit tests and coverage
+        run: pnpm --filter api test:cov
 
       - name: Build
         run: pnpm build

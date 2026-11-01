@@ -22,11 +22,11 @@ This repository is under active development. The presence of an integration or d
 
 ### Known engineering follow-ups
 
-- Align persisted refresh-token expiry with the JWT expiry claim (covered by regression tests).
+- Validate the Prisma schema in CI and publish API test coverage as part of the quality workflow.
 - Evaluate safer browser session/token storage and associated CSRF/XSS controls.
 - Introduce durable asynchronous indexing (for example, an outbox and idempotent worker) so database writes do not depend on synchronous search indexing.
 - Implement and verify real queue processors, retries, and operational controls.
-- Expand integration, end-to-end, frontend, and authorization regression coverage.
+- Expand integration, end-to-end, frontend, and authorization regression coverage; current CI reports API unit-test coverage but does not yet run frontend component or E2E suites.
 - Add document extraction, chunking, embeddings, hybrid retrieval, and grounded RAG in later product phases.
 
 See [the engineering audit](docs/engineering-audit.md) for the evidence-based baseline and prioritized follow-ups.

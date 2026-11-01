@@ -6,6 +6,7 @@ describe('FolderRepository ownership', () => {
   const prisma = {
     folder: {
       findFirst: jest.fn(),
+      findUnique: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -103,10 +104,10 @@ describe('FolderRepository ownership', () => {
           id: 'folder-b',
           userId: 'user-a',
           parentFolderId: 'folder-a',
-        })
-        .mockResolvedValueOnce({
-          parentFolderId: 'folder-a',
         });
+      prisma.folder.findUnique.mockResolvedValue({
+        parentFolderId: 'folder-a',
+      });
 
       await expect(
         repository.update('user-a', 'folder-a', {
@@ -127,6 +128,56 @@ describe('FolderRepository ownership', () => {
       await expect(
         repository.update('user-a', 'folder-a', {
           parentFolderId: 'foreign-parent',
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(prisma.folder.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('hierarchy traversal', () => {
+    it('rejects a move when the existing parent chain already contains a cycle', async () => {
+      prisma.folder.findFirst
+        .mockResolvedValueOnce({
+          id: 'folder-target',
+          userId: 'user-a',
+          parentFolderId: null,
+        })
+        .mockResolvedValueOnce({
+          id: 'parent-a',
+          userId: 'user-a',
+          parentFolderId: null,
+        });
+      prisma.folder.findUnique
+        .mockResolvedValueOnce({ parentFolderId: 'parent-b' })
+        .mockResolvedValueOnce({ parentFolderId: 'parent-a' });
+
+      await expect(
+        repository.update('user-a', 'folder-target', {
+          parentFolderId: 'parent-a',
+        }),
+      ).rejects.toThrow('The existing folder hierarchy contains a cycle');
+
+      expect(prisma.folder.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a move when a parent disappears during hierarchy traversal', async () => {
+      prisma.folder.findFirst
+        .mockResolvedValueOnce({
+          id: 'folder-target',
+          userId: 'user-a',
+          parentFolderId: null,
+        })
+        .mockResolvedValueOnce({
+          id: 'parent-a',
+          userId: 'user-a',
+          parentFolderId: null,
+        });
+      prisma.folder.findUnique.mockResolvedValue(null);
+
+      await expect(
+        repository.update('user-a', 'folder-target', {
+          parentFolderId: 'parent-a',
         }),
       ).rejects.toThrow(NotFoundException);
 
