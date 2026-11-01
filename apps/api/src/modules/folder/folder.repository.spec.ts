@@ -135,6 +135,57 @@ describe('FolderRepository ownership', () => {
     });
   });
 
+
+  describe('hierarchy traversal', () => {
+    it('rejects a move when the existing parent chain already contains a cycle', async () => {
+      prisma.folder.findFirst
+        .mockResolvedValueOnce({
+          id: 'folder-target',
+          userId: 'user-a',
+          parentFolderId: null,
+        })
+        .mockResolvedValueOnce({
+          id: 'parent-a',
+          userId: 'user-a',
+          parentFolderId: null,
+        });
+      prisma.folder.findUnique
+        .mockResolvedValueOnce({ parentFolderId: 'parent-b' })
+        .mockResolvedValueOnce({ parentFolderId: 'parent-a' });
+
+      await expect(
+        repository.update('user-a', 'folder-target', {
+          parentFolderId: 'parent-a',
+        }),
+      ).rejects.toThrow('The existing folder hierarchy contains a cycle');
+
+      expect(prisma.folder.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a move when a parent disappears during hierarchy traversal', async () => {
+      prisma.folder.findFirst
+        .mockResolvedValueOnce({
+          id: 'folder-target',
+          userId: 'user-a',
+          parentFolderId: null,
+        })
+        .mockResolvedValueOnce({
+          id: 'parent-a',
+          userId: 'user-a',
+          parentFolderId: null,
+        });
+      prisma.folder.findUnique.mockResolvedValue(null);
+
+      await expect(
+        repository.update('user-a', 'folder-target', {
+          parentFolderId: 'parent-a',
+        }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(prisma.folder.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe.each([
     [
       'favorite',
