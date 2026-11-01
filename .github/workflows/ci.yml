@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Install, validate, lint, typecheck, test, build
+    name: Install, validate, lint, typecheck, unit test, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -53,6 +53,9 @@ jobs:
 
       - name: API unit tests and coverage
         run: pnpm --filter api test:cov
+
+      - name: API HTTP end-to-end tests
+        run: pnpm --filter api test:e2e
 
       - name: Build
         run: pnpm build
