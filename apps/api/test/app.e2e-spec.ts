@@ -1,6 +1,9 @@
-import { INestApplication, ServiceUnavailableException } from '@nestjs/common';
+import {
+  INestApplication,
+  ServiceUnavailableException,
+  VersioningType,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { VersioningType } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 
