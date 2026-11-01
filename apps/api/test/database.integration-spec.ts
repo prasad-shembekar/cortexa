@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { ContentType, Visibility } from '@prisma/client';
 
 import { LoggerService } from '../src/common/logger/logger.service';
 import { PrismaService } from '../src/database/prisma/prisma.service';
@@ -118,6 +119,8 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       contentRepository.create('integration-content-b', 'integration-user-b', {
         title: 'Cross-tenant content',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
         folderId: 'integration-folder-a',
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
