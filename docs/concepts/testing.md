@@ -1,528 +1,81 @@
-# Testing Concepts
+# Testing Strategy
 
-## Overview
+## Purpose
 
-Testing is the process of verifying that software behaves as expected. It helps detect bugs early, prevents regressions, and gives confidence when modifying existing code.
+Information OS uses automated tests as a release safety system. Tests must verify observable behavior, data integrity, authorization boundaries, and failure handling—not merely execute lines of code.
 
-Testing is an essential part of production-grade software development.
+## Test layers
 
----
+| Layer | Scope | Dependencies | Primary owner |
+|---|---|---|---|
+| Unit | One function, service, or domain rule | Mocked collaborators | Feature author |
+| Integration | Real interaction between modules and PostgreSQL | Disposable PostgreSQL and migrations | Feature author |
+| API/E2E | HTTP contract, middleware, validation, guards and response behavior | Nest test application; real dependencies only when required | Feature author |
+| Component | User-visible React behavior and accessibility | DOM test environment | Frontend author |
+| Browser E2E | Critical user journeys across the deployed-like application | Browser plus test API/database | Feature author |
+| Performance | Latency, throughput and resource behavior under load | Controlled test environment | Engineering |
 
-# Why Testing?
+## Test design principles
 
-Testing provides confidence that the application works correctly.
+- Follow Arrange–Act–Assert.
+- Test behavior and public contracts rather than private implementation details.
+- Keep tests deterministic, isolated and independently runnable.
+- Use real PostgreSQL for database integration tests; do not mistake mocked Prisma tests for database integration tests.
+- Use mocks at external boundaries in unit tests.
+- Include positive, negative, boundary, authorization and failure-path cases.
+- Use stable fixtures and explicit cleanup.
+- Never use production credentials or production data in tests.
+- Avoid tests that pass only because another test ran first.
 
-Benefits include:
+## Coverage
 
-- Prevents regressions
-- Improves code quality
-- Encourages better architecture
-- Enables safe refactoring
-- Documents expected behavior
-- Reduces production bugs
+Coverage is a diagnostic signal, not the definition of quality. Prioritize critical business and security paths, including:
 
----
+- Authentication and refresh-token replay prevention.
+- User/tenant ownership boundaries.
+- Content, folder, tag and attachment lifecycle.
+- Validation and error contracts.
+- Search isolation and indexing failure behavior.
 
-# Testing Pyramid
+Coverage thresholds should be introduced after measuring a reproducible baseline. Thresholds must not encourage meaningless tests or exclude critical code from collection.
 
-```
-                End-to-End (E2E)
-            Few • Slow • Expensive
+## CI quality gates
 
-           Integration Testing
-        Moderate • Medium Speed
+The pull-request workflow must verify:
 
-         Unit Testing ⭐⭐⭐⭐⭐
-      Many • Fast • Inexpensive
-```
+1. Frozen-lockfile dependency installation.
+2. Prisma client generation and schema validation.
+3. Lint and formatting rules.
+4. TypeScript checks.
+5. API unit tests and coverage report.
+6. API E2E tests.
+7. Production builds.
 
-The majority of tests in a production application are Unit Tests.
+Database integration and browser E2E jobs must be added with their required disposable services and deterministic test data. They must not be represented as covered until they actually execute in CI.
 
----
+## Local commands
 
-# Types of Testing
+From the repository root:
 
-## Unit Testing
-
-Tests a single unit (function, service, or class) in complete isolation.
-
-Characteristics
-
-- Fast
-- No database
-- No network
-- No external services
-- Uses mocks
-
-Example
-
-```
-InformationService.create()
-```
-
----
-
-## Integration Testing
-
-Tests interaction between multiple components.
-
-Examples
-
-- Service + Database
-- Service + Repository
-- API + Database
-
----
-
-## End-to-End (E2E) Testing
-
-Tests the complete application from the user's perspective.
-
-Example
-
-```
-HTTP Request
-
-↓
-
-Controller
-
-↓
-
-Service
-
-↓
-
-Database
-
-↓
-
-HTTP Response
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter api prisma:generate
+pnpm lint
+pnpm typecheck
+pnpm --filter api test
+pnpm --filter api test:cov
+pnpm --filter api test:e2e
+pnpm build
 ```
 
----
+## Current implementation baseline
 
-# Unit Testing Architecture
+- API unit tests use Jest and ts-jest.
+- API E2E tests use Jest and Supertest.
+- The API E2E suite is intentionally isolated from external infrastructure unless a test explicitly requires it.
+- Frontend component testing, real PostgreSQL integration tests, and browser E2E are not yet configured.
+- The current CI workflow must report only the layers it actually runs.
 
-Instead of using the real database
+## Definition of done for a feature
 
-```
-InformationService
-
-↓
-
-Prisma
-
-↓
-
-PostgreSQL
-```
-
-Unit Tests replace dependencies with mocks
-
-```
-InformationService
-
-↓
-
-Mock Prisma
-
-↓
-
-Fake Data
-```
-
-This keeps tests fast and independent.
-
----
-
-# Mocking
-
-A mock replaces a real dependency with a fake implementation.
-
-Example
-
-Instead of
-
-```ts
-prisma.information.create();
-```
-
-we use
-
-```ts
-jest.fn();
-```
-
-The service believes it is talking to a database, while actually interacting with a fake object.
-
----
-
-# Why Mock Dependencies?
-
-Unit Tests should only verify one component.
-
-Example
-
-Testing
-
-```
-InformationService
-```
-
-should NOT also test
-
-- PostgreSQL
-- Docker
-- Network
-- Prisma
-
-Those components have their own tests.
-
----
-
-# Dependency Injection and Testing
-
-Dependency Injection makes testing easier.
-
-Instead of creating dependencies inside a class
-
-```
-new PrismaService()
-```
-
-NestJS injects them.
-
-During testing we inject
-
-```
-MockPrismaService
-```
-
-instead of the real implementation.
-
----
-
-# Arrange – Act – Assert (AAA Pattern)
-
-Every unit test follows three steps.
-
-## Arrange
-
-Prepare data and mocks.
-
-Example
-
-```ts
-const dto = {
-  title: "Prisma",
-};
-```
-
----
-
-## Act
-
-Execute the function.
-
-```ts
-await service.create(dto);
-```
-
----
-
-## Assert
-
-Verify the expected outcome.
-
-```ts
-expect(result).toEqual(...)
-```
-
----
-
-# Test Structure
-
-A test file generally contains
-
-```
-describe()
-
-beforeEach()
-
-it()
-
-expect()
-```
-
----
-
-## describe()
-
-Groups related tests.
-
-Example
-
-```
-InformationService
-```
-
----
-
-## beforeEach()
-
-Runs before every test.
-
-Used for
-
-- Creating services
-- Resetting mocks
-
----
-
-## it()
-
-Defines one test case.
-
-Example
-
-```
-should create information
-```
-
----
-
-## expect()
-
-Verifies expected behavior.
-
-Examples
-
-```
-expect(result).toEqual(...)
-expect(...).toHaveBeenCalled()
-expect(...).toThrow()
-```
-
----
-
-# Test Isolation
-
-Each test should be independent.
-
-Tests must not depend on
-
-- Previous tests
-- Shared state
-- Existing database records
-
-Every test should be executable individually.
-
----
-
-# Deterministic Tests
-
-A good unit test always produces the same result.
-
-Avoid
-
-- Random numbers
-- Current time
-- External APIs
-- Network requests
-
-unless mocked.
-
----
-
-# Code Coverage
-
-Code Coverage measures how much application code is exercised by tests.
-
-Common metrics
-
-- Statements
-- Branches
-- Functions
-- Lines
-
-High coverage does not always mean high quality, but very low coverage often indicates missing tests.
-
----
-
-# Characteristics of Good Tests
-
-Good tests are
-
-- Fast
-- Independent
-- Readable
-- Repeatable
-- Deterministic
-- Focused on one behavior
-
----
-
-# Characteristics of Bad Tests
-
-Bad tests
-
-- Depend on databases
-- Depend on APIs
-- Test multiple behaviors
-- Contain unnecessary logic
-- Fail randomly
-
----
-
-# Enterprise Testing Strategy
-
-Large applications generally follow
-
-```
-Many Unit Tests
-
-↓
-
-Some Integration Tests
-
-↓
-
-Few End-to-End Tests
-```
-
-This balances confidence with execution speed.
-
----
-
-# Testing Workflow
-
-```
-Write Feature
-
-↓
-
-Write Unit Tests
-
-↓
-
-Run Tests
-
-↓
-
-Refactor
-
-↓
-
-Run Tests Again
-
-↓
-
-Commit
-```
-
----
-
-# Information OS Testing Strategy
-
-Current Sprint
-
-- Unit Tests for Services
-
-Future Sprints
-
-- Repository Tests
-- Controller Tests
-- Integration Tests
-- End-to-End Tests
-- API Contract Tests
-- Performance Tests
-
----
-
-# Key Takeaways
-
-- Unit Tests verify one component in isolation.
-- Mock external dependencies.
-- Use Dependency Injection for easier testing.
-- Follow the Arrange–Act–Assert pattern.
-- Tests should be deterministic and repeatable.
-- Unit Tests form the foundation of a production testing strategy.
-
-There are 3 kinds of tests.
-
-# Unit Test
-
-Tests
-
-One class
-
-Fast.
-
-No DB.
-
-No API.
-
-# Integration Test
-
-Tests
-
-Service
-
-↓
-
-Database
-
-Real DB.
-
-# E2E Test
-
-Tests
-
-HTTP
-
-↓
-
-Controller
-
-↓
-
-Service
-
-↓
-
-Prisma
-
-↓
-
-Database
-
-Everything.
-
-# Mock
-
-Arrange
-
-↓
-
-Act
-
-↓
-
-## Assert
-
-- Arrange
-  Prepare data
-  const dto = {
-  title: 'Prisma Notes',
-  content: '...',
-  type: InformationType.NOTE,
-  };
-
-- Act
-  Call
-  await service.create(dto);
-  Assert
-
-- Verify
-  expect(mockPrisma.information.create).toHaveBeenCalled();
+A feature is not complete until its acceptance criteria, authorization behavior, failure modes, relevant automated tests, documentation, lint, typecheck, and build have been reviewed. CI results are the source of truth for the branch.
