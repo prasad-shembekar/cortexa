@@ -2,18 +2,19 @@
 
 ## Purpose
 
-Information OS uses automated tests as a release safety system. Tests must verify observable behavior, data integrity, authorization boundaries, and failure handling—not merely execute lines of code.
+Information OS uses automated tests as a release safety system. Tests verify observable behavior, data integrity, authorization boundaries, and failure handling—not merely line execution.
 
 ## Test layers
 
-| Layer | Scope | Dependencies | Primary owner |
+| Layer | Scope | Dependencies | Current evidence |
 |---|---|---|---|
-| Unit | One function, service, or domain rule | Mocked collaborators | Feature author |
-| Integration | Real interaction between modules and PostgreSQL | Disposable PostgreSQL and migrations | Feature author |
-| API/E2E | HTTP contract, middleware, validation, guards and response behavior | Nest test application; real dependencies only when required | Feature author |
-| Component | User-visible React behavior and accessibility | DOM test environment | Frontend author |
-| Browser E2E | Critical user journeys across the deployed-like application | Browser plus test API/database | Feature author |
-| Performance | Latency, throughput and resource behavior under load | Controlled test environment | Engineering |
+| Unit | One function, service, or domain rule | Mocked collaborators | API Jest suite |
+| Integration | Real interaction between modules and PostgreSQL | Disposable PostgreSQL and checked-in migrations | Repository integration suite |
+| API/E2E | HTTP contract, controller behavior and status codes | Isolated Nest test application and Supertest | Health endpoint HTTP suite |
+| Component | React behavior in a DOM test environment | DOM runner and Testing Library | Not yet configured |
+| Browser smoke | Rendered pages, navigation, form semantics and basic user interaction | Chromium and running web app | Login/register smoke journey |
+| Full browser E2E | Authenticated end-to-end workflows across API, DB and browser | Browser, API, PostgreSQL and external dependency strategy | Deferred until test environment can safely provision the full stack |
+| Performance | Latency, throughput and resource behavior under load | Controlled test environment | Not configured |
 
 ## Test design principles
 
@@ -27,31 +28,49 @@ Information OS uses automated tests as a release safety system. Tests must verif
 - Never use production credentials or production data in tests.
 - Avoid tests that pass only because another test ran first.
 
+## PostgreSQL integration environment
+
+The integration job starts an ephemeral PostgreSQL 17 service, applies every checked-in migration in lexical order with `ON_ERROR_STOP`, generates Prisma Client, and runs repository tests against the real database.
+
+The integration suite covers:
+- Cross-user content read denial.
+- Cross-user content move denial and persisted-state verification.
+- Attempts to create content in another user's folder.
+- Attempts to create a folder beneath another user's folder.
+- Database-enforced unique user email constraint.
+
+These tests validate repository authorization checks and actual database behavior. They do not claim PostgreSQL row-level security is configured; tenant isolation is enforced by application repository predicates in this architecture.
+
+## Browser smoke scope
+
+The Chromium smoke journey checks:
+- Login page renders its labeled fields and submit action.
+- Login fields are required.
+- Registration navigation works.
+- Registration fields render and password minimum length is enforced.
+- Navigation back to login works.
+
+This is a browser-level UI smoke test, not a full authenticated product journey. It does not submit credentials or claim the API/database are wired into the browser test environment.
+
 ## Coverage
 
 Coverage is a diagnostic signal, not the definition of quality. Prioritize critical business and security paths, including:
-
 - Authentication and refresh-token replay prevention.
 - User/tenant ownership boundaries.
 - Content, folder, tag and attachment lifecycle.
 - Validation and error contracts.
 - Search isolation and indexing failure behavior.
 
-Coverage thresholds should be introduced after measuring a reproducible baseline. Thresholds must not encourage meaningless tests or exclude critical code from collection.
+Coverage thresholds should be introduced after measuring a reproducible baseline. Thresholds must not encourage meaningless tests or exclude critical code from collection. CI retains the API coverage directory as an artifact.
 
 ## CI quality gates
 
-The pull-request workflow must verify:
+The pull-request workflow runs three independent jobs:
+1. **Quality:** frozen-lockfile install, Prisma generation/schema validation, lint, typecheck, API unit tests/coverage, API HTTP E2E and production build.
+2. **PostgreSQL integration:** disposable PostgreSQL 17, checked-in migration application and real repository integration tests.
+3. **Browser smoke:** pinned Playwright runtime, Chromium install, Next.js dev server and login/register UI smoke journey.
 
-1. Frozen-lockfile dependency installation.
-2. Prisma client generation and schema validation.
-3. Lint and formatting rules.
-4. TypeScript checks.
-5. API unit tests and coverage report.
-6. API E2E tests.
-7. Production builds.
-
-Database integration and browser E2E jobs must be added with their required disposable services and deterministic test data. They must not be represented as covered until they actually execute in CI.
+The browser smoke job is deliberately scoped to public auth screens. A full browser test with real authentication and content workflows requires deterministic API configuration, isolated secrets, storage/search dependency strategy and cleanup; that is a separate quality boundary, not something to fake with mocked browser responses.
 
 ## Local commands
 
@@ -68,13 +87,20 @@ pnpm --filter api test:e2e
 pnpm build
 ```
 
-## Current implementation baseline
+For PostgreSQL integration, start an isolated PostgreSQL database, apply all migrations in order, then run:
 
-- API unit tests use Jest and ts-jest.
-- API E2E tests use Jest and Supertest.
-- The API E2E suite is intentionally isolated from external infrastructure unless a test explicitly requires it.
-- Frontend component testing, real PostgreSQL integration tests, and browser E2E are not yet configured.
-- The current CI workflow must report only the layers it actually runs.
+```bash
+pnpm --filter api test:integration
+```
+
+The browser smoke suite is executed in CI with a pinned Playwright runtime and Chromium.
+
+## Current limitations
+
+- Frontend component tests using a DOM test runner are not yet configured. Browser smoke covers rendered UI contracts but is not a substitute for component-level tests.
+- Full authenticated browser journeys are not yet configured.
+- Performance/load tests are not configured.
+- API HTTP E2E currently isolates the HealthModule and mocks HealthService. It does not boot the full AppModule or real external dependencies.
 
 ## Definition of done for a feature
 
