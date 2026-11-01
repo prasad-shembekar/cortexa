@@ -102,10 +102,7 @@ export class FolderRepository extends BaseRepository {
 
     const parentFolderId = value.parentFolderId;
 
-    if (
-      parentFolderId !== null &&
-      typeof parentFolderId !== 'string'
-    ) {
+    if (parentFolderId !== null && typeof parentFolderId !== 'string') {
       return { found: false };
     }
 
