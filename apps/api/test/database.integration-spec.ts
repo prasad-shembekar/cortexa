@@ -19,7 +19,9 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
 
   beforeAll(async () => {
     if (!process.env.DATABASE_URL) {
-      throw new Error('DATABASE_URL is required for PostgreSQL integration tests');
+      throw new Error(
+        'DATABASE_URL is required for PostgreSQL integration tests',
+      );
     }
 
     prisma = new PrismaService(logger);
