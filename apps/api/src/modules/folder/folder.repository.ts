@@ -89,6 +89,29 @@ export class FolderRepository extends BaseRepository {
     });
   }
 
+  private readParentFolder(
+    value: unknown,
+  ): { found: true; parentFolderId: string | null } | { found: false } {
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      !('parentFolderId' in value)
+    ) {
+      return { found: false };
+    }
+
+    const parentFolderId = value.parentFolderId;
+
+    if (
+      parentFolderId !== null &&
+      typeof parentFolderId !== 'string'
+    ) {
+      return { found: false };
+    }
+
+    return { found: true, parentFolderId };
+  }
+
   private async assertParentDoesNotCreateCycle(
     userId: string,
     folderId: string,
@@ -112,22 +135,24 @@ export class FolderRepository extends BaseRepository {
 
       visited.add(currentFolderId);
 
-      const parent = await this.prisma.folder.findUnique({
-        where: {
-          id: currentFolderId,
-          userId,
-          deletedAt: null,
-        },
-        select: {
-          parentFolderId: true,
-        },
-      });
+      const parentLookup = this.readParentFolder(
+        await this.prisma.folder.findUnique({
+          where: {
+            id: currentFolderId,
+            userId,
+            deletedAt: null,
+          },
+          select: {
+            parentFolderId: true,
+          },
+        }),
+      );
 
-      if (!parent) {
+      if (!parentLookup.found) {
         throw new NotFoundException(`Folder '${currentFolderId}' not found`);
       }
 
-      currentFolderId = parent.parentFolderId;
+      currentFolderId = parentLookup.parentFolderId;
     }
   }
 
