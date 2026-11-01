@@ -2,12 +2,12 @@
 
 ## Outcome
 
-Learn to design a quality strategy for a SaaS product, not just write Jest assertions. By the end of this phase, be able to explain why each test layer exists, what it proves, what it cannot prove, and how it protects releases.
+Learn to design a quality strategy for a SaaS product, not just write Jest assertions. Be able to explain why each test layer exists, what it proves, what it cannot prove, and how it protects releases.
 
 ## Learning modules
 
 ### 1. Quality strategy and test pyramid
-- Unit, integration, API/E2E, component, browser E2E and performance testing.
+- Unit, integration, API/E2E, component, browser smoke and performance testing.
 - Test pyramid versus testing trophy; choosing a balance for a modular monolith.
 - Test selection based on risk, change frequency and business criticality.
 - Why line coverage is not equivalent to confidence.
@@ -25,13 +25,14 @@ Learn to design a quality strategy for a SaaS product, not just write Jest asser
 - Transaction boundaries, constraints, uniqueness and foreign keys.
 - Test data isolation and cleanup strategies.
 - Testing tenant isolation with multiple users.
+- Why application-level tenant predicates are not the same as database row-level security.
 
 ### 4. API and browser testing
 - HTTP contract assertions, status codes, validation and error envelopes.
 - Authentication, authorization and negative-path testing.
-- Supertest with a minimal Nest application.
+- Supertest with a minimal Nest application—and its limitations.
 - Component behavior, accessibility and keyboard interactions.
-- Browser journeys and stable selectors.
+- Browser journeys, stable selectors and the boundary between smoke tests and full E2E tests.
 
 ### 5. CI/CD and release confidence
 - Pull-request quality gates and required checks.
@@ -41,6 +42,7 @@ Learn to design a quality strategy for a SaaS product, not just write Jest asser
 - Branch protection and release gates.
 
 ### 6. CTO-level quality decisions
+
 For every proposed test layer, explain:
 - What risk does it reduce?
 - What evidence does it produce?
@@ -52,11 +54,12 @@ For every proposed test layer, explain:
 
 ## Practical exercises in Information OS
 
-- Replace placeholder E2E coverage with real HTTP-level health contract tests.
-- Add integration tests against a disposable PostgreSQL database after validating the migration strategy.
-- Add authorization regression tests for cross-user content, folders, tags and attachments.
-- Establish frontend component testing without weakening TypeScript or accessibility checks.
-- Build browser journeys for registration, login, content creation, folder movement, attachments and search.
+- Replace placeholder E2E coverage with HTTP-level health contract tests.
+- Apply the checked-in migrations to disposable PostgreSQL in CI.
+- Test cross-user content and folder operations against the real database.
+- Verify database constraints independently of application validation.
+- Run a Chromium smoke journey for login/register page rendering, form semantics and navigation.
+- Identify why browser smoke does not prove a full authenticated workflow.
 - Establish a coverage baseline and justify any thresholds.
 - Split CI into meaningful quality jobs and retain actionable reports.
 
@@ -66,18 +69,21 @@ For every proposed test layer, explain:
 2. Why can 100% line coverage still hide serious defects?
 3. When should a test use a real database?
 4. How do you test tenant isolation?
-5. How do you prevent flaky E2E tests?
-6. What belongs in a pull-request gate versus a nightly pipeline?
-7. How would you reduce a 30-minute CI pipeline without losing confidence?
-8. How should test data be isolated in parallel CI jobs?
-9. Which failures should block production deployment?
-10. How do you measure the effectiveness and cost of a testing strategy?
+5. What is the difference between application-level authorization and database row-level security?
+6. How do you prevent flaky browser tests?
+7. What belongs in a pull-request gate versus a nightly pipeline?
+8. How would you reduce a 30-minute CI pipeline without losing confidence?
+9. How should test data be isolated in parallel CI jobs?
+10. Which failures should block production deployment?
+11. Why is a browser smoke test not equivalent to a full E2E user journey?
+12. How do you measure the effectiveness and cost of a testing strategy?
 
 ## Completion evidence
 
 - A documented test strategy matched to the actual repository.
-- Reliable API unit and HTTP E2E coverage.
-- A reproducible database integration test environment.
-- Frontend component and browser test strategy with executable CI coverage.
-- Green CI with transparent reports.
+- API unit and isolated HTTP E2E coverage.
+- Reproducible PostgreSQL migration and repository integration tests.
+- Executable browser smoke coverage for public auth UI.
+- Explicitly documented boundaries for component tests, full authenticated E2E and performance testing.
+- CI reports for implemented test layers.
 - The learner can defend test-layer choices and release gates in an architecture review.
