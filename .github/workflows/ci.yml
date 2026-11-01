@@ -59,3 +59,116 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  postgres-integration:
+    name: PostgreSQL migrations and repository integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: information_os
+          POSTGRES_PASSWORD: integration_password
+          POSTGRES_DB: information_os_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U information_os -d information_os_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://information_os:integration_password@localhost:5432/information_os_test
+      NODE_ENV: test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --yes postgresql-client
+
+      - name: Apply checked-in migrations in order
+        shell: bash
+        run: |
+          set -euo pipefail
+          for migration in apps/api/prisma/migrations/*/migration.sql; do
+            echo "Applying ${migration}"
+            psql "${DATABASE_URL}" --set ON_ERROR_STOP=1 --file "${migration}"
+          done
+
+      - name: Generate Prisma client
+        run: pnpm --filter api prisma:generate
+
+      - name: Run repository integration tests
+        run: pnpm --filter api test:integration
+
+  browser-smoke:
+    name: Web browser smoke journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install pinned browser test runtime
+        run: |
+          npm install --prefix /tmp/information-os-browser --no-save --package-lock=false playwright@1.56.1
+          /tmp/information-os-browser/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Start web application
+        run: |
+          pnpm --filter web dev -- --hostname 127.0.0.1 > /tmp/information-os-web.log 2>&1 &
+          echo $! > /tmp/information-os-web.pid
+
+      - name: Wait for web application
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/login > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/information-os-web.log
+          exit 1
+
+      - name: Run browser smoke journeys
+        env:
+          PLAYWRIGHT_MODULE_PATH: /tmp/information-os-browser/node_modules/playwright/index.mjs
+          WEB_BASE_URL: http://127.0.0.1:3000
+        run: node apps/web/e2e/smoke.mjs
+
+      - name: Upload web server logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-browser-smoke-logs
+          path: /tmp/information-os-web.log
