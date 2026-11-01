@@ -82,8 +82,6 @@ describe('Health API (e2e)', () => {
       }),
     );
 
-    await request(app.getHttpServer())
-      .get('/health/ready')
-      .expect(503);
+    await request(app.getHttpServer()).get('/health/ready').expect(503);
   });
 });
