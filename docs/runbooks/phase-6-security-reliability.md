@@ -151,29 +151,45 @@ Check worker deployment health, database connectivity, OpenSearch cluster health
 
 ### Replay a dead-letter event
 
-Replay is an operator-only recovery action. Confirm the aggregate still exists and belongs to the recorded user; otherwise the worker's UPSERT projection intentionally deletes the stale search document.
+Replay is an operator-only recovery action. Use the checked-in command rather than manually updating the outbox table. The command requires an operator identity and reason, verifies the event is still DEAD_LETTER, and writes the requeue and audit record in one PostgreSQL transaction.
 
-After the cause is corrected and the event has been reviewed, an authorized operator may requeue one event:
+Build the API before running the compiled command:
 
-```sql
-BEGIN;
-
-UPDATE "SearchOutboxEvent"
-SET
-  "status" = 'PENDING',
-  "attempts" = 0,
-  "availableAt" = NOW(),
-  "lockedAt" = NULL,
-  "processedAt" = NULL,
-  "lastError" = NULL,
-  "updatedAt" = NOW()
-WHERE "id" = '<reviewed-event-id>'
-  AND "status" = 'DEAD_LETTER';
-
-COMMIT;
+```bash
+pnpm --filter api build
+pnpm --filter api outbox:replay -- \
+  --event-id '<reviewed-event-id>' \
+  --actor '<operator-identity>' \
+  --reason '<incident-or-ticket-and-remediation>'
 ```
 
-Verify exactly one row was updated. Record the incident/ticket, operator, event ID, reason, and post-replay result. Do not bulk-reset the entire dead-letter queue.
+The operation requeues exactly one event, resets its attempt counter, and records the previous attempt count, operator, reason, and timestamp in `SearchOutboxReplayAudit`. A concurrent replay or an event that is no longer DEAD_LETTER fails without creating an audit entry. Never bulk-reset the dead-letter queue.
+
+Verify the event's eventual PROCESSED state and confirm the corresponding document in OpenSearch. Keep document contents and credentials out of the audit reason.
+
+### Retention and cleanup
+
+Policy:
+
+- PROCESSED events: retain 30 days after `processedAt`.
+- Replay audit records: retain 365 days.
+- DEAD_LETTER events: retain until explicitly resolved; routine cleanup never removes them.
+- PENDING and PROCESSING events: never remove through routine cleanup.
+
+Preview the eligible record counts:
+
+```bash
+pnpm --filter api build
+pnpm --filter api outbox:prune -- --dry-run
+```
+
+Run the bounded cleanup during an approved maintenance window:
+
+```bash
+pnpm --filter api outbox:prune
+```
+
+Cleanup deletes at most 1,000 rows per SQL batch and reports totals. Schedule it through the deployment platform's approved maintenance scheduler; do not run concurrent cleanup jobs. Preserve the replay audit retention period in accordance with the organization's incident-record policy.
 
 ### Lease recovery
 
