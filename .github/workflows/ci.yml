@@ -180,3 +180,48 @@ jobs:
         with:
           name: web-browser-smoke-logs
           path: /tmp/information-os-web.log
+
+  accessibility:
+    name: WCAG accessibility smoke checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install pinned browser and accessibility test runtime
+        run: |
+          npm install --prefix /tmp/information-os-a11y --no-save --package-lock=false playwright@1.56.1 @axe-core/playwright@4.10.2
+          /tmp/information-os-a11y/node_modules/.bin/playwright install --with-deps chromium
+      - name: Start web application
+        run: |
+          pnpm --filter web exec next dev --turbopack --hostname 127.0.0.1 > /tmp/information-os-a11y-web.log 2>&1 &
+          echo $! > /tmp/information-os-a11y-web.pid
+      - name: Wait for web application
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/login > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/information-os-a11y-web.log
+          exit 1
+      - name: Run axe accessibility checks
+        env:
+          PLAYWRIGHT_MODULE_PATH: /tmp/information-os-a11y/node_modules/playwright/index.mjs
+          AXE_PLAYWRIGHT_MODULE_PATH: /tmp/information-os-a11y/node_modules/@axe-core/playwright/dist/index.js
+          WEB_BASE_URL: http://127.0.0.1:3000
+        run: node apps/web/e2e/accessibility.mjs
+      - name: Upload web server logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: accessibility-web-server-logs
+          path: /tmp/information-os-a11y-web.log
