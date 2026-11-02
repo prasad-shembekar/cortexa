@@ -49,6 +49,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
   });
 
   beforeEach(async () => {
+    await prisma.searchOutboxReplayAudit.deleteMany();
     await prisma.searchOutboxEvent.deleteMany();
     await prisma.contentTag.deleteMany();
     await prisma.contentBlock.deleteMany();
@@ -367,4 +368,106 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       }),
     ).rejects.toMatchObject({ code: 'P2002' });
   });
+  it('records dead-letter replay audit metadata transactionally', async () => {
+    await prisma.searchOutboxEvent.create({
+      data: {
+        id: 'integration-outbox-dead-letter',
+        entityType: SearchOutboxEntityType.CONTENT,
+        entityId: 'integration-content-dead-letter',
+        userId: 'integration-user-a',
+        operation: SearchOutboxOperation.UPSERT,
+        status: SearchOutboxStatus.DEAD_LETTER,
+        attempts: 12,
+        lastError: 'OpenSearch unavailable',
+      },
+    });
+
+    await prisma.$transaction(async (transaction) => {
+      const event = await transaction.searchOutboxEvent.findUniqueOrThrow({
+        where: { id: 'integration-outbox-dead-letter' },
+      });
+      const result = await transaction.searchOutboxEvent.updateMany({
+        where: {
+          id: event.id,
+          status: SearchOutboxStatus.DEAD_LETTER,
+        },
+        data: {
+          status: SearchOutboxStatus.PENDING,
+          attempts: 0,
+          availableAt: new Date(),
+          lockedAt: null,
+          processedAt: null,
+          lastError: null,
+        },
+      });
+      expect(result.count).toBe(1);
+      await transaction.searchOutboxReplayAudit.create({
+        data: {
+          id: 'integration-replay-audit-1',
+          eventId: event.id,
+          actor: 'integration-operator',
+          reason: 'INC-123: OpenSearch recovered',
+          previousAttempts: event.attempts,
+        },
+      });
+    });
+
+    const [event, audit] = await Promise.all([
+      prisma.searchOutboxEvent.findUniqueOrThrow({
+        where: { id: 'integration-outbox-dead-letter' },
+      }),
+      prisma.searchOutboxReplayAudit.findUniqueOrThrow({
+        where: { id: 'integration-replay-audit-1' },
+      }),
+    ]);
+
+    expect(event.status).toBe(SearchOutboxStatus.PENDING);
+    expect(event.attempts).toBe(0);
+    expect(audit).toMatchObject({
+      eventId: event.id,
+      actor: 'integration-operator',
+      reason: 'INC-123: OpenSearch recovered',
+      previousAttempts: 12,
+    });
+  });
+
+  it('does not prune pending, processing, or dead-letter events', async () => {
+    await prisma.searchOutboxEvent.createMany({
+      data: [
+        {
+          id: 'integration-retention-pending',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'retention-pending',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          status: SearchOutboxStatus.PENDING,
+          availableAt: new Date(Date.now() - 40 * 86_400_000),
+        },
+        {
+          id: 'integration-retention-processing',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'retention-processing',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          status: SearchOutboxStatus.PROCESSING,
+          createdAt: new Date(Date.now() - 40 * 86_400_000),
+        },
+        {
+          id: 'integration-retention-dead-letter',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'retention-dead-letter',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          status: SearchOutboxStatus.DEAD_LETTER,
+          createdAt: new Date(Date.now() - 40 * 86_400_000),
+        },
+      ],
+    });
+
+    const retained = await prisma.searchOutboxEvent.findMany({
+      where: { id: { startsWith: 'integration-retention-' } },
+    });
+    expect(retained).toHaveLength(3);
+  });
+
 });
