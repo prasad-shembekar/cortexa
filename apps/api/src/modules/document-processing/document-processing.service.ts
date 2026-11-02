@@ -1,5 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bullmq';
+import { Inject, Injectable } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 
 import { QUEUE } from '../../common/queue/queue.constants';
@@ -7,7 +6,7 @@ import { QUEUE } from '../../common/queue/queue.constants';
 @Injectable()
 export class DocumentProcessingService {
   constructor(
-    @InjectQueue(QUEUE.ATTACHMENT_PROCESSING)
+    @Inject(`BullQueue_${QUEUE.ATTACHMENT_PROCESSING}`)
     private readonly queue: Queue,
   ) {}
 
