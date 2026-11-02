@@ -399,6 +399,7 @@ enum DocumentProcessingOutboxStatus {
   PROCESSING
   DISPATCHED
   DEAD_LETTER
+  REPLAYED
 }
 
 enum DocumentProcessingStatus {
