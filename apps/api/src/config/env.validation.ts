@@ -40,7 +40,10 @@ export const envValidationSchema = Joi.object({
   R2_BUCKET_NAME: Joi.string().required(),
   R2_ACCOUNT_ID: Joi.string().optional(),
 
-  DOCUMENT_OCR_ENDPOINT: Joi.string().uri({ scheme: ['http', 'https'] }).optional().allow(''),
+  DOCUMENT_OCR_ENDPOINT: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .optional()
+    .allow(''),
   DOCUMENT_OCR_API_KEY: Joi.string().optional().allow(''),
 
   THROTTLER_TTL: Joi.number().integer().min(1000).default(60000),
