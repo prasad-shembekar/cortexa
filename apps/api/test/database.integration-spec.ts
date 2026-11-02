@@ -4,6 +4,8 @@ import {
   SearchOutboxEntityType,
   SearchOutboxOperation,
   SearchOutboxStatus,
+  SearchOutboxEntityType,
+  SearchOutboxOperation,
   StorageProvider,
   Visibility,
 } from '@prisma/client';
@@ -13,12 +15,15 @@ import { PrismaService } from '../src/database/prisma/prisma.service';
 import { ContentRepository } from '../src/modules/content/content.repository';
 import { FolderRepository } from '../src/modules/folder/folder.repository';
 import { AttachmentRepository } from '../src/modules/attachment/attachment.repository';
+import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
+import { SearchIndexService } from '../src/modules/search/search-index.service';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
   let contentRepository: ContentRepository;
   let folderRepository: FolderRepository;
   let attachmentRepository: AttachmentRepository;
+  let searchOutboxWorker: SearchOutboxWorker;
 
   const logger = {
     info: jest.fn(),
@@ -38,6 +43,11 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     contentRepository = new ContentRepository(prisma);
     folderRepository = new FolderRepository(prisma);
     attachmentRepository = new AttachmentRepository(prisma);
+    searchOutboxWorker = new SearchOutboxWorker(
+      prisma,
+      {} as unknown as SearchIndexService,
+      logger,
+    );
   });
 
   beforeEach(async () => {
@@ -246,6 +256,105 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       },
     });
     expect(attachmentEvent.operation).toBe(SearchOutboxOperation.UPSERT);
+  });
+
+  it('claims independent outbox aggregates across workers without duplicate claims', async () => {
+    await prisma.searchOutboxEvent.createMany({
+      data: Array.from({ length: 50 }, (_, index) => ({
+        id: `integration-outbox-${index}`,
+        entityType: SearchOutboxEntityType.CONTENT,
+        entityId: `integration-content-${index}`,
+        userId: 'integration-user-a',
+        operation: SearchOutboxOperation.UPSERT,
+      })),
+    });
+
+    const [firstWorkerBatch, secondWorkerBatch] = await Promise.all([
+      searchOutboxWorker['claimBatch'](),
+      searchOutboxWorker['claimBatch'](),
+    ]);
+
+    const claimedIds = [
+      ...firstWorkerBatch.map((event) => event.id),
+      ...secondWorkerBatch.map((event) => event.id),
+    ];
+
+    expect(claimedIds).toHaveLength(50);
+    expect(new Set(claimedIds).size).toBe(50);
+    expect(firstWorkerBatch.length).toBeLessThanOrEqual(25);
+    expect(secondWorkerBatch.length).toBeLessThanOrEqual(25);
+  });
+
+  it('serializes pending events for the same aggregate', async () => {
+    const olderEventAt = new Date(Date.now() - 2_000);
+    const newerEventAt = new Date(Date.now() - 1_000);
+
+    await prisma.searchOutboxEvent.createMany({
+      data: [
+        {
+          id: 'integration-outbox-older',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'integration-content-ordered',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          createdAt: olderEventAt,
+        },
+        {
+          id: 'integration-outbox-newer',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'integration-content-ordered',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.DELETE,
+          createdAt: newerEventAt,
+        },
+      ],
+    });
+
+    const firstBatch = await searchOutboxWorker['claimBatch']();
+    expect(firstBatch.map((event) => event.id)).toContain(
+      'integration-outbox-older',
+    );
+    expect(firstBatch.map((event) => event.id)).not.toContain(
+      'integration-outbox-newer',
+    );
+
+    await expect(searchOutboxWorker['claimBatch']()).resolves.toHaveLength(0);
+
+    await prisma.searchOutboxEvent.update({
+      where: { id: 'integration-outbox-older' },
+      data: { status: SearchOutboxStatus.PROCESSED, lockedAt: null },
+    });
+
+    const secondBatch = await searchOutboxWorker['claimBatch']();
+    expect(secondBatch.map((event) => event.id)).toContain(
+      'integration-outbox-newer',
+    );
+  });
+
+  it('reclaims processing events after their lease expires', async () => {
+    await prisma.searchOutboxEvent.create({
+      data: {
+        id: 'integration-outbox-expired-lease',
+        entityType: SearchOutboxEntityType.CONTENT,
+        entityId: 'integration-content-expired-lease',
+        userId: 'integration-user-a',
+        operation: SearchOutboxOperation.UPSERT,
+        status: SearchOutboxStatus.PROCESSING,
+        attempts: 3,
+        lockedAt: new Date(Date.now() - 10 * 60 * 1_000),
+      },
+    });
+
+    const claimed = await searchOutboxWorker['claimBatch']();
+
+    expect(claimed).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'integration-outbox-expired-lease',
+          attempts: 4,
+        }),
+      ]),
+    );
   });
 
   it('enforces unique user email at the database boundary', async () => {
