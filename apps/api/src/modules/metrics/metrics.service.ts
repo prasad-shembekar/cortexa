@@ -68,7 +68,7 @@ export class MetricsService implements OnModuleInit {
   private async refreshSearchOutboxMetrics(): Promise<void> {
     const grouped = await this.prisma.searchOutboxEvent.groupBy({
       by: ['status'],
-      _count: { _all: true },
+      _count: { id: true },
     });
 
     this.searchOutboxEvents.reset();
@@ -76,7 +76,7 @@ export class MetricsService implements OnModuleInit {
     for (const group of grouped) {
       this.searchOutboxEvents.set(
         { status: group.status },
-        group._count._all,
+        group._count.id,
       );
     }
 
