@@ -21,8 +21,8 @@ describe('MetricsService search outbox metrics', () => {
 
   it('exports outbox status counts and oldest pending age', async () => {
     prisma.searchOutboxEvent.groupBy.mockResolvedValue([
-      { status: SearchOutboxStatus.PENDING, _count: { _all: 3 } },
-      { status: SearchOutboxStatus.DEAD_LETTER, _count: { _all: 1 } },
+      { status: SearchOutboxStatus.PENDING, _count: { id: 3 } },
+      { status: SearchOutboxStatus.DEAD_LETTER, _count: { id: 1 } },
     ]);
     prisma.searchOutboxEvent.findFirst.mockResolvedValue({
       createdAt: new Date(Date.now() - 30_000),
@@ -32,7 +32,7 @@ describe('MetricsService search outbox metrics', () => {
 
     expect(prisma.searchOutboxEvent.groupBy).toHaveBeenCalledWith({
       by: ['status'],
-      _count: { _all: true },
+      _count: { id: true },
     });
     expect(metrics).toContain('search_outbox_events');
     expect(metrics).toContain('status="PENDING"');
