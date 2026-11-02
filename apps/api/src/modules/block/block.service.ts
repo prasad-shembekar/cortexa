@@ -78,6 +78,11 @@ export class BlockService {
 
     if (dto.parentBlockId !== undefined && dto.parentBlockId !== null) {
       await this.blockRepository.findByIdForUser(userId, dto.parentBlockId);
+      if (await this.isDescendantBlock(userId, id, dto.parentBlockId)) {
+        throw new BadRequestException(
+          'Block cannot be moved into its descendant',
+        );
+      }
     }
 
     return this.blockRepository.update(userId, id, dto);
@@ -115,7 +120,7 @@ export class BlockService {
     if (dto.parentBlockId !== undefined && dto.parentBlockId !== null) {
       await this.blockRepository.findByIdForUser(userId, dto.parentBlockId);
 
-      if (this.isDescendantBlock(userId, id, dto.parentBlockId)) {
+      if (await this.isDescendantBlock(userId, id, dto.parentBlockId)) {
         throw new BadRequestException(
           'Block cannot be moved into its descendant',
         );
@@ -190,16 +195,24 @@ export class BlockService {
     return this.blockRepository.expand(userId, id);
   }
 
-  private isDescendantBlock(
+  private async isDescendantBlock(
     userId: string,
     blockId: string,
     parentBlockId: string,
-  ): boolean {
-    void userId;
-    void blockId;
-    void parentBlockId;
+  ): Promise<boolean> {
+    let currentId: string | null = parentBlockId;
+    const visited = new Set<string>();
 
-    // Recursive descendant validation belongs here when block tree traversal lands.
+    while (currentId) {
+      if (currentId === blockId) return true;
+      if (visited.has(currentId)) {
+        throw new BadRequestException('Invalid block hierarchy detected');
+      }
+      visited.add(currentId);
+      const current = await this.blockRepository.findByIdForUser(userId, currentId);
+      currentId = current.parentBlockId;
+    }
+
     return false;
   }
 }
