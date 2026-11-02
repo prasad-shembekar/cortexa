@@ -233,13 +233,13 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         'integration-attachment-dispatch-b',
       ].map((id) =>
         attachmentRepository.createUploaded('integration-user-a', id, {
-            contentId: content.id,
-            storageProvider: StorageProvider.CLOUDFLARE_R2,
-            originalFileName: `${id}.pdf`,
-            extension: 'pdf',
-            path: `attachments/${id}.pdf`,
-            mimeType: 'application/pdf',
-            size: 128,
+          contentId: content.id,
+          storageProvider: StorageProvider.CLOUDFLARE_R2,
+          originalFileName: `${id}.pdf`,
+          extension: 'pdf',
+          path: `attachments/${id}.pdf`,
+          mimeType: 'application/pdf',
+          size: 128,
         }),
       ),
     );
