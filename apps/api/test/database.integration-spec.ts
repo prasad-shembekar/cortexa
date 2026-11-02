@@ -108,6 +108,10 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     expect(deletedContent.map((item) => item.id)).toContain(content.id);
     expect(await contentRepository.countTrash('integration-user-a')).toBe(1);
 
+    await expect(
+      contentRepository.restoreDeleted('integration-user-b', content.id),
+    ).rejects.toThrow(NotFoundException);
+
     const restoredContent = await contentRepository.restoreDeleted(
       'integration-user-a',
       content.id,
@@ -135,6 +139,10 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     );
     expect(deletedFolders.map((item) => item.id)).toContain(folder.id);
     expect(await folderRepository.countTrash('integration-user-a')).toBe(1);
+
+    await expect(
+      folderRepository.restoreDeleted('integration-user-b', folder.id),
+    ).rejects.toThrow(NotFoundException);
 
     const restoredFolder = await folderRepository.restoreDeleted(
       'integration-user-a',
