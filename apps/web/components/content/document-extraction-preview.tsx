@@ -42,6 +42,9 @@ export function DocumentExtractionPreview({
           {loading && <p role="status" className="text-[10px] text-[var(--text-muted)]">Loading extracted text…</p>}
           {error && <p role="alert" className="text-[10px] text-[var(--danger)]">{error}</p>}
           {chunks?.length === 0 && <p className="text-[10px] text-[var(--text-muted)]">No text was found in this file.</p>}
+          {chunks?.length === 100 && (
+            <p className="mb-3 text-[9px] text-[var(--text-muted)]">Showing the first 100 chunks.</p>
+          )}
           {chunks?.map((chunk) => (
             <p key={chunk.id} className="mb-3 whitespace-pre-wrap break-words text-[10px] leading-5 text-[var(--text-secondary)]">
               {chunk.text}
