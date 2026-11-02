@@ -96,7 +96,11 @@ export function BlockEditor({ contentId }: BlockEditorProps) {
     const target = index + direction;
     if (target < 0 || target >= next.length) return;
     [next[index], next[target]] = [next[target], next[index]];
-    const ordered = next.map((block) => block);
+    const targetOrders = blocks.map((block) => block.sortOrder).sort((a, b) => a - b);
+    const ordered = next.map((block, position) => ({
+      ...block,
+      sortOrder: targetOrders[position],
+    }));
     setBlocks(ordered);
     setSaving(true);
     setError("");
