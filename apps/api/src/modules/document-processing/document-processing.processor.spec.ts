@@ -98,6 +98,7 @@ describe('DocumentProcessingProcessor', () => {
       mimeType: 'text/plain',
       size: bytes.length,
       checksum: null,
+      metadata: { uploadedBy: 'user-1' },
       processingStatus: DocumentProcessingStatus.PENDING,
     });
     prisma.attachment.update.mockResolvedValue({});
@@ -129,6 +130,7 @@ describe('DocumentProcessingProcessor', () => {
         data: expect.objectContaining({
           processingStatus: DocumentProcessingStatus.COMPLETED,
           processedAt: expect.any(Date),
+          metadata: expect.objectContaining({ uploadedBy: 'user-1' }),
         }),
       }),
     );
