@@ -110,6 +110,10 @@ describe('AttachmentService', () => {
         dto,
       );
 
+      const persistedUpload = attachmentRepository.createUploaded.mock
+        .calls[0]?.[2] as unknown as { checksum: string };
+      expect(persistedUpload.checksum).toMatch(/^[a-f0-9]{64}$/);
+
       expect(result).toEqual(attachment);
     });
   });
@@ -172,7 +176,6 @@ describe('AttachmentService', () => {
           path: `attachments/${userId}/${contentId}/${attachmentId}.pdf`,
           mimeType: 'application/pdf',
           size: 1234,
-          checksum: expect.stringMatching(/^[a-f0-9]{64}$/),
           metadata: {
             uploadedBy: userId,
           },
