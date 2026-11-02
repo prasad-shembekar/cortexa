@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { IdService } from '../../common/id';
 import { LoggerService } from '../../common/logger/logger.service';
 
 import { BlockRepository } from './block.repository';
