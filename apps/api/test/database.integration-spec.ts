@@ -84,6 +84,83 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     }
   });
 
+  it('supports owner-scoped trash, restore, and search re-indexing for content and folders', async () => {
+    const content = await contentRepository.create(
+      'integration-content-trash',
+      'integration-user-a',
+      {
+        title: 'Recoverable note',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+    await contentRepository.remove('integration-user-a', content.id);
+
+    await expect(
+      contentRepository.findById('integration-user-a', content.id),
+    ).rejects.toThrow(NotFoundException);
+
+    const deletedContent = await contentRepository.findTrash(
+      'integration-user-a',
+      0,
+      10,
+    );
+    expect(deletedContent.map((item) => item.id)).toContain(content.id);
+    expect(await contentRepository.countTrash('integration-user-a')).toBe(1);
+
+    const restoredContent = await contentRepository.restoreDeleted(
+      'integration-user-a',
+      content.id,
+    );
+    expect(restoredContent.deletedAt).toBeNull();
+    await expect(
+      contentRepository.findById('integration-user-a', content.id),
+    ).resolves.toMatchObject({ id: content.id, title: 'Recoverable note' });
+
+    const folder = await folderRepository.create(
+      'integration-user-a',
+      'integration-folder-trash',
+      { name: 'Recoverable folder' },
+    );
+    await folderRepository.remove('integration-user-a', folder.id);
+
+    await expect(
+      folderRepository.findById('integration-user-a', folder.id),
+    ).rejects.toThrow(NotFoundException);
+
+    const deletedFolders = await folderRepository.findTrash(
+      'integration-user-a',
+      0,
+      10,
+    );
+    expect(deletedFolders.map((item) => item.id)).toContain(folder.id);
+    expect(await folderRepository.countTrash('integration-user-a')).toBe(1);
+
+    const restoredFolder = await folderRepository.restoreDeleted(
+      'integration-user-a',
+      folder.id,
+    );
+    expect(restoredFolder.deletedAt).toBeNull();
+    await expect(
+      folderRepository.findById('integration-user-a', folder.id),
+    ).resolves.toMatchObject({ id: folder.id, name: 'Recoverable folder' });
+
+    const events = await prisma.searchOutboxEvent.findMany({
+      where: {
+        entityId: { in: [content.id, folder.id] },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(events.map((event) => event.operation)).toEqual([
+      SearchOutboxOperation.UPSERT,
+      SearchOutboxOperation.DELETE,
+      SearchOutboxOperation.UPSERT,
+      SearchOutboxOperation.UPSERT,
+      SearchOutboxOperation.DELETE,
+      SearchOutboxOperation.UPSERT,
+    ]);
+  });
+
   it('prevents one user from reading another user content', async () => {
     await prisma.content.create({
       data: {
