@@ -23,5 +23,8 @@ CREATE TABLE "SearchOutboxEvent" (
 CREATE INDEX "SearchOutboxEvent_status_availableAt_createdAt_idx"
 ON "SearchOutboxEvent"("status", "availableAt", "createdAt");
 
+CREATE INDEX "SearchOutboxEvent_status_lockedAt_idx"
+ON "SearchOutboxEvent"("status", "lockedAt");
+
 CREATE INDEX "SearchOutboxEvent_entityType_entityId_createdAt_idx"
 ON "SearchOutboxEvent"("entityType", "entityId", "createdAt");
