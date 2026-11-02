@@ -22,6 +22,7 @@ describe('SearchOutboxWorker', () => {
     },
     attachment: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
   };
 
