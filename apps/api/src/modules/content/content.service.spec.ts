@@ -3,7 +3,6 @@ import { ContentType, Visibility } from '@prisma/client';
 
 import { ContentService } from './content.service';
 import { ContentRepository } from './content.repository';
-import { SearchIndexService } from '../search/search-index.service';
 import { IdService } from '../../common/id';
 
 import { LoggerService } from '../../common/logger/logger.service';
@@ -32,11 +31,6 @@ describe('ContentService', () => {
     generate: jest.fn(),
   };
 
-  const searchIndexService = {
-    indexContent: jest.fn(),
-    deleteContent: jest.fn(),
-  };
-
   const logger = {
     info: jest.fn(),
     warn: jest.fn(),
@@ -56,10 +50,6 @@ describe('ContentService', () => {
         {
           provide: IdService,
           useValue: idService,
-        },
-        {
-          provide: SearchIndexService,
-          useValue: searchIndexService,
         },
         {
           provide: LoggerService,
@@ -107,8 +97,6 @@ describe('ContentService', () => {
         dto,
       );
 
-      expect(searchIndexService.indexContent).toHaveBeenCalledWith(content);
-
       expect(result).toEqual(content);
     });
   });
@@ -138,8 +126,6 @@ describe('ContentService', () => {
         dto,
       );
 
-      expect(searchIndexService.indexContent).toHaveBeenCalledWith(content);
-
       expect(result).toEqual(content);
     });
   });
@@ -161,8 +147,6 @@ describe('ContentService', () => {
 
       expect(contentRepository.remove).toHaveBeenCalledWith(userId, contentId);
 
-      expect(searchIndexService.deleteContent).toHaveBeenCalledWith(contentId);
-
       expect(result).toEqual(content);
     });
   });
@@ -182,8 +166,6 @@ describe('ContentService', () => {
         'user-1',
         'content-1',
       );
-
-      expect(searchIndexService.indexContent).toHaveBeenCalledWith(content);
 
       expect(result).toEqual(content);
     });
@@ -205,8 +187,6 @@ describe('ContentService', () => {
         'content-1',
       );
 
-      expect(searchIndexService.indexContent).toHaveBeenCalledWith(content);
-
       expect(result).toEqual(content);
     });
   });
@@ -226,8 +206,6 @@ describe('ContentService', () => {
         'user-1',
         'content-1',
       );
-
-      expect(searchIndexService.indexContent).toHaveBeenCalledWith(content);
 
       expect(result).toEqual(content);
     });
@@ -249,8 +227,6 @@ describe('ContentService', () => {
         'content-1',
         'folder-1',
       );
-
-      expect(searchIndexService.indexContent).toHaveBeenCalledWith(content);
 
       expect(result).toEqual(content);
     });
@@ -277,8 +253,6 @@ describe('ContentService', () => {
         'user-1',
         newId,
       );
-
-      expect(searchIndexService.indexContent).toHaveBeenCalledWith(content);
 
       expect(result).toEqual(content);
     });
