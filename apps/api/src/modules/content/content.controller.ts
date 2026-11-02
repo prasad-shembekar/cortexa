@@ -59,11 +59,10 @@ export class ContentController {
   }
 
   @Get('trash')
-  @ApiOperation({ summary: 'Retrieve soft-deleted content for the authenticated user' })
-  findTrash(
-    @CurrentUser() user: JwtPayload,
-    @Query() query: QueryContentDto,
-  ) {
+  @ApiOperation({
+    summary: 'Retrieve soft-deleted content for the authenticated user',
+  })
+  findTrash(@CurrentUser() user: JwtPayload, @Query() query: QueryContentDto) {
     return this.contentService.findTrash(user.sub, query.page, query.limit);
   }
 
