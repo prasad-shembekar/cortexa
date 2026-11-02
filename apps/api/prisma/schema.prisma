@@ -288,6 +288,7 @@ model SearchOutboxEvent {
   updatedAt   DateTime                 @updatedAt
 
   @@index([status, availableAt, createdAt])
+  @@index([status, lockedAt])
   @@index([entityType, entityId, createdAt])
 }
 
