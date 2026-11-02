@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { UnrecoverableError } from 'bullmq';
 import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
 import type { Job } from 'bullmq';
 
@@ -63,7 +63,7 @@ describe('DocumentProcessingProcessor', () => {
     storage.download.mockResolvedValue(bytes);
 
     await expect(processor.process(createJob())).rejects.toThrow(
-      new BadRequestException(
+      new UnrecoverableError(
         'Stored object checksum does not match the uploaded attachment metadata.',
       ),
     );
