@@ -74,7 +74,7 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
 
   private async claimBatch(): Promise<ClaimedSearchOutboxEvent[]> {
     return this.prisma.$transaction((transaction) =>
-      transaction.$queryRaw<ClaimedSearchOutboxEvent[]>\`
+      transaction.$queryRaw<ClaimedSearchOutboxEvent[]>`
         WITH candidates AS (
           SELECT "id"
           FROM "SearchOutboxEvent"
@@ -83,11 +83,11 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
             AND "availableAt" <= NOW()
           ) OR (
             "status" = 'PROCESSING'
-            AND "lockedAt" < NOW() - (\${LOCK_TIMEOUT_MINUTES} * INTERVAL '1 minute')
+            AND "lockedAt" < NOW() - (${LOCK_TIMEOUT_MINUTES} * INTERVAL '1 minute')
           )
           ORDER BY "createdAt" ASC
           FOR UPDATE SKIP LOCKED
-          LIMIT \${BATCH_SIZE}
+          LIMIT ${BATCH_SIZE}
         )
         UPDATE "SearchOutboxEvent" AS event
         SET
@@ -104,7 +104,7 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
           event."userId",
           event."operation",
           event."attempts"
-      \`,
+      `,
     );
   }
 
