@@ -84,8 +84,13 @@ describe('FolderService', () => {
       const restored = { id: 'folder-deleted', deletedAt: null };
       folderRepository.restoreDeleted.mockResolvedValue(restored);
 
-      await expect(service.restoreDeleted('user-1', 'folder-deleted')).resolves.toBe(restored);
-      expect(folderRepository.restoreDeleted).toHaveBeenCalledWith('user-1', 'folder-deleted');
+      await expect(
+        service.restoreDeleted('user-1', 'folder-deleted'),
+      ).resolves.toBe(restored);
+      expect(folderRepository.restoreDeleted).toHaveBeenCalledWith(
+        'user-1',
+        'folder-deleted',
+      );
     });
   });
 
