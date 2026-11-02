@@ -3,10 +3,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Folder, Prisma } from '@prisma/client';
+import {
+  Folder,
+  Prisma,
+  SearchOutboxEntityType,
+  SearchOutboxOperation,
+} from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { appendSearchOutboxEvent } from '../search-outbox/search-outbox.writer';
 
 import { CreateFolderDto } from './dto/create-folder.dto';
 import { UpdateFolderDto } from './dto/update-folder.dto';
@@ -17,38 +23,33 @@ export class FolderRepository extends BaseRepository {
     super();
   }
 
-  async create(
-    userId: string,
-    id: string,
-    dto: CreateFolderDto,
-  ): Promise<Folder> {
-    if (dto.parentFolderId) {
-      await this.findById(userId, dto.parentFolderId);
-    }
+  async create(userId: string, id: string, dto: CreateFolderDto): Promise<Folder> {
+    return this.prisma.$transaction(async (transaction) => {
+      if (dto.parentFolderId) {
+        await this.findOwnedFolder(transaction, userId, dto.parentFolderId);
+      }
 
-    return this.prisma.folder.create({
-      data: {
-        id,
-        userId,
-        parentFolderId: dto.parentFolderId ?? null,
-        name: dto.name,
-        description: dto.description,
-        slug: dto.slug,
-        icon: dto.icon,
-        color: dto.color,
-      },
+      const folder = await transaction.folder.create({
+        data: {
+          id,
+          userId,
+          parentFolderId: dto.parentFolderId ?? null,
+          name: dto.name,
+          description: dto.description,
+          slug: dto.slug,
+          icon: dto.icon,
+          color: dto.color,
+        },
+      });
+      await this.enqueue(transaction, id, userId);
+      return folder;
     });
   }
 
   async findById(userId: string, id: string): Promise<Folder> {
     const folder = await this.prisma.folder.findFirst({
-      where: {
-        id,
-        userId,
-        deletedAt: null,
-      },
+      where: { id, userId, deletedAt: null },
     });
-
     return this.throwIfNotFound(folder, `Folder '${id}' not found`);
   }
 
@@ -57,35 +58,33 @@ export class FolderRepository extends BaseRepository {
   }
 
   async count(where: Prisma.FolderWhereInput): Promise<number> {
-    return this.prisma.folder.count({
-      where,
-    });
+    return this.prisma.folder.count({ where });
   }
 
-  async update(
-    userId: string,
-    id: string,
-    dto: UpdateFolderDto,
-  ): Promise<Folder> {
-    await this.findById(userId, id);
-
+  async update(userId: string, id: string, dto: UpdateFolderDto): Promise<Folder> {
     if (dto.parentFolderId) {
-      await this.findById(userId, dto.parentFolderId);
       await this.assertParentDoesNotCreateCycle(userId, id, dto.parentFolderId);
     }
 
-    return this.prisma.folder.update({
-      where: {
-        id,
-      },
-      data: {
-        parentFolderId: dto.parentFolderId,
-        name: dto.name,
-        description: dto.description,
-        slug: dto.slug,
-        icon: dto.icon,
-        color: dto.color,
-      },
+    return this.prisma.$transaction(async (transaction) => {
+      await this.findOwnedFolder(transaction, userId, id);
+      if (dto.parentFolderId) {
+        await this.findOwnedFolder(transaction, userId, dto.parentFolderId);
+      }
+
+      const folder = await transaction.folder.update({
+        where: { id },
+        data: {
+          parentFolderId: dto.parentFolderId,
+          name: dto.name,
+          description: dto.description,
+          slug: dto.slug,
+          icon: dto.icon,
+          color: dto.color,
+        },
+      });
+      await this.enqueue(transaction, id, userId);
+      return folder;
     });
   }
 
@@ -101,7 +100,6 @@ export class FolderRepository extends BaseRepository {
     }
 
     const parentFolderId = value.parentFolderId;
-
     if (parentFolderId !== null && typeof parentFolderId !== 'string') {
       return { found: false };
     }
@@ -123,101 +121,101 @@ export class FolderRepository extends BaseRepository {
           'A folder cannot be moved into itself or one of its descendants',
         );
       }
-
       if (visited.has(currentFolderId)) {
         throw new BadRequestException(
           'The existing folder hierarchy contains a cycle',
         );
       }
-
       visited.add(currentFolderId);
 
       const parentLookup = this.readParentFolder(
         await this.prisma.folder.findUnique({
-          where: {
-            id: currentFolderId,
-            userId,
-            deletedAt: null,
-          },
-          select: {
-            parentFolderId: true,
-          },
+          where: { id: currentFolderId, userId, deletedAt: null },
+          select: { parentFolderId: true },
         }),
       );
 
       if (!parentLookup.found) {
         throw new NotFoundException(`Folder '${currentFolderId}' not found`);
       }
-
       currentFolderId = parentLookup.parentFolderId;
     }
   }
 
   async favorite(userId: string, id: string, value: boolean): Promise<Folder> {
-    await this.findById(userId, id);
-
-    return this.prisma.folder.update({
-      where: {
-        id,
-      },
-      data: {
-        isFavorite: value,
-      },
-    });
+    return this.mutateAndEnqueue(userId, id, { isFavorite: value });
   }
 
   async archive(userId: string, id: string, value: boolean): Promise<Folder> {
-    await this.findById(userId, id);
-
-    return this.prisma.folder.update({
-      where: {
-        id,
-      },
-      data: {
-        isArchived: value,
-      },
-    });
+    return this.mutateAndEnqueue(userId, id, { isArchived: value });
   }
 
   async remove(userId: string, id: string): Promise<Folder> {
-    await this.findById(userId, id);
-
-    return this.prisma.folder.update({
-      where: {
+    return this.prisma.$transaction(async (transaction) => {
+      await this.findOwnedFolder(transaction, userId, id);
+      const folder = await transaction.folder.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
+      await this.enqueue(
+        transaction,
         id,
-      },
-      data: {
-        deletedAt: new Date(),
-      },
+        userId,
+        SearchOutboxOperation.DELETE,
+      );
+      return folder;
     });
   }
 
-  async findChildren(
-    userId: string,
-    parentFolderId: string,
-  ): Promise<Folder[]> {
+  async findChildren(userId: string, parentFolderId: string): Promise<Folder[]> {
     return this.prisma.folder.findMany({
-      where: {
-        userId,
-        parentFolderId,
-        deletedAt: null,
-      },
-      orderBy: {
-        sortOrder: 'asc',
-      },
+      where: { userId, parentFolderId, deletedAt: null },
+      orderBy: { sortOrder: 'asc' },
     });
   }
 
   async findRootFolders(userId: string): Promise<Folder[]> {
     return this.prisma.folder.findMany({
-      where: {
-        userId,
-        parentFolderId: null,
-        deletedAt: null,
-      },
-      orderBy: {
-        sortOrder: 'asc',
-      },
+      where: { userId, parentFolderId: null, deletedAt: null },
+      orderBy: { sortOrder: 'asc' },
+    });
+  }
+
+  private async mutateAndEnqueue(
+    userId: string,
+    id: string,
+    data: Prisma.FolderUpdateInput,
+  ): Promise<Folder> {
+    return this.prisma.$transaction(async (transaction) => {
+      await this.findOwnedFolder(transaction, userId, id);
+      const folder = await transaction.folder.update({ where: { id }, data });
+      await this.enqueue(transaction, id, userId);
+      return folder;
+    });
+  }
+
+  private async findOwnedFolder(
+    transaction: Prisma.TransactionClient,
+    userId: string,
+    id: string,
+  ): Promise<Folder> {
+    const folder = await transaction.folder.findFirst({
+      where: { id, userId, deletedAt: null },
+    });
+    return this.throwIfNotFound(folder, `Folder '${id}' not found`);
+  }
+
+  private async enqueue(
+    transaction: Prisma.TransactionClient,
+    entityId: string,
+    userId: string,
+    operation: SearchOutboxOperation = SearchOutboxOperation.UPSERT,
+  ): Promise<void> {
+    await appendSearchOutboxEvent(transaction, {
+      entityType: SearchOutboxEntityType.FOLDER,
+      entityId,
+      userId,
+      operation,
     });
   }
 }
