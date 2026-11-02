@@ -66,8 +66,9 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
 
     try {
       const events = await this.claimBatch();
+      // A claimed batch is already leased; drain it before shutdown so
+      // unprocessed rows are not stranded until lease expiry.
       for (const event of events) {
-        if (this.isStopping) break;
         await this.processEvent(event);
       }
     } catch (error) {
