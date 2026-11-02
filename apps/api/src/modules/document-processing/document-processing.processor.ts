@@ -3,10 +3,7 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { UnrecoverableError, type Job } from 'bullmq';
-import {
-  DocumentProcessingStatus,
-  StorageProvider,
-} from '@prisma/client';
+import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
 
 import { LoggerService } from '../../common/logger/logger.service';
 import { QUEUE } from '../../common/queue/queue.constants';
