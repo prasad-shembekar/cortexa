@@ -389,8 +389,7 @@ export class AttachmentService {
         break;
       case 'audio/mpeg':
         signatureMatches =
-          asciiAt('ID3') ||
-          (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+          asciiAt('ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
         break;
       case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
         signatureMatches = startsWith(0x50, 0x4b, 0x03, 0x04);
