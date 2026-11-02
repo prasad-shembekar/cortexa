@@ -5,8 +5,7 @@ import { ContentRepository } from './content.repository';
 import { ContentType, Visibility } from '@prisma/client';
 
 describe('ContentRepository folder ownership', () => {
-  const prisma = {
-    $transaction: jest.fn(async (callback: (transaction: Prisma.TransactionClient) => Promise<unknown>) => callback(prisma as unknown as Prisma.TransactionClient)),
+  const transaction = {
     searchOutboxEvent: { create: jest.fn() },
     content: {
       create: jest.fn(),
@@ -16,6 +15,14 @@ describe('ContentRepository folder ownership', () => {
     folder: {
       findFirst: jest.fn(),
     },
+  };
+
+  const prisma = {
+    ...transaction,
+    $transaction: jest.fn(
+      async (callback: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+        callback(transaction as unknown as Prisma.TransactionClient),
+    ),
   };
 
   let repository: ContentRepository;
