@@ -5,7 +5,6 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { UnrecoverableError, type Job } from 'bullmq';
 import {
   DocumentProcessingStatus,
-  Prisma,
   StorageProvider,
 } from '@prisma/client';
 
@@ -124,7 +123,7 @@ export class DocumentProcessingProcessor extends WorkerHost {
               extractionMethod: extracted.extractionMethod,
               extractedCharacterCount: extracted.text.length,
               chunkCount: chunks.length,
-            } as Prisma.InputJsonValue,
+            },
           },
         });
       });
