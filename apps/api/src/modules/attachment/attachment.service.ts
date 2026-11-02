@@ -5,7 +5,6 @@ import { Attachment, StorageProvider } from '@prisma/client';
 import { LoggerService } from '../../common/logger/logger.service';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { IdService } from '../../common/id';
-import { SearchIndexService } from '../search/search-index.service';
 import { DocumentProcessingService } from '../document-processing/document-processing.service';
 
 import { AttachmentRepository } from './attachment.repository';
@@ -53,8 +52,6 @@ export class AttachmentService {
 
     private readonly cloudflareR2Service: CloudflareR2Service,
 
-    private readonly searchIndexService: SearchIndexService,
-
     private readonly documentProcessingService: DocumentProcessingService,
 
     private readonly logger: LoggerService,
@@ -74,8 +71,6 @@ export class AttachmentService {
       this.idService.generate(),
       dto,
     );
-
-    await this.searchIndexService.indexAttachment(attachment);
 
     return attachment;
   }
@@ -147,7 +142,6 @@ export class AttachmentService {
     ].join('/');
 
     let persistedAttachment = false;
-    let indexedAttachment = false;
 
     try {
       await this.cloudflareR2Service.upload(
@@ -181,8 +175,6 @@ export class AttachmentService {
       );
 
       persistedAttachment = true;
-      await this.searchIndexService.indexAttachment(attachment);
-      indexedAttachment = true;
       await this.documentProcessingService.enqueue(attachment.id, userId);
 
       return attachment;
@@ -195,16 +187,6 @@ export class AttachmentService {
         error,
       });
 
-      if (indexedAttachment) {
-        try {
-          await this.searchIndexService.deleteAttachment(attachmentId);
-        } catch (indexCleanupError) {
-          this.logger.error('Failed to clean up attachment search index', {
-            attachmentId,
-            error: indexCleanupError,
-          });
-        }
-      }
       if (persistedAttachment) {
         try {
           await this.attachmentRepository.delete(userId, attachmentId);
@@ -288,8 +270,6 @@ export class AttachmentService {
 
     const attachment = await this.attachmentRepository.update(userId, id, dto);
 
-    await this.searchIndexService.indexAttachment(attachment);
-
     return attachment;
   }
 
@@ -315,8 +295,6 @@ export class AttachmentService {
       userId,
       id,
     );
-
-    await this.searchIndexService.deleteAttachment(id);
 
     return deletedAttachment;
   }
