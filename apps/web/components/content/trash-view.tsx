@@ -1,7 +1,7 @@
 "use client";
 
 import { FileText, Folder, RotateCcw, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   getTrashContent,
@@ -35,14 +35,17 @@ export function TrashView() {
   const [error, setError] = useState("");
   const [restoringKey, setRestoringKey] = useState<string | null>(null);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   const load = useCallback(async () => {
     setIsLoading(true);
     setError("");
     try {
       const [contentResponse, folderResponse] = await Promise.all([
-        getTrashContent(),
-        getTrashFolders(),
+        getTrashContent(page, 50),
+        getTrashFolders(page, 50),
       ]);
       const nextEntries: TrashEntry[] = [
         ...contentResponse.data.map((item) => ({ kind: "content" as const, item })),
@@ -54,13 +57,15 @@ export function TrashView() {
         return rightDate - leftDate;
       });
       setEntries(nextEntries);
+      setTotal(contentResponse.meta.total + folderResponse.meta.total);
+      setTotalPages(Math.max(contentResponse.meta.totalPages, folderResponse.meta.totalPages, 1));
     } catch (loadError) {
       console.error("Failed to load trash", loadError);
       setError("Unable to load Trash. Please try again.");
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     void load();
@@ -95,10 +100,7 @@ export function TrashView() {
     }
   }
 
-  const contentCount = useMemo(
-    () => entries.filter((entry) => entry.kind === "content").length,
-    [entries],
-  );
+  const contentCount = entries.filter((entry) => entry.kind === "content").length;
   const folderCount = entries.length - contentCount;
 
   return (
@@ -141,7 +143,7 @@ export function TrashView() {
           <div>
             <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">Recently deleted</p>
             <h2 className="mt-1 text-[15px] font-medium text-[var(--text-primary)]">
-              {isLoading ? "Loading..." : `${entries.length} ${entries.length === 1 ? "item" : "items"}`}
+              {isLoading ? "Loading..." : `${total} ${total === 1 ? "item" : "items"}`}
             </h2>
           </div>
         </div>
@@ -201,6 +203,28 @@ export function TrashView() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {!isLoading && totalPages > 1 && (
+          <div className="flex items-center justify-between border-b border-[var(--border)] py-5">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              className="rounded-[6px] border border-[var(--border)] px-3 py-1.5 text-[10px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <p className="text-[10px] text-[var(--text-muted)]">Page {page} of {totalPages}</p>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+              className="rounded-[6px] border border-[var(--border)] px-3 py-1.5 text-[10px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+            </button>
           </div>
         )}
       </section>
