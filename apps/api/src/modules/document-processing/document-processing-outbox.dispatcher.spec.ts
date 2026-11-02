@@ -13,18 +13,30 @@ interface DispatcherInternals {
   }): Promise<void>;
 }
 
-describe('DocumentProcessingOutboxDispatcher', () => {
-  const prisma = {
-    documentProcessingOutboxEvent: {
-      updateMany: jest.fn(),
-    },
+interface UpdateArguments {
+  where: {
+    id: string;
+    status: DocumentProcessingOutboxStatus;
   };
-  const queue = { add: jest.fn() };
+  data: Record<string, unknown>;
+}
+
+describe('DocumentProcessingOutboxDispatcher', () => {
+  const updateMany = jest.fn();
+  const queueAdd = jest.fn();
+  const loggerError = jest.fn();
+  const prisma = {
+    documentProcessingOutboxEvent: { updateMany },
+  };
+  const queue = { add: queueAdd };
   const logger = {
-    error: jest.fn(),
+    error: loggerError,
   } as unknown as LoggerService;
 
   let dispatcher: DocumentProcessingOutboxDispatcher;
+
+  const lastUpdate = (): UpdateArguments =>
+    updateMany.mock.calls.at(-1)?.[0] as unknown as UpdateArguments;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -36,7 +48,7 @@ describe('DocumentProcessingOutboxDispatcher', () => {
   });
 
   it('publishes an event to BullMQ with a deterministic job id', async () => {
-    queue.add.mockResolvedValue({ id: 'attachment-1' });
+    queueAdd.mockResolvedValue({ id: 'attachment-1-event-1' });
     const event = {
       id: 'event-1',
       attachmentId: 'attachment-1',
@@ -46,7 +58,7 @@ describe('DocumentProcessingOutboxDispatcher', () => {
 
     await (dispatcher as unknown as DispatcherInternals).dispatch(event);
 
-    expect(queue.add).toHaveBeenCalledWith(
+    expect(queueAdd).toHaveBeenCalledWith(
       'extract-document',
       { attachmentId: 'attachment-1', userId: 'user-1' },
       expect.objectContaining({
@@ -54,20 +66,18 @@ describe('DocumentProcessingOutboxDispatcher', () => {
         attempts: 5,
       }),
     );
-    expect(prisma.documentProcessingOutboxEvent.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'event-1',
-        status: DocumentProcessingOutboxStatus.PROCESSING,
-      },
-      data: expect.objectContaining({
-        status: DocumentProcessingOutboxStatus.DISPATCHED,
-        lockedAt: null,
-      }),
+    expect(lastUpdate().where).toEqual({
+      id: 'event-1',
+      status: DocumentProcessingOutboxStatus.PROCESSING,
     });
+    expect(lastUpdate().data.status).toBe(
+      DocumentProcessingOutboxStatus.DISPATCHED,
+    );
+    expect(lastUpdate().data.lockedAt).toBeNull();
   });
 
   it('schedules retry when Redis publication fails', async () => {
-    queue.add.mockRejectedValue(new Error('Redis unavailable'));
+    queueAdd.mockRejectedValue(new Error('Redis unavailable'));
 
     await (dispatcher as unknown as DispatcherInternals).dispatch({
       id: 'event-2',
@@ -76,22 +86,20 @@ describe('DocumentProcessingOutboxDispatcher', () => {
       attempts: 2,
     });
 
-    expect(prisma.documentProcessingOutboxEvent.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'event-2',
-        status: DocumentProcessingOutboxStatus.PROCESSING,
-      },
-      data: expect.objectContaining({
-        status: DocumentProcessingOutboxStatus.PENDING,
-        lockedAt: null,
-        lastError: 'Redis unavailable',
-      }),
+    expect(lastUpdate().where).toEqual({
+      id: 'event-2',
+      status: DocumentProcessingOutboxStatus.PROCESSING,
     });
-    expect(logger.error).toHaveBeenCalled();
+    expect(lastUpdate().data.status).toBe(
+      DocumentProcessingOutboxStatus.PENDING,
+    );
+    expect(lastUpdate().data.lockedAt).toBeNull();
+    expect(lastUpdate().data.lastError).toBe('Redis unavailable');
+    expect(loggerError).toHaveBeenCalled();
   });
 
   it('moves an event to dead letter after the dispatch retry budget', async () => {
-    queue.add.mockRejectedValue(new Error('Redis unavailable'));
+    queueAdd.mockRejectedValue(new Error('Redis unavailable'));
 
     await (dispatcher as unknown as DispatcherInternals).dispatch({
       id: 'event-3',
@@ -100,14 +108,12 @@ describe('DocumentProcessingOutboxDispatcher', () => {
       attempts: 12,
     });
 
-    expect(prisma.documentProcessingOutboxEvent.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'event-3',
-        status: DocumentProcessingOutboxStatus.PROCESSING,
-      },
-      data: expect.objectContaining({
-        status: DocumentProcessingOutboxStatus.DEAD_LETTER,
-      }),
+    expect(lastUpdate().where).toEqual({
+      id: 'event-3',
+      status: DocumentProcessingOutboxStatus.PROCESSING,
     });
+    expect(lastUpdate().data.status).toBe(
+      DocumentProcessingOutboxStatus.DEAD_LETTER,
+    );
   });
 });
