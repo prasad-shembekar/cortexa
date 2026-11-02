@@ -6,6 +6,7 @@ import { LoggerService } from '../../common/logger/logger.service';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { IdService } from '../../common/id';
 import { SearchIndexService } from '../search/search-index.service';
+import { DocumentProcessingService } from '../document-processing/document-processing.service';
 
 import { AttachmentRepository } from './attachment.repository';
 import { CreateAttachmentDto } from './dto/create-attachment.dto';
