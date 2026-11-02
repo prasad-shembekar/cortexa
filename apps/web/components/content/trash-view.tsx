@@ -82,6 +82,7 @@ export function TrashView() {
       } else {
         await restoreDeletedFolder(entry.item.id);
       }
+      setTotal((current) => Math.max(0, current - 1));
       setEntries((current) => {
         const remaining = current.filter(
           (candidate) =>
