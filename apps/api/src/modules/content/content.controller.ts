@@ -58,6 +58,21 @@ export class ContentController {
     return this.contentService.findAll(user.sub, query);
   }
 
+  @Get('trash')
+  @ApiOperation({ summary: 'Retrieve soft-deleted content for the authenticated user' })
+  findTrash(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: QueryContentDto,
+  ) {
+    return this.contentService.findTrash(user.sub, query.page, query.limit);
+  }
+
+  @Post(':id/restore-deleted')
+  @ApiOperation({ summary: 'Restore soft-deleted content' })
+  restoreDeleted(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.contentService.restoreDeleted(user.sub, id);
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Retrieve content by id',
