@@ -46,6 +46,8 @@ describe('MetricsService search outbox metrics', () => {
 
     const metrics = await service.getMetrics();
 
-    expect(metrics).toContain('search_outbox_oldest_pending_age_seconds 0');
+    expect(metrics).toMatch(
+      /search_outbox_oldest_pending_age_seconds(?:\\{[^}]*\\})? 0/,
+    );
   });
 });
