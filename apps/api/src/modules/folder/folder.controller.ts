@@ -66,6 +66,21 @@ export class FolderController {
     return this.folderService.tree(user.sub);
   }
 
+  @Get('trash')
+  @ApiOperation({ summary: 'Retrieve soft-deleted folders for the authenticated user' })
+  findTrash(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: QueryFolderDto,
+  ) {
+    return this.folderService.findTrash(user.sub, query.page, query.limit);
+  }
+
+  @Post(':id/restore-deleted')
+  @ApiOperation({ summary: 'Restore a soft-deleted folder' })
+  restoreDeleted(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.folderService.restoreDeleted(user.sub, id);
+  }
+
   @Get(':id')
   @ApiParam({
     name: 'id',
