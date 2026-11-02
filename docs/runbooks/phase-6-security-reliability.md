@@ -102,3 +102,74 @@ Before production release, attach:
 - Object-storage recovery/reconciliation evidence.
 - Queue retry and worker restart evidence.
 - Reviewed incident contacts, service ownership, and escalation path.
+
+## 8. Transactional search outbox operations
+
+PostgreSQL is authoritative. SearchOutboxEvent rows are durable synchronization intents; OpenSearch is a rebuildable projection.
+
+### Inspect backlog
+
+Run against the target environment using a read-only operator role:
+
+```sql
+SELECT
+  "status",
+  COUNT(*) AS event_count,
+  MIN("createdAt") AS oldest_event_at,
+  MAX("attempts") AS max_attempts
+FROM "SearchOutboxEvent"
+GROUP BY "status"
+ORDER BY "status";
+```
+
+Investigate any sustained growth in PENDING, PROCESSING rows older than the five-minute lease, or any DEAD_LETTER rows. Compare oldest pending age with the service's search freshness objective.
+
+### Diagnose a stuck event
+
+Inspect only metadata and bounded error text; never log or export document contents:
+
+```sql
+SELECT
+  "id", "entityType", "entityId", "userId", "operation",
+  "status", "attempts", "availableAt", "lockedAt", "lastError", "createdAt"
+FROM "SearchOutboxEvent"
+WHERE "status" IN ('PROCESSING', 'DEAD_LETTER')
+ORDER BY "createdAt" ASC
+LIMIT 100;
+```
+
+Check worker deployment health, database connectivity, OpenSearch cluster health, index existence, and authentication/authorization before replaying.
+
+### Replay a dead-letter event
+
+Replay is an operator-only recovery action. Confirm the aggregate still exists and belongs to the recorded user; otherwise the worker's UPSERT projection intentionally deletes the stale search document.
+
+After the cause is corrected and the event has been reviewed, an authorized operator may requeue one event:
+
+```sql
+BEGIN;
+
+UPDATE "SearchOutboxEvent"
+SET
+  "status" = 'PENDING',
+  "attempts" = 0,
+  "availableAt" = NOW(),
+  "lockedAt" = NULL,
+  "processedAt" = NULL,
+  "lastError" = NULL,
+  "updatedAt" = NOW()
+WHERE "id" = '<reviewed-event-id>'
+  AND "status" = 'DEAD_LETTER';
+
+COMMIT;
+```
+
+Verify exactly one row was updated. Record the incident/ticket, operator, event ID, reason, and post-replay result. Do not bulk-reset the entire dead-letter queue.
+
+### Lease recovery
+
+The worker reclaims PROCESSING rows whose lockedAt timestamp is older than five minutes. Do not manually reset these rows while a healthy worker may still be processing them. If the worker is permanently stopped, first confirm all worker instances are stopped, then allow lease expiry and monitor the retry.
+
+### Retention
+
+Do not delete PENDING, PROCESSING, or DEAD_LETTER rows as routine cleanup. Processed-event retention and archival must be defined before adding a cleanup job. Any cleanup must be batched, observable, and exclude events that are not PROCESSED.
