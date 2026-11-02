@@ -20,7 +20,10 @@ describe('DocumentChunker', () => {
       expect(chunk.endOffset - chunk.startOffset).toBe(chunk.text.length);
       expect(chunk.startOffset).toBeGreaterThanOrEqual(0);
       expect(chunk.endOffset).toBeLessThanOrEqual(
-        source.replace(/\r\n?/g, '\n').replace(/[\t ]+/g, ' ').trim().length,
+        source
+          .replace(/\r\n?/g, '\n')
+          .replace(/[\t ]+/g, ' ')
+          .trim().length,
       );
     }
   });
