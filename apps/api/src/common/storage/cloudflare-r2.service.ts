@@ -1,5 +1,6 @@
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -48,7 +49,13 @@ export class CloudflareR2Service implements StorageService {
     return key;
   }
 
-  async download(key: string): Promise<Buffer> {\n    const response = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));\n    if (!response.Body) throw new Error('Object storage returned an empty response body.');\n    return Buffer.from(await response.Body.transformToByteArray());\n  }\n\n  async delete(key: string): Promise<void> {
+  async download(key: string): Promise<Buffer> {\n    const response = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));\n    if (!response.Body) throw new Error('Object storage returned an empty response body.');\n    return Buffer.from(await response.Body.transformToByteArray());\n  }\n\n  async download(key: string): Promise<Buffer> {
+    const response = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    if (!response.Body) throw new Error('Object storage returned an empty response body.');
+    return Buffer.from(await response.Body.transformToByteArray());
+  }
+
+  async delete(key: string): Promise<void> {
     await this.client.send(
       new DeleteObjectCommand({
         Bucket: this.bucket,
