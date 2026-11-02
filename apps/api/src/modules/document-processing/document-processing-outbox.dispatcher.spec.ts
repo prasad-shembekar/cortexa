@@ -50,7 +50,7 @@ describe('DocumentProcessingOutboxDispatcher', () => {
       'extract-document',
       { attachmentId: 'attachment-1', userId: 'user-1' },
       expect.objectContaining({
-        jobId: 'attachment-1',
+        jobId: 'attachment-1-event-1',
         attempts: 5,
       }),
     );
