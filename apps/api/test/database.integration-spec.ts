@@ -4,8 +4,6 @@ import {
   SearchOutboxEntityType,
   SearchOutboxOperation,
   SearchOutboxStatus,
-  SearchOutboxEntityType,
-  SearchOutboxOperation,
   StorageProvider,
   Visibility,
 } from '@prisma/client';
