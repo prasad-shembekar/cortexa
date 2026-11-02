@@ -111,6 +111,7 @@ describe('SearchOutboxWorker', () => {
   });
 
   it('removes attachment documents when content is deleted', async () => {
+    prisma.content.findFirst.mockResolvedValue(null);
     prisma.attachment.findMany.mockResolvedValue([{ id: 'attachment-1' }]);
 
     await worker['processEvent']({
@@ -120,6 +121,19 @@ describe('SearchOutboxWorker', () => {
 
     expect(searchIndex.deleteAttachment).toHaveBeenCalledWith('attachment-1');
     expect(searchIndex.deleteContent).toHaveBeenCalledWith(event.entityId);
+  });
+
+  it('reconciles an older delete event against a restored aggregate', async () => {
+    const restoredContent = { id: event.entityId, userId: event.userId };
+    prisma.content.findFirst.mockResolvedValue(restoredContent);
+
+    await worker['processEvent']({
+      ...event,
+      operation: SearchOutboxOperation.DELETE,
+    });
+
+    expect(searchIndex.indexContent).toHaveBeenCalledWith(restoredContent);
+    expect(searchIndex.deleteContent).not.toHaveBeenCalled();
   });
 
   it('retries transient indexing failures with delayed availability', async () => {
