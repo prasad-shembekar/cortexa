@@ -69,7 +69,7 @@ export class AttachmentRepository extends BaseRepository {
     });
   }
 
-    /**
+  /**
    * Create attachment metadata after successful file upload.
    */
   async createUploaded(
@@ -107,8 +107,7 @@ export class AttachmentRepository extends BaseRepository {
   }
 
 
-
-    async findChunksForUser(userId: string, attachmentId: string) {
+  async findChunksForUser(userId: string, attachmentId: string) {
     return this.prisma.documentChunk.findMany({
       where: { attachmentId, attachment: { content: { userId } } },
       orderBy: { chunkIndex: 'asc' },
@@ -282,8 +281,7 @@ export class AttachmentRepository extends BaseRepository {
   }
 
 
-
-    /**
+  /**
    * Delete attachment.
    */
   async delete(userId: string, id: string): Promise<Attachment> {
@@ -295,19 +293,13 @@ export class AttachmentRepository extends BaseRepository {
       this.throwIfNotFound(existing, `Attachment '${id}' not found`);
 
       const attachment = await transaction.attachment.delete({ where: { id } });
-      await this.enqueue(
-        transaction,
-        id,
-        userId,
-        SearchOutboxOperation.DELETE,
-      );
+      await this.enqueue(transaction, id, userId, SearchOutboxOperation.DELETE);
       return attachment;
     });
   }
 
 
-
-    /**
+  /**
    * Check whether attachment exists.
    */
   async exists(id: string): Promise<boolean> {
