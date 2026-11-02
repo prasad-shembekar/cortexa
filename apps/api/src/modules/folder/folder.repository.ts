@@ -83,6 +83,21 @@ export class FolderRepository extends BaseRepository {
       });
       this.throwIfNotFound(deleted, `Deleted folder '${id}' not found`);
 
+      if (deleted.parentFolderId) {
+        const parent = await transaction.folder.findFirst({
+          where: {
+            id: deleted.parentFolderId,
+            userId,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+        this.throwIfNotFound(
+          parent,
+          'Restore the parent folder before restoring this folder',
+        );
+      }
+
       const folder = await transaction.folder.update({
         where: { id },
         data: { deletedAt: null },
