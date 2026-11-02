@@ -354,7 +354,16 @@ export class AttachmentService {
         signatureMatches = startsWith(0xff, 0xd8, 0xff);
         break;
       case 'image/png':
-        signatureMatches = startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+        signatureMatches = startsWith(
+          0x89,
+          0x50,
+          0x4e,
+          0x47,
+          0x0d,
+          0x0a,
+          0x1a,
+          0x0a,
+        );
         break;
       case 'image/gif':
         signatureMatches = asciiAt('GIF87a') || asciiAt('GIF89a');
@@ -379,7 +388,9 @@ export class AttachmentService {
         signatureMatches = asciiAt('OggS');
         break;
       case 'audio/mpeg':
-        signatureMatches = asciiAt('ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+        signatureMatches =
+          asciiAt('ID3') ||
+          (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
         break;
       case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
         signatureMatches = startsWith(0x50, 0x4b, 0x03, 0x04);
