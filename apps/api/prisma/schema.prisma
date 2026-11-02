@@ -272,6 +272,18 @@ model RefreshToken {
   @@index([expiresAt])
 }
 
+model SearchOutboxReplayAudit {
+  id               String   @id
+  eventId          String
+  actor            String
+  reason           String
+  previousAttempts Int
+  createdAt        DateTime @default(now())
+
+  @@index([eventId, createdAt])
+  @@index([createdAt])
+}
+
 model SearchOutboxEvent {
   id          String                   @id @default(cuid())
   entityType  SearchOutboxEntityType
