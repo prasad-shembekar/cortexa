@@ -93,7 +93,7 @@ describe('DocumentProcessingOutboxDispatcher', () => {
   it('moves an event to dead letter after the dispatch retry budget', async () => {
     queue.add.mockRejectedValue(new Error('Redis unavailable'));
 
-    await (dispatcher as any).dispatch({
+    await (dispatcher as unknown as DispatcherInternals).dispatch({
       id: 'event-3',
       attachmentId: 'attachment-3',
       userId: 'user-1',
