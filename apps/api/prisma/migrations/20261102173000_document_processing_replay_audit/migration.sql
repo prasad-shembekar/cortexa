@@ -1,3 +1,5 @@
+ALTER TYPE "DocumentProcessingOutboxStatus" ADD VALUE 'REPLAYED';
+
 CREATE TABLE "DocumentProcessingOutboxReplayAudit" (
   "id" TEXT NOT NULL,
   "eventId" TEXT NOT NULL,
