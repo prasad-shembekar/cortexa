@@ -81,12 +81,15 @@ export class FolderRepository extends BaseRepository {
       const deleted = await transaction.folder.findFirst({
         where: { id, userId, deletedAt: { not: null } },
       });
-      this.throwIfNotFound(deleted, `Deleted folder '${id}' not found`);
+      const existingDeleted = this.throwIfNotFound(
+        deleted,
+        `Deleted folder '${id}' not found`,
+      );
 
-      if (deleted.parentFolderId) {
+      if (existingDeleted.parentFolderId) {
         const parent = await transaction.folder.findFirst({
           where: {
-            id: deleted.parentFolderId,
+            id: existingDeleted.parentFolderId,
             userId,
             deletedAt: null,
           },
