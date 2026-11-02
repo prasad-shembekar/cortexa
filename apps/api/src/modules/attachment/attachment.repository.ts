@@ -106,7 +106,6 @@ export class AttachmentRepository extends BaseRepository {
     });
   }
 
-
   async findChunksForUser(userId: string, attachmentId: string) {
     return this.prisma.documentChunk.findMany({
       where: { attachmentId, attachment: { content: { userId } } },
