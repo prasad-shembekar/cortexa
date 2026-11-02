@@ -5,6 +5,10 @@ ALTER TABLE "Attachment"
   ADD COLUMN "processingError" TEXT,
   ADD COLUMN "processedAt" TIMESTAMP(3);
 
+UPDATE "Attachment"
+SET "processingStatus" = 'FAILED',
+    "processingError" = 'Attachment predates document processing; re-upload to extract text.';
+
 CREATE TABLE "DocumentChunk" (
   "id" TEXT NOT NULL,
   "attachmentId" TEXT NOT NULL,
