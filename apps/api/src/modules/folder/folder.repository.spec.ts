@@ -62,7 +62,9 @@ describe('FolderRepository ownership', () => {
     transaction.folder.findFirst.mockResolvedValue(deleted);
     transaction.folder.update.mockResolvedValue(restored);
 
-    await expect(repository.restoreDeleted('user-a', 'folder-a')).resolves.toBe(restored);
+    await expect(
+      repository.restoreDeleted('user-a', 'folder-a'),
+    ).resolves.toBe(restored);
 
     expect(transaction.folder.findFirst).toHaveBeenCalledWith({
       where: { id: 'folder-a', userId: 'user-a', deletedAt: { not: null } },
