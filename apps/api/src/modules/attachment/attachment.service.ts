@@ -388,8 +388,7 @@ export class AttachmentService {
         signatureMatches = asciiAt('OggS');
         break;
       case 'audio/mpeg':
-        signatureMatches =
-          asciiAt('ID3') ||
+        signatureMatches = asciiAt('ID3') ||
           (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
         break;
       case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
