@@ -47,3 +47,8 @@ Phase 6 is complete only when:
 6. Operational and security documentation is reviewed.
 
 A green workflow alone is not a production security certification.
+
+
+## Dependency audit follow-up — 2026-11-02
+
+The latest PR security run installed the workspace successfully but `pnpm audit --audit-level high` still failed with 25 advisories (8 high, 13 moderate, 4 low). The package manifests already request patched releases for Next.js, Multer, and Joi and include targeted overrides, but the frozen lockfile still resolves vulnerable transitive versions including PostCSS, deepmerge-ts, mysql2, and Multer. The dependency-lock-refresh workflow must regenerate `pnpm-lock.yaml` from these manifests, verify a frozen install, and trigger the full CI and security workflows. Phase 6 must remain blocked until the refreshed lockfile produces zero high/critical advisories and all validation passes.
