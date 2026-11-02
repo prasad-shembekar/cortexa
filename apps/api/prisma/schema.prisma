@@ -213,6 +213,18 @@ model DocumentProcessingOutboxEvent {
   @@index([attachmentId, createdAt])
 }
 
+model DocumentProcessingOutboxReplayAudit {
+  id               String   @id
+  eventId          String
+  actor            String
+  reason           String
+  previousAttempts Int
+  createdAt        DateTime @default(now())
+
+  @@index([eventId, createdAt])
+  @@index([createdAt])
+}
+
 model DocumentChunk {
   id String @id
   attachmentId String
