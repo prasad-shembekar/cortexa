@@ -21,7 +21,7 @@ An uploaded file becomes a durable, permission-scoped source of normalized text 
 - **Idempotency:** attachment ID is the BullMQ job ID; chunk IDs are deterministic per attachment and chunk index. Retries replace the chunk set transactionally.
 - **Tenant isolation:** the worker resolves attachment ownership through the parent content and checks the user ID carried in the job.
 - **OCR adapter:** image and scanned-PDF OCR is delegated to an operator-configured HTTP endpoint. Request JSON is `{ "mimeType": "...", "contentBase64": "..." }`; response JSON must contain a string `text` field. Store credentials as deployment secrets.
-- **Bounded chunking:** character-based chunk size and overlap are initial defaults. Token-aware chunking and embedding-specific tuning belong with retrieval and RAG.
+- **Bounded processing:** extracted text is capped at 5 million characters and the preview API returns at most 100 chunks. Character-based chunk size and overlap are initial defaults. Token-aware chunking and embedding-specific tuning belong with retrieval and RAG.
 
 ## Operational concerns
 
