@@ -20,7 +20,7 @@ describe('BlockService hierarchy validation', () => {
     jest.clearAllMocks();
     service = new BlockService(
       repository as unknown as BlockRepository,
-      idService as unknown as IdService,
+      idService,
       logger as unknown as LoggerService,
     );
   });
