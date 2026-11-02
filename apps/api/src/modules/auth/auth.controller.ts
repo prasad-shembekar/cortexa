@@ -48,7 +48,9 @@ export class AuthController {
 
   @Post('login')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Login user and establish a secure refresh session' })
+  @ApiOperation({
+    summary: 'Login user and establish a secure refresh session',
+  })
   async login(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
