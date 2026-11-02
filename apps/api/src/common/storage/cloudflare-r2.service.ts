@@ -48,7 +48,7 @@ export class CloudflareR2Service implements StorageService {
     return key;
   }
 
-  async delete(key: string): Promise<void> {
+  async download(key: string): Promise<Buffer> {\n    const response = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));\n    if (!response.Body) throw new Error('Object storage returned an empty response body.');\n    return Buffer.from(await response.Body.transformToByteArray());\n  }\n\n  async delete(key: string): Promise<void> {
     await this.client.send(
       new DeleteObjectCommand({
         Bucket: this.bucket,
