@@ -61,14 +61,12 @@ describe('DocumentTextExtractor', () => {
     config.get = jest.fn((key: string) =>
       key === 'DOCUMENT_OCR_ENDPOINT' ? 'http://localhost:8080/ocr' : undefined,
     );
-    const fetchMock = jest
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(
-        new Response('', {
-          status: 200,
-          headers: { 'content-length': String(6 * 1024 * 1024) },
-        }),
-      );
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('', {
+        status: 200,
+        headers: { 'content-length': String(6 * 1024 * 1024) },
+      }),
+    );
 
     await expect(
       extractor.extract(Buffer.from('image'), 'image/png'),
