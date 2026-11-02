@@ -7,7 +7,6 @@ import { AttachmentRepository } from './attachment.repository';
 
 import { IdService } from '../../common/id';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
-import { SearchIndexService } from '../search/search-index.service';
 import { DocumentProcessingService } from '../document-processing/document-processing.service';
 
 import { LoggerService } from '../../common/logger/logger.service';
@@ -43,11 +42,6 @@ describe('AttachmentService', () => {
     enqueue: jest.fn().mockResolvedValue(undefined),
   };
 
-  const searchIndexService = {
-    indexAttachment: jest.fn(),
-    deleteAttachment: jest.fn(),
-  };
-
   const logger = {
     info: jest.fn(),
     warn: jest.fn(),
@@ -72,10 +66,6 @@ describe('AttachmentService', () => {
         {
           provide: CloudflareR2Service,
           useValue: cloudflareR2Service,
-        },
-        {
-          provide: SearchIndexService,
-          useValue: searchIndexService,
         },
         {
           provide: DocumentProcessingService,
@@ -127,10 +117,6 @@ describe('AttachmentService', () => {
         userId,
         attachmentId,
         dto,
-      );
-
-      expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
-        attachment,
       );
 
       expect(result).toEqual(attachment);
@@ -199,10 +185,6 @@ describe('AttachmentService', () => {
             uploadedBy: userId,
           },
         }),
-      );
-
-      expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
-        attachment,
       );
       expect(documentProcessingService.enqueue).toHaveBeenCalledWith(
         attachmentId,
@@ -316,8 +298,6 @@ describe('AttachmentService', () => {
       ).rejects.toThrow(error);
 
       expect(cloudflareR2Service.delete).toHaveBeenCalledWith(storageKey);
-
-      expect(searchIndexService.indexAttachment).not.toHaveBeenCalled();
     });
   });
 
@@ -366,10 +346,6 @@ describe('AttachmentService', () => {
         dto,
       );
 
-      expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
-        attachment,
-      );
-
       expect(result).toEqual(attachment);
     });
   });
@@ -406,10 +382,6 @@ describe('AttachmentService', () => {
 
       expect(attachmentRepository.delete).toHaveBeenCalledWith(
         userId,
-        attachmentId,
-      );
-
-      expect(searchIndexService.deleteAttachment).toHaveBeenCalledWith(
         attachmentId,
       );
 
