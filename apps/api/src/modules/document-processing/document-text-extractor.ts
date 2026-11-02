@@ -15,10 +15,7 @@ export interface ExtractedDocument {
 export class DocumentTextExtractor {
   constructor(private readonly config: ConfigService) {}
 
-  async extract(
-    buffer: Buffer,
-    mimeType: string,
-  ): Promise<ExtractedDocument> {
+  async extract(buffer: Buffer, mimeType: string): Promise<ExtractedDocument> {
     if (buffer.length === 0) {
       throw new BadRequestException('The uploaded document is empty.');
     }
@@ -141,10 +138,7 @@ export class DocumentTextExtractor {
     while ((match = streamPattern.exec(source)) !== null) {
       const start = match.index + match[0].indexOf(match[1]);
       let stream = Buffer.from(
-        buffer.subarray(
-          start,
-          start + Buffer.byteLength(match[1], 'latin1'),
-        ),
+        buffer.subarray(start, start + Buffer.byteLength(match[1], 'latin1')),
       );
 
       if (
@@ -165,8 +159,8 @@ export class DocumentTextExtractor {
 
       while ((item = operators.exec(decoded)) !== null) {
         const literals = item[0].startsWith('[')
-          ? [...(item[1] ?? '').matchAll(/\((?:\\.|[^\\)])*\)/g)].map(
-              (part) => this.decodePdfLiteral(part[0]),
+          ? [...(item[1] ?? '').matchAll(/\((?:\\.|[^\\)])*\)/g)].map((part) =>
+              this.decodePdfLiteral(part[0]),
             )
           : [
               this.decodePdfLiteral(
