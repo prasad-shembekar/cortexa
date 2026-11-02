@@ -24,6 +24,12 @@ export class BlockRepository extends BaseRepository {
     dto: CreateBlockDto,
   ): Promise<ContentBlock> {
     await this.findContentByIdForUser(userId, dto.contentId);
+    if (dto.parentBlockId) {
+      const parent = await this.findByIdForUser(userId, dto.parentBlockId);
+      if (parent.contentId !== dto.contentId) {
+        throw new Error('Parent block must belong to the same content');
+      }
+    }
 
     return this.prisma.contentBlock.create({
       data: {
@@ -126,7 +132,13 @@ export class BlockRepository extends BaseRepository {
     id: string,
     dto: UpdateBlockDto,
   ): Promise<ContentBlock> {
-    await this.findByIdForUser(userId, id);
+    const existing = await this.findByIdForUser(userId, id);
+    if (dto.parentBlockId) {
+      const parent = await this.findByIdForUser(userId, dto.parentBlockId);
+      if (parent.contentId !== existing.contentId) {
+        throw new Error('Parent block must belong to the same content');
+      }
+    }
 
     return this.prisma.contentBlock.update({
       where: {
