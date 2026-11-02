@@ -56,7 +56,10 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
         id: eventId,
         status: DocumentProcessingOutboxStatus.DEAD_LETTER,
       },
-      data: { updatedAt: new Date() },
+      data: {
+        status: DocumentProcessingOutboxStatus.REPLAYED,
+        updatedAt: new Date(),
+      },
     });
 
     if (result.count !== 1) {
@@ -100,7 +103,12 @@ async function pruneProcessed(prisma: PrismaClient): Promise<void> {
     const [events, audits] = await Promise.all([
       prisma.documentProcessingOutboxEvent.count({
         where: {
-          status: DocumentProcessingOutboxStatus.DISPATCHED,
+          status: {
+            in: [
+              DocumentProcessingOutboxStatus.DISPATCHED,
+              DocumentProcessingOutboxStatus.REPLAYED,
+            ],
+          },
           dispatchedAt: {
             lt: new Date(Date.now() - DISPATCHED_RETENTION_DAYS * 86_400_000),
           },
@@ -128,7 +136,7 @@ async function pruneProcessed(prisma: PrismaClient): Promise<void> {
       WITH candidates AS (
         SELECT "id"
         FROM "DocumentProcessingOutboxEvent"
-        WHERE "status" = 'DISPATCHED'
+        WHERE "status" IN ('DISPATCHED', 'REPLAYED')
           AND "dispatchedAt" < NOW() - (${DISPATCHED_RETENTION_DAYS} * INTERVAL '1 day')
         ORDER BY "dispatchedAt" ASC
         LIMIT ${BATCH_SIZE}
