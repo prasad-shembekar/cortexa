@@ -122,6 +122,8 @@ export class AttachmentRepository extends BaseRepository {
         chunkIndex: true,
         text: true,
         characterCount: true,
+        startOffset: true,
+        endOffset: true,
         metadata: true,
       },
     });
