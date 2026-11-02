@@ -131,7 +131,7 @@ export class DocumentProcessingOutboxDispatcher
         },
         {
           // BullMQ deduplicates a relay retry while the original job exists.
-          jobId: event.attachmentId,
+          jobId: `${event.attachmentId}-${event.id}`,
           attempts: 5,
           backoff: { type: 'exponential', delay: 2_000 },
           removeOnComplete: { age: 86_400, count: 1_000 },
