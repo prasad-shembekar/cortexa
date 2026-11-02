@@ -196,12 +196,24 @@ export class AttachmentService {
       });
 
       if (indexedAttachment) {
-        try { await this.searchIndexService.deleteAttachment(attachmentId); }
-        catch (indexCleanupError) { this.logger.error('Failed to clean up attachment search index', { attachmentId, error: indexCleanupError }); }
+        try {
+          await this.searchIndexService.deleteAttachment(attachmentId);
+        } catch (indexCleanupError) {
+          this.logger.error('Failed to clean up attachment search index', {
+            attachmentId,
+            error: indexCleanupError,
+          });
+        }
       }
       if (persistedAttachment) {
-        try { await this.attachmentRepository.delete(userId, attachmentId); }
-        catch (recordCleanupError) { this.logger.error('Failed to clean up attachment metadata', { attachmentId, error: recordCleanupError }); }
+        try {
+          await this.attachmentRepository.delete(userId, attachmentId);
+        } catch (recordCleanupError) {
+          this.logger.error('Failed to clean up attachment metadata', {
+            attachmentId,
+            error: recordCleanupError,
+          });
+        }
       }
 
       try {
