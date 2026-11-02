@@ -56,11 +56,7 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
         id: eventId,
         status: DocumentProcessingOutboxStatus.DEAD_LETTER,
       },
-      data: {
-        lastError: event.status === DocumentProcessingOutboxStatus.DEAD_LETTER
-          ? undefined
-          : 'Event state changed; replay rejected',
-      },
+      data: { updatedAt: new Date() },
     });
 
     if (result.count !== 1) {
