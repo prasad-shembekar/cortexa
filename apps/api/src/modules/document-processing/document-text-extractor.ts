@@ -181,9 +181,8 @@ export class DocumentTextExtractor {
       .replace(
         /\\([nrtbf()\\])/g,
         (_match, character: string) =>
-          ({ n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' })[
-            character
-          ] ?? character,
+          ({ n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' })[character] ??
+          character,
       )
       .replace(/\\([0-7]{1,3})/g, (_match, octal: string) =>
         String.fromCharCode(parseInt(octal, 8)),
