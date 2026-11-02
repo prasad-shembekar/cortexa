@@ -29,6 +29,7 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private isStopping = false;
   private isPolling = false;
+  private activePoll: Promise<void> | undefined;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -40,14 +41,23 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
     this.scheduleNextPoll(0);
   }
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
     this.isStopping = true;
     if (this.timer) clearTimeout(this.timer);
+    // Let the current event finish so its OpenSearch write and outbox state
+    // transition cannot be interrupted halfway through graceful shutdown.
+    await this.activePoll;
   }
 
   private scheduleNextPoll(delay = POLL_INTERVAL_MS): void {
     if (this.isStopping) return;
-    this.timer = setTimeout(() => void this.poll(), delay);
+    this.timer = setTimeout(() => {
+      const poll = this.poll();
+      this.activePoll = poll;
+      void poll.finally(() => {
+        if (this.activePoll === poll) this.activePoll = undefined;
+      });
+    }, delay);
   }
 
   private async poll(): Promise<void> {
