@@ -15,6 +15,7 @@ import { ContentRepository } from '../src/modules/content/content.repository';
 import { FolderRepository } from '../src/modules/folder/folder.repository';
 import { AttachmentRepository } from '../src/modules/attachment/attachment.repository';
 import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
+import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-processing/document-processing-outbox.dispatcher';
 import { SearchIndexService } from '../src/modules/search/search-index.service';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
@@ -211,6 +212,69 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       status: DocumentProcessingOutboxStatus.PENDING,
       attempts: 0,
     });
+  });
+
+  it('claims document processing events safely across concurrent dispatchers', async () => {
+    const content = await contentRepository.create(
+      'integration-content-dispatch',
+      'integration-user-a',
+      {
+        title: 'Dispatcher source',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+
+    await Promise.all(
+      ['integration-attachment-dispatch-a', 'integration-attachment-dispatch-b'].map(
+        (id) =>
+          attachmentRepository.createUploaded('integration-user-a', id, {
+            contentId: content.id,
+            storageProvider: StorageProvider.CLOUDFLARE_R2,
+            originalFileName: `${id}.pdf`,
+            extension: 'pdf',
+            path: `attachments/${id}.pdf`,
+            mimeType: 'application/pdf',
+            size: 128,
+          }),
+      ),
+    );
+
+    const dispatcherA = new DocumentProcessingOutboxDispatcher(
+      prisma,
+      { add: jest.fn() } as never,
+      logger,
+    );
+    const dispatcherB = new DocumentProcessingOutboxDispatcher(
+      prisma,
+      { add: jest.fn() } as never,
+      logger,
+    );
+    const claim = (
+      dispatcher: DocumentProcessingOutboxDispatcher,
+    ): Promise<Array<{ id: string }>> =>
+      (
+        dispatcher as unknown as {
+          claimBatch(): Promise<Array<{ id: string }>>;
+        }
+      ).claimBatch();
+
+    const [claimedA, claimedB] = await Promise.all([
+      claim(dispatcherA),
+      claim(dispatcherB),
+    ]);
+    const allIds = [...claimedA, ...claimedB].map((event) => event.id);
+
+    expect(new Set(allIds).size).toBe(2);
+    expect(
+      await prisma.documentProcessingOutboxEvent.count({
+        where: {
+          id: { in: allIds },
+          status: DocumentProcessingOutboxStatus.PROCESSING,
+          attempts: 1,
+        },
+      }),
+    ).toBe(2);
   });
 
   it('prevents one user from reading another user content', async () => {
