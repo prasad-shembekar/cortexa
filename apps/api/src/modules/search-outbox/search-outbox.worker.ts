@@ -1,0 +1,202 @@
+import {
+  Injectable,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import {
+  SearchOutboxEntityType,
+  SearchOutboxOperation,
+  SearchOutboxStatus,
+} from '@prisma/client';
+
+import { LoggerService } from '../../common/logger/logger.service';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { SearchIndexService } from '../search/search-index.service';
+
+const BATCH_SIZE = 25;
+const MAX_ATTEMPTS = 12;
+const POLL_INTERVAL_MS = 1_000;
+const LOCK_TIMEOUT_MINUTES = 5;
+const MAX_BACKOFF_MS = 60 * 60 * 1_000;
+
+interface ClaimedSearchOutboxEvent {
+  id: string;
+  entityType: SearchOutboxEntityType;
+  entityId: string;
+  userId: string;
+  operation: SearchOutboxOperation;
+  attempts: number;
+}
+
+@Injectable()
+export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private isStopping = false;
+  private isPolling = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly searchIndex: SearchIndexService,
+    private readonly logger: LoggerService,
+  ) {}
+
+  onModuleInit(): void {
+    this.scheduleNextPoll(0);
+  }
+
+  onModuleDestroy(): void {
+    this.isStopping = true;
+    if (this.timer) clearTimeout(this.timer);
+  }
+
+  private scheduleNextPoll(delay = POLL_INTERVAL_MS): void {
+    if (this.isStopping) return;
+    this.timer = setTimeout(() => void this.poll(), delay);
+  }
+
+  private async poll(): Promise<void> {
+    if (this.isStopping || this.isPolling) return;
+    this.isPolling = true;
+
+    try {
+      const events = await this.claimBatch();
+      for (const event of events) {
+        if (this.isStopping) break;
+        await this.processEvent(event);
+      }
+    } catch (error) {
+      this.logger.error('Search outbox polling failed', { error });
+    } finally {
+      this.isPolling = false;
+      this.scheduleNextPoll();
+    }
+  }
+
+  private async claimBatch(): Promise<ClaimedSearchOutboxEvent[]> {
+    return this.prisma.$transaction((transaction) =>
+      transaction.$queryRaw<ClaimedSearchOutboxEvent[]>\`
+        WITH candidates AS (
+          SELECT "id"
+          FROM "SearchOutboxEvent"
+          WHERE (
+            "status" = 'PENDING'
+            AND "availableAt" <= NOW()
+          ) OR (
+            "status" = 'PROCESSING'
+            AND "lockedAt" < NOW() - (\${LOCK_TIMEOUT_MINUTES} * INTERVAL '1 minute')
+          )
+          ORDER BY "createdAt" ASC
+          FOR UPDATE SKIP LOCKED
+          LIMIT \${BATCH_SIZE}
+        )
+        UPDATE "SearchOutboxEvent" AS event
+        SET
+          "status" = 'PROCESSING',
+          "lockedAt" = NOW(),
+          "attempts" = event."attempts" + 1,
+          "updatedAt" = NOW()
+        FROM candidates
+        WHERE event."id" = candidates."id"
+        RETURNING
+          event."id",
+          event."entityType",
+          event."entityId",
+          event."userId",
+          event."operation",
+          event."attempts"
+      \`,
+    );
+  }
+
+  private async processEvent(event: ClaimedSearchOutboxEvent): Promise<void> {
+    try {
+      await this.synchronize(event);
+      await this.prisma.searchOutboxEvent.update({
+        where: { id: event.id },
+        data: {
+          status: SearchOutboxStatus.PROCESSED,
+          processedAt: new Date(),
+          lockedAt: null,
+          lastError: null,
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown indexing error';
+      const terminal = event.attempts >= MAX_ATTEMPTS;
+      const backoff = Math.min(
+        1_000 * 2 ** Math.max(event.attempts - 1, 0),
+        MAX_BACKOFF_MS,
+      );
+
+      await this.prisma.searchOutboxEvent.update({
+        where: { id: event.id },
+        data: {
+          status: terminal ? SearchOutboxStatus.DEAD_LETTER : SearchOutboxStatus.PENDING,
+          availableAt: new Date(Date.now() + backoff),
+          lockedAt: null,
+          lastError: message.slice(0, 2_000),
+        },
+      });
+
+      this.logger.error('Search outbox event processing failed', {
+        eventId: event.id,
+        entityType: event.entityType,
+        entityId: event.entityId,
+        attempts: event.attempts,
+        terminal,
+        error,
+      });
+    }
+  }
+
+  private async synchronize(event: ClaimedSearchOutboxEvent): Promise<void> {
+    if (event.operation === SearchOutboxOperation.DELETE) {
+      await this.deleteFromIndex(event);
+      return;
+    }
+
+    switch (event.entityType) {
+      case SearchOutboxEntityType.CONTENT: {
+        const content = await this.prisma.content.findFirst({
+          where: { id: event.entityId, userId: event.userId, deletedAt: null },
+        });
+        if (content) await this.searchIndex.indexContent(content);
+        else await this.searchIndex.deleteContent(event.entityId);
+        return;
+      }
+      case SearchOutboxEntityType.FOLDER: {
+        const folder = await this.prisma.folder.findFirst({
+          where: { id: event.entityId, userId: event.userId, deletedAt: null },
+        });
+        if (folder) await this.searchIndex.indexFolder(folder);
+        else await this.searchIndex.deleteFolder(event.entityId);
+        return;
+      }
+      case SearchOutboxEntityType.ATTACHMENT: {
+        const attachment = await this.prisma.attachment.findFirst({
+          where: {
+            id: event.entityId,
+            content: { userId: event.userId, deletedAt: null },
+          },
+        });
+        if (attachment) await this.searchIndex.indexAttachment(attachment);
+        else await this.searchIndex.deleteAttachment(event.entityId);
+        return;
+      }
+    }
+  }
+
+  private async deleteFromIndex(event: ClaimedSearchOutboxEvent): Promise<void> {
+    switch (event.entityType) {
+      case SearchOutboxEntityType.CONTENT:
+        await this.searchIndex.deleteContent(event.entityId);
+        return;
+      case SearchOutboxEntityType.FOLDER:
+        await this.searchIndex.deleteFolder(event.entityId);
+        return;
+      case SearchOutboxEntityType.ATTACHMENT:
+        await this.searchIndex.deleteAttachment(event.entityId);
+        return;
+    }
+  }
+}
