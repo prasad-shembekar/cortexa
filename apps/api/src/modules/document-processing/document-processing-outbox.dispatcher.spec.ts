@@ -4,6 +4,15 @@ import { LoggerService } from '../../common/logger/logger.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { DocumentProcessingOutboxDispatcher } from './document-processing-outbox.dispatcher';
 
+interface DispatcherInternals {
+  dispatch(event: {
+    id: string;
+    attachmentId: string;
+    userId: string;
+    attempts: number;
+  }): Promise<void>;
+}
+
 describe('DocumentProcessingOutboxDispatcher', () => {
   const prisma = {
     documentProcessingOutboxEvent: {
@@ -35,7 +44,7 @@ describe('DocumentProcessingOutboxDispatcher', () => {
       attempts: 1,
     };
 
-    await (dispatcher as any).dispatch(event);
+    await (dispatcher as unknown as DispatcherInternals).dispatch(event);
 
     expect(queue.add).toHaveBeenCalledWith(
       'extract-document',
@@ -60,7 +69,7 @@ describe('DocumentProcessingOutboxDispatcher', () => {
   it('schedules retry when Redis publication fails', async () => {
     queue.add.mockRejectedValue(new Error('Redis unavailable'));
 
-    await (dispatcher as any).dispatch({
+    await (dispatcher as unknown as DispatcherInternals).dispatch({
       id: 'event-2',
       attachmentId: 'attachment-2',
       userId: 'user-1',
