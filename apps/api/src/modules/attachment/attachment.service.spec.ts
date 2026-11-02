@@ -39,7 +39,9 @@ describe('AttachmentService', () => {
     delete: jest.fn(),
   };
 
-  const documentProcessingService = { enqueue: jest.fn().mockResolvedValue(undefined) };
+  const documentProcessingService = {
+    enqueue: jest.fn().mockResolvedValue(undefined),
+  };
 
   const searchIndexService = {
     indexAttachment: jest.fn(),
@@ -202,7 +204,10 @@ describe('AttachmentService', () => {
       expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
         attachment,
       );
-      expect(documentProcessingService.enqueue).toHaveBeenCalledWith(attachmentId, userId);
+      expect(documentProcessingService.enqueue).toHaveBeenCalledWith(
+        attachmentId,
+        userId,
+      );
 
       expect(result).toEqual(attachment);
     });
@@ -301,9 +306,17 @@ describe('AttachmentService', () => {
       attachmentRepository.findByIdForUser.mockResolvedValue(attachment);
       attachmentRepository.findChunksForUser.mockResolvedValue(chunks);
 
-      await expect(service.findChunks('user-1', 'attachment-1')).resolves.toEqual(chunks);
-      expect(attachmentRepository.findByIdForUser).toHaveBeenCalledWith('user-1', 'attachment-1');
-      expect(attachmentRepository.findChunksForUser).toHaveBeenCalledWith('user-1', 'attachment-1');
+      await expect(
+        service.findChunks('user-1', 'attachment-1'),
+      ).resolves.toEqual(chunks);
+      expect(attachmentRepository.findByIdForUser).toHaveBeenCalledWith(
+        'user-1',
+        'attachment-1',
+      );
+      expect(attachmentRepository.findChunksForUser).toHaveBeenCalledWith(
+        'user-1',
+        'attachment-1',
+      );
     });
   });
 
