@@ -95,6 +95,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Revoke the current secure refresh session' })
   async logout(
     @Req() request: Request,
@@ -115,11 +116,19 @@ export class AuthController {
   }
 
   @Post('logout-all')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Logout from all devices' })
-  logoutAll(@CurrentUser() user: JwtPayload) {
-    return this.authService.logoutAll(user.sub);
+  async logoutAll(
+    @CurrentUser() user: JwtPayload,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ success: true }> {
+    this.assertSameOrigin(request);
+    await this.authService.logoutAll(user.sub);
+    this.clearRefreshCookie(response);
+    return { success: true };
   }
 
   private assertSameOrigin(request: Request): void {
