@@ -1,15 +1,27 @@
 import { NotFoundException } from '@nestjs/common';
-import { ContentType, Visibility } from '@prisma/client';
+import {
+  ContentType,
+  SearchOutboxEntityType,
+  SearchOutboxOperation,
+  SearchOutboxStatus,
+  StorageProvider,
+  Visibility,
+} from '@prisma/client';
 
 import { LoggerService } from '../src/common/logger/logger.service';
 import { PrismaService } from '../src/database/prisma/prisma.service';
 import { ContentRepository } from '../src/modules/content/content.repository';
 import { FolderRepository } from '../src/modules/folder/folder.repository';
+import { AttachmentRepository } from '../src/modules/attachment/attachment.repository';
+import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
+import { SearchIndexService } from '../src/modules/search/search-index.service';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
   let contentRepository: ContentRepository;
   let folderRepository: FolderRepository;
+  let attachmentRepository: AttachmentRepository;
+  let searchOutboxWorker: SearchOutboxWorker;
 
   const logger = {
     info: jest.fn(),
@@ -28,9 +40,17 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await prisma.$connect();
     contentRepository = new ContentRepository(prisma);
     folderRepository = new FolderRepository(prisma);
+    attachmentRepository = new AttachmentRepository(prisma);
+    searchOutboxWorker = new SearchOutboxWorker(
+      prisma,
+      {} as unknown as SearchIndexService,
+      logger,
+    );
   });
 
   beforeEach(async () => {
+    await prisma.searchOutboxReplayAudit.deleteMany();
+    await prisma.searchOutboxEvent.deleteMany();
     await prisma.contentTag.deleteMany();
     await prisma.contentBlock.deleteMany();
     await prisma.attachment.deleteMany();
@@ -157,6 +177,185 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     ).resolves.toBeNull();
   });
 
+  it('persists content mutations and their search events atomically', async () => {
+    const content = await contentRepository.create(
+      'integration-content-outbox',
+      'integration-user-a',
+      {
+        title: 'Outbox note',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+
+    const createdEvent = await prisma.searchOutboxEvent.findFirstOrThrow({
+      where: {
+        entityType: SearchOutboxEntityType.CONTENT,
+        entityId: content.id,
+      },
+    });
+    expect(createdEvent.operation).toBe(SearchOutboxOperation.UPSERT);
+    expect(createdEvent.status).toBe(SearchOutboxStatus.PENDING);
+
+    await contentRepository.update('integration-user-a', content.id, {
+      title: 'Updated outbox note',
+    });
+    await contentRepository.remove('integration-user-a', content.id);
+
+    const events = await prisma.searchOutboxEvent.findMany({
+      where: { entityId: content.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(events).toHaveLength(3);
+    expect(events.map((event) => event.operation)).toEqual([
+      SearchOutboxOperation.UPSERT,
+      SearchOutboxOperation.UPSERT,
+      SearchOutboxOperation.DELETE,
+    ]);
+  });
+
+  it('persists folder and attachment search intents with their mutations', async () => {
+    const folder = await folderRepository.create(
+      'integration-user-a',
+      'integration-folder-outbox',
+      { name: 'Outbox folder' },
+    );
+    const folderEvent = await prisma.searchOutboxEvent.findFirstOrThrow({
+      where: {
+        entityType: SearchOutboxEntityType.FOLDER,
+        entityId: folder.id,
+      },
+    });
+    expect(folderEvent.operation).toBe(SearchOutboxOperation.UPSERT);
+
+    const content = await prisma.content.create({
+      data: {
+        id: 'integration-content-for-attachment',
+        userId: 'integration-user-a',
+        title: 'Attachment parent',
+      },
+    });
+    const attachment = await attachmentRepository.create(
+      'integration-user-a',
+      'integration-attachment-outbox',
+      {
+        contentId: content.id,
+        storageProvider: StorageProvider.LOCAL,
+        originalFileName: 'reference.txt',
+        extension: 'txt',
+        path: 'integration/reference.txt',
+        mimeType: 'text/plain',
+        size: 10,
+      },
+    );
+    const attachmentEvent = await prisma.searchOutboxEvent.findFirstOrThrow({
+      where: {
+        entityType: SearchOutboxEntityType.ATTACHMENT,
+        entityId: attachment.id,
+      },
+    });
+    expect(attachmentEvent.operation).toBe(SearchOutboxOperation.UPSERT);
+  });
+
+  it('claims independent outbox aggregates across workers without duplicate claims', async () => {
+    await prisma.searchOutboxEvent.createMany({
+      data: Array.from({ length: 50 }, (_, index) => ({
+        id: `integration-outbox-${index}`,
+        entityType: SearchOutboxEntityType.CONTENT,
+        entityId: `integration-content-${index}`,
+        userId: 'integration-user-a',
+        operation: SearchOutboxOperation.UPSERT,
+      })),
+    });
+
+    const [firstWorkerBatch, secondWorkerBatch] = await Promise.all([
+      searchOutboxWorker['claimBatch'](),
+      searchOutboxWorker['claimBatch'](),
+    ]);
+
+    const claimedIds = [
+      ...firstWorkerBatch.map((event) => event.id),
+      ...secondWorkerBatch.map((event) => event.id),
+    ];
+
+    expect(claimedIds).toHaveLength(50);
+    expect(new Set(claimedIds).size).toBe(50);
+    expect(firstWorkerBatch.length).toBeLessThanOrEqual(25);
+    expect(secondWorkerBatch.length).toBeLessThanOrEqual(25);
+  });
+
+  it('serializes pending events for the same aggregate', async () => {
+    const olderEventAt = new Date(Date.now() - 2_000);
+    const newerEventAt = new Date(Date.now() - 1_000);
+
+    await prisma.searchOutboxEvent.createMany({
+      data: [
+        {
+          id: 'integration-outbox-older',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'integration-content-ordered',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          createdAt: olderEventAt,
+        },
+        {
+          id: 'integration-outbox-newer',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'integration-content-ordered',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.DELETE,
+          createdAt: newerEventAt,
+        },
+      ],
+    });
+
+    const firstBatch = await searchOutboxWorker['claimBatch']();
+    expect(firstBatch.map((event) => event.id)).toContain(
+      'integration-outbox-older',
+    );
+    expect(firstBatch.map((event) => event.id)).not.toContain(
+      'integration-outbox-newer',
+    );
+
+    await expect(searchOutboxWorker['claimBatch']()).resolves.toHaveLength(0);
+
+    await prisma.searchOutboxEvent.update({
+      where: { id: 'integration-outbox-older' },
+      data: { status: SearchOutboxStatus.PROCESSED, lockedAt: null },
+    });
+
+    const secondBatch = await searchOutboxWorker['claimBatch']();
+    expect(secondBatch.map((event) => event.id)).toContain(
+      'integration-outbox-newer',
+    );
+  });
+
+  it('reclaims processing events after their lease expires', async () => {
+    await prisma.searchOutboxEvent.create({
+      data: {
+        id: 'integration-outbox-expired-lease',
+        entityType: SearchOutboxEntityType.CONTENT,
+        entityId: 'integration-content-expired-lease',
+        userId: 'integration-user-a',
+        operation: SearchOutboxOperation.UPSERT,
+        status: SearchOutboxStatus.PROCESSING,
+        attempts: 3,
+        lockedAt: new Date(Date.now() - 10 * 60 * 1_000),
+      },
+    });
+
+    const claimed = await searchOutboxWorker['claimBatch']();
+
+    expect(claimed).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'integration-outbox-expired-lease',
+          attempts: 4,
+        }),
+      ]),
+    );
+  });
+
   it('enforces unique user email at the database boundary', async () => {
     await expect(
       prisma.user.create({
@@ -168,5 +367,135 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         },
       }),
     ).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('records dead-letter replay audit metadata transactionally', async () => {
+    await prisma.searchOutboxEvent.create({
+      data: {
+        id: 'integration-outbox-dead-letter',
+        entityType: SearchOutboxEntityType.CONTENT,
+        entityId: 'integration-content-dead-letter',
+        userId: 'integration-user-a',
+        operation: SearchOutboxOperation.UPSERT,
+        status: SearchOutboxStatus.DEAD_LETTER,
+        attempts: 12,
+        lastError: 'OpenSearch unavailable',
+      },
+    });
+
+    await prisma.$transaction(async (transaction) => {
+      const event = await transaction.searchOutboxEvent.findUniqueOrThrow({
+        where: { id: 'integration-outbox-dead-letter' },
+      });
+      const result = await transaction.searchOutboxEvent.updateMany({
+        where: {
+          id: event.id,
+          status: SearchOutboxStatus.DEAD_LETTER,
+        },
+        data: {
+          status: SearchOutboxStatus.PENDING,
+          attempts: 0,
+          availableAt: new Date(),
+          lockedAt: null,
+          processedAt: null,
+          lastError: null,
+        },
+      });
+      expect(result.count).toBe(1);
+      await transaction.searchOutboxReplayAudit.create({
+        data: {
+          id: 'integration-replay-audit-1',
+          eventId: event.id,
+          actor: 'integration-operator',
+          reason: 'INC-123: OpenSearch recovered',
+          previousAttempts: event.attempts,
+        },
+      });
+    });
+
+    const [event, audit] = await Promise.all([
+      prisma.searchOutboxEvent.findUniqueOrThrow({
+        where: { id: 'integration-outbox-dead-letter' },
+      }),
+      prisma.searchOutboxReplayAudit.findUniqueOrThrow({
+        where: { id: 'integration-replay-audit-1' },
+      }),
+    ]);
+
+    expect(event.status).toBe(SearchOutboxStatus.PENDING);
+    expect(event.attempts).toBe(0);
+    expect(audit).toMatchObject({
+      eventId: event.id,
+      actor: 'integration-operator',
+      reason: 'INC-123: OpenSearch recovered',
+      previousAttempts: 12,
+    });
+  });
+
+  it('retention cleanup removes only old processed events', async () => {
+    const oldDate = new Date(Date.now() - 40 * 86_400_000);
+    await prisma.searchOutboxEvent.createMany({
+      data: [
+        {
+          id: 'integration-retention-processed',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'retention-processed',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          status: SearchOutboxStatus.PROCESSED,
+          processedAt: oldDate,
+        },
+        {
+          id: 'integration-retention-pending',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'retention-pending',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          status: SearchOutboxStatus.PENDING,
+          availableAt: oldDate,
+        },
+        {
+          id: 'integration-retention-processing',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'retention-processing',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          status: SearchOutboxStatus.PROCESSING,
+          createdAt: oldDate,
+        },
+        {
+          id: 'integration-retention-dead-letter',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'retention-dead-letter',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          status: SearchOutboxStatus.DEAD_LETTER,
+          createdAt: oldDate,
+        },
+      ],
+    });
+
+    await prisma.$executeRaw`
+      WITH candidates AS (
+        SELECT "id"
+        FROM "SearchOutboxEvent"
+        WHERE "status" = 'PROCESSED'
+          AND "processedAt" < NOW() - (30 * INTERVAL '1 day')
+        ORDER BY "processedAt" ASC
+        LIMIT 1000
+      )
+      DELETE FROM "SearchOutboxEvent" AS event
+      USING candidates
+      WHERE event."id" = candidates."id"
+    `;
+
+    const retained = await prisma.searchOutboxEvent.findMany({
+      where: { id: { startsWith: 'integration-retention-' } },
+    });
+    expect(retained.map((event) => event.id).sort()).toEqual([
+      'integration-retention-dead-letter',
+      'integration-retention-pending',
+      'integration-retention-processing',
+    ]);
   });
 });

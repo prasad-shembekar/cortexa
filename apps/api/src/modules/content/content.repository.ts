@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { Content, Prisma } from '@prisma/client';
+import {
+  Content,
+  Prisma,
+  SearchOutboxEntityType,
+  SearchOutboxOperation,
+} from '@prisma/client';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { BaseRepository } from '../../common/database/base.repository';
+import { appendSearchOutboxEvent } from '../search-outbox/search-outbox.writer';
 
 import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
@@ -18,35 +24,36 @@ export class ContentRepository extends BaseRepository {
     userId: string,
     dto: CreateContentDto,
   ): Promise<Content> {
-    if (dto.folderId) {
-      await this.assertFolderOwnership(userId, dto.folderId);
-    }
+    return this.prisma.$transaction(async (transaction) => {
+      if (dto.folderId) {
+        const folder = await transaction.folder.findFirst({
+          where: { id: dto.folderId, userId, deletedAt: null },
+          select: { id: true },
+        });
+        this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
+      }
 
-    return this.prisma.content.create({
-      data: {
-        id,
+      const content = await transaction.content.create({
+        data: {
+          id,
+          userId,
+          title: dto.title,
+          description: dto.description,
+          type: dto.type,
+          visibility: dto.visibility,
+          folderId: dto.folderId ?? null,
+        },
+      });
 
-        userId,
-
-        title: dto.title,
-        description: dto.description,
-
-        type: dto.type,
-        visibility: dto.visibility,
-
-        folderId: dto.folderId ?? null,
-      },
+      await this.enqueue(transaction, content.id, userId);
+      return content;
     });
   }
 
   async findById(userId: string, id: string): Promise<Content> {
     const content = await this.prisma.content.findFirst({
-      where: {
-        id,
-        userId,
-      },
+      where: { id, userId },
     });
-
     return this.throwIfNotFound(content, `Content '${id}' not found`);
   }
 
@@ -55,9 +62,7 @@ export class ContentRepository extends BaseRepository {
   }
 
   async count(where: Prisma.ContentWhereInput): Promise<number> {
-    return this.prisma.content.count({
-      where,
-    });
+    return this.prisma.content.count({ where });
   }
 
   async update(
@@ -65,75 +70,60 @@ export class ContentRepository extends BaseRepository {
     id: string,
     dto: UpdateContentDto,
   ): Promise<Content> {
-    await this.findById(userId, id);
+    return this.prisma.$transaction(async (transaction) => {
+      await this.assertContentOwnership(transaction, userId, id);
+      if (dto.folderId) {
+        const folder = await transaction.folder.findFirst({
+          where: { id: dto.folderId, userId, deletedAt: null },
+          select: { id: true },
+        });
+        this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
+      }
 
-    if (dto.folderId) {
-      await this.assertFolderOwnership(userId, dto.folderId);
-    }
-
-    return this.prisma.content.update({
-      where: {
-        id,
-      },
-      data: {
-        title: dto.title,
-        description: dto.description,
-        type: dto.type,
-        visibility: dto.visibility,
-        folderId: dto.folderId,
-      },
+      const content = await transaction.content.update({
+        where: { id },
+        data: {
+          title: dto.title,
+          description: dto.description,
+          type: dto.type,
+          visibility: dto.visibility,
+          folderId: dto.folderId,
+        },
+      });
+      await this.enqueue(transaction, id, userId);
+      return content;
     });
   }
 
   async remove(userId: string, id: string): Promise<Content> {
-    await this.findById(userId, id);
-
-    return this.prisma.content.update({
-      where: {
-        id,
-      },
-      data: {
-        deletedAt: new Date(),
-      },
+    return this.prisma.$transaction(async (transaction) => {
+      await this.assertContentOwnership(transaction, userId, id);
+      const content = await transaction.content.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
+      await this.enqueue(transaction, id, userId, SearchOutboxOperation.DELETE);
+      return content;
     });
   }
 
   async archive(userId: string, id: string): Promise<Content> {
-    await this.findById(userId, id);
-
-    return this.prisma.content.update({
-      where: {
-        id,
-      },
-      data: {
-        archivedAt: new Date(),
-      },
-    });
+    return this.mutateAndEnqueue(userId, id, { archivedAt: new Date() });
   }
 
   async restore(userId: string, id: string): Promise<Content> {
-    await this.findById(userId, id);
-
-    return this.prisma.content.update({
-      where: {
-        id,
-      },
-      data: {
-        archivedAt: null,
-      },
-    });
+    return this.mutateAndEnqueue(userId, id, { archivedAt: null });
   }
 
   async favorite(userId: string, id: string): Promise<Content> {
-    const content = await this.findById(userId, id);
-
-    return this.prisma.content.update({
-      where: {
-        id,
-      },
-      data: {
-        favorite: !content.favorite,
-      },
+    return this.prisma.$transaction(async (transaction) => {
+      const current = await this.findOwnedContent(transaction, userId, id);
+      const content = await transaction.content.update({
+        where: { id },
+        data: { favorite: !current.favorite },
+      });
+      await this.enqueue(transaction, id, userId);
+      return content;
     });
   }
 
@@ -142,65 +132,90 @@ export class ContentRepository extends BaseRepository {
     id: string,
     folderId: string | null,
   ): Promise<Content> {
-    await this.findById(userId, id);
+    return this.prisma.$transaction(async (transaction) => {
+      await this.assertContentOwnership(transaction, userId, id);
+      if (folderId) {
+        const folder = await transaction.folder.findFirst({
+          where: { id: folderId, userId, deletedAt: null },
+          select: { id: true },
+        });
+        this.throwIfNotFound(folder, `Folder '${folderId}' not found`);
+      }
 
-    if (folderId) {
-      await this.assertFolderOwnership(userId, folderId);
-    }
-
-    return this.prisma.content.update({
-      where: {
-        id,
-      },
-      data: {
-        folderId,
-      },
+      const content = await transaction.content.update({
+        where: { id },
+        data: { folderId },
+      });
+      await this.enqueue(transaction, id, userId);
+      return content;
     });
-  }
-
-  private async assertFolderOwnership(
-    userId: string,
-    folderId: string,
-  ): Promise<void> {
-    const folder = await this.prisma.folder.findFirst({
-      where: {
-        id: folderId,
-        userId,
-        deletedAt: null,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    this.throwIfNotFound(folder, `Folder '${folderId}' not found`);
   }
 
   async duplicate(id: string, userId: string, newId: string): Promise<Content> {
-    const content = await this.findById(userId, id);
+    return this.prisma.$transaction(async (transaction) => {
+      const source = await this.findOwnedContent(transaction, userId, id);
+      const content = await transaction.content.create({
+        data: {
+          id: newId,
+          userId,
+          folderId: source.folderId,
+          title: `${source.title} (Copy)`,
+          description: source.description,
+          type: source.type,
+          visibility: source.visibility,
+          favorite: false,
+          createdBy: source.createdBy,
+          updatedBy: source.updatedBy,
+        },
+      });
+      await this.enqueue(transaction, newId, userId);
+      return content;
+    });
+  }
 
-    return this.prisma.content.create({
-      data: {
-        id: newId,
+  private async mutateAndEnqueue(
+    userId: string,
+    id: string,
+    data: Prisma.ContentUpdateInput,
+  ): Promise<Content> {
+    return this.prisma.$transaction(async (transaction) => {
+      await this.assertContentOwnership(transaction, userId, id);
+      const content = await transaction.content.update({ where: { id }, data });
+      await this.enqueue(transaction, id, userId);
+      return content;
+    });
+  }
 
-        userId,
+  private async findOwnedContent(
+    transaction: Prisma.TransactionClient,
+    userId: string,
+    id: string,
+  ): Promise<Content> {
+    const content = await transaction.content.findFirst({
+      where: { id, userId, deletedAt: null },
+    });
+    return this.throwIfNotFound(content, `Content '${id}' not found`);
+  }
 
-        folderId: content.folderId,
+  private async assertContentOwnership(
+    transaction: Prisma.TransactionClient,
+    userId: string,
+    id: string,
+  ): Promise<void> {
+    await this.findOwnedContent(transaction, userId, id);
+  }
 
-        title: `${content.title} (Copy)`,
-
-        description: content.description,
-
-        type: content.type,
-
-        visibility: content.visibility,
-
-        favorite: false,
-
-        createdBy: content.createdBy,
-
-        updatedBy: content.updatedBy,
-      },
+  private async enqueue(
+    transaction: Prisma.TransactionClient,
+    entityId: string,
+    userId: string,
+    operation: SearchOutboxOperation = SearchOutboxOperation.UPSERT,
+  ): Promise<void> {
+    await appendSearchOutboxEvent(transaction, {
+      entityType: SearchOutboxEntityType.CONTENT,
+      entityId,
+      userId,
+      operation,
     });
   }
 }

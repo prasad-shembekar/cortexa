@@ -1,9 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { FolderRepository } from './folder.repository';
 
 describe('FolderRepository ownership', () => {
-  const prisma = {
+  const transaction = {
+    searchOutboxEvent: { create: jest.fn() },
     folder: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -12,6 +14,14 @@ describe('FolderRepository ownership', () => {
       update: jest.fn(),
       count: jest.fn(),
     },
+  };
+
+  const prisma = {
+    ...transaction,
+    $transaction: jest.fn(
+      async (callback: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+        callback(transaction as unknown as Prisma.TransactionClient),
+    ),
   };
 
   let repository: FolderRepository;
@@ -47,6 +57,24 @@ describe('FolderRepository ownership', () => {
   });
 
   describe('create', () => {
+    it('commits a search outbox event with a newly created folder', async () => {
+      const folder = { id: 'folder-a', userId: 'user-a', name: 'Notes' };
+      prisma.folder.create.mockResolvedValue(folder);
+
+      await expect(
+        repository.create('user-a', 'folder-a', { name: 'Notes' }),
+      ).resolves.toBe(folder);
+
+      expect(prisma.searchOutboxEvent.create).toHaveBeenCalledWith({
+        data: {
+          entityType: 'FOLDER',
+          entityId: 'folder-a',
+          userId: 'user-a',
+          operation: 'UPSERT',
+        },
+      });
+    });
+
     it('rejects a parent folder that is not owned by the caller', async () => {
       prisma.folder.findFirst.mockResolvedValue(null);
 

@@ -5,6 +5,9 @@ import { PrismaModule } from './database/prisma/prisma.module';
 import { QueueModule } from './common/queue/queue.module';
 import { RedisModule } from './common/redis/redis.module';
 import { DocumentProcessingWorkerModule } from './modules/document-processing/document-processing.worker.module';
+import { OpenSearchModule } from './common/opensearch/opensearch.module';
+import { SearchModule } from './modules/search/search.module';
+import { SearchOutboxWorker } from './modules/search-outbox/search-outbox.worker';
 
 @Module({
   imports: [
@@ -12,7 +15,10 @@ import { DocumentProcessingWorkerModule } from './modules/document-processing/do
     RedisModule,
     QueueModule,
     PrismaModule,
+    OpenSearchModule,
+    SearchModule,
     DocumentProcessingWorkerModule,
   ],
+  providers: [SearchOutboxWorker],
 })
 export class WorkerModule {}

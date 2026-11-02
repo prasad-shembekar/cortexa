@@ -1,10 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { ContentRepository } from './content.repository';
 import { ContentType, Visibility } from '@prisma/client';
 
 describe('ContentRepository folder ownership', () => {
-  const prisma = {
+  const transaction = {
+    searchOutboxEvent: { create: jest.fn() },
     content: {
       create: jest.fn(),
       findFirst: jest.fn(),
@@ -15,11 +17,41 @@ describe('ContentRepository folder ownership', () => {
     },
   };
 
+  const prisma = {
+    ...transaction,
+    $transaction: jest.fn(
+      async (callback: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+        callback(transaction as unknown as Prisma.TransactionClient),
+    ),
+  };
+
   let repository: ContentRepository;
 
   beforeEach(() => {
     jest.clearAllMocks();
     repository = new ContentRepository(prisma as unknown as PrismaService);
+  });
+
+  it('commits a search outbox event with a newly created content record', async () => {
+    const content = { id: 'content-a', userId: 'user-a' };
+    prisma.content.create.mockResolvedValue(content);
+
+    await expect(
+      repository.create('content-a', 'user-a', {
+        title: 'Private note',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      }),
+    ).resolves.toBe(content);
+
+    expect(prisma.searchOutboxEvent.create).toHaveBeenCalledWith({
+      data: {
+        entityType: 'CONTENT',
+        entityId: 'content-a',
+        userId: 'user-a',
+        operation: 'UPSERT',
+      },
+    });
   });
 
   it('rejects creating content inside a folder owned by another user', async () => {

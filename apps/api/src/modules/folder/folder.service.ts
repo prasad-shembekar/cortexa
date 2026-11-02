@@ -3,7 +3,6 @@ import { Prisma } from '@prisma/client';
 
 import { LoggerService } from '../../common/logger/logger.service';
 import { IdService } from '../../common/id';
-import { SearchIndexService } from '../search/search-index.service';
 
 import { FolderRepository } from './folder.repository';
 
@@ -20,8 +19,6 @@ export class FolderService {
 
     private readonly idService: IdService,
 
-    private readonly searchIndexService: SearchIndexService,
-
     private readonly logger: LoggerService,
   ) {}
 
@@ -33,8 +30,6 @@ export class FolderService {
       this.idService.generate(),
       dto,
     );
-
-    await this.searchIndexService.indexFolder(folder);
 
     return folder;
   }
@@ -110,8 +105,6 @@ export class FolderService {
 
     const folder = await this.repository.update(userId, id, dto);
 
-    await this.searchIndexService.indexFolder(folder);
-
     return folder;
   }
 
@@ -120,15 +113,11 @@ export class FolderService {
 
     const folder = await this.repository.remove(userId, id);
 
-    await this.searchIndexService.deleteFolder(id);
-
     return folder;
   }
 
   async favorite(userId: string, id: string) {
     const folder = await this.repository.favorite(userId, id, true);
-
-    await this.searchIndexService.indexFolder(folder);
 
     return folder;
   }
@@ -136,23 +125,17 @@ export class FolderService {
   async unfavorite(userId: string, id: string) {
     const folder = await this.repository.favorite(userId, id, false);
 
-    await this.searchIndexService.indexFolder(folder);
-
     return folder;
   }
 
   async archive(userId: string, id: string) {
     const folder = await this.repository.archive(userId, id, true);
 
-    await this.searchIndexService.indexFolder(folder);
-
     return folder;
   }
 
   async restore(userId: string, id: string) {
     const folder = await this.repository.archive(userId, id, false);
-
-    await this.searchIndexService.indexFolder(folder);
 
     return folder;
   }

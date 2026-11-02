@@ -102,3 +102,99 @@ Before production release, attach:
 - Object-storage recovery/reconciliation evidence.
 - Queue retry and worker restart evidence.
 - Reviewed incident contacts, service ownership, and escalation path.
+
+## 8. Transactional search outbox operations
+
+PostgreSQL is authoritative. SearchOutboxEvent rows are durable synchronization intents; OpenSearch is a rebuildable projection.
+
+### Metrics and alerts
+
+The API Prometheus endpoint exposes:
+
+- `search_outbox_events{status="..."}` — event counts by delivery status.
+- `search_outbox_oldest_pending_age_seconds` — age of the oldest pending event.
+
+Alert on sustained pending backlog growth, oldest pending age beyond the search freshness objective, any DEAD_LETTER count above zero, and PROCESSING leases that repeatedly expire. Pair these signals with worker logs and OpenSearch health.
+
+### Inspect backlog
+
+Run against the target environment using a read-only operator role:
+
+```sql
+SELECT
+  "status",
+  COUNT(*) AS event_count,
+  MIN("createdAt") AS oldest_event_at,
+  MAX("attempts") AS max_attempts
+FROM "SearchOutboxEvent"
+GROUP BY "status"
+ORDER BY "status";
+```
+
+Investigate any sustained growth in PENDING, PROCESSING rows older than the five-minute lease, or any DEAD_LETTER rows. Compare oldest pending age with the service's search freshness objective.
+
+### Diagnose a stuck event
+
+Inspect only metadata and bounded error text; never log or export document contents:
+
+```sql
+SELECT
+  "id", "entityType", "entityId", "userId", "operation",
+  "status", "attempts", "availableAt", "lockedAt", "lastError", "createdAt"
+FROM "SearchOutboxEvent"
+WHERE "status" IN ('PROCESSING', 'DEAD_LETTER')
+ORDER BY "createdAt" ASC
+LIMIT 100;
+```
+
+Check worker deployment health, database connectivity, OpenSearch cluster health, index existence, and authentication/authorization before replaying.
+
+### Replay a dead-letter event
+
+Replay is an operator-only recovery action. Use the checked-in command rather than manually updating the outbox table. The command requires an operator identity and reason, verifies the event is still DEAD_LETTER, and writes the requeue and audit record in one PostgreSQL transaction.
+
+Build the API before running the compiled command:
+
+```bash
+pnpm --filter api build
+pnpm --filter api outbox:replay -- \
+  --event-id '<reviewed-event-id>' \
+  --actor '<operator-identity>' \
+  --reason '<incident-or-ticket-and-remediation>'
+```
+
+The operation requeues exactly one event, resets its attempt counter, and records the previous attempt count, operator, reason, and timestamp in `SearchOutboxReplayAudit`. A concurrent replay or an event that is no longer DEAD_LETTER fails without creating an audit entry. Never bulk-reset the dead-letter queue.
+
+Verify the event's eventual PROCESSED state and confirm the corresponding document in OpenSearch. Keep document contents and credentials out of the audit reason.
+
+### Retention and cleanup
+
+Policy:
+
+- PROCESSED events: retain 30 days after `processedAt`.
+- Replay audit records: retain 365 days.
+- DEAD_LETTER events: retain until explicitly resolved; routine cleanup never removes them.
+- PENDING and PROCESSING events: never remove through routine cleanup.
+
+Preview the eligible record counts:
+
+```bash
+pnpm --filter api build
+pnpm --filter api outbox:prune -- --dry-run
+```
+
+Run the bounded cleanup during an approved maintenance window:
+
+```bash
+pnpm --filter api outbox:prune
+```
+
+Cleanup deletes at most 1,000 rows per SQL batch and reports totals. Schedule it through the deployment platform's approved maintenance scheduler; do not run concurrent cleanup jobs. Preserve the replay audit retention period in accordance with the organization's incident-record policy.
+
+### Lease recovery
+
+The worker reclaims PROCESSING rows whose lockedAt timestamp is older than five minutes. Do not manually reset these rows while a healthy worker may still be processing them. If the worker is permanently stopped, first confirm all worker instances are stopped, then allow lease expiry and monitor the retry.
+
+### Retention
+
+Do not delete PENDING, PROCESSING, or DEAD_LETTER rows as routine cleanup. Processed-event retention and archival must be defined before adding a cleanup job. Any cleanup must be batched, observable, and exclude events that are not PROCESSED.

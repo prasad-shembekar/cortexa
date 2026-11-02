@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Attachment, Content, Folder } from '@prisma/client';
 
+import { LoggerService } from '../../common/logger/logger.service';
 import { OpenSearchService } from '../../common/opensearch/opensearch.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 
@@ -25,10 +26,18 @@ export class SearchIndexService implements OnModuleInit {
   constructor(
     private readonly openSearchService: OpenSearchService,
     private readonly prisma: PrismaService,
+    private readonly logger: LoggerService,
   ) {}
 
   async onModuleInit(): Promise<void> {
-    await this.createIndexIfNotExists();
+    try {
+      await this.createIndexIfNotExists();
+    } catch (error) {
+      this.logger.error(
+        'Search index initialization failed; durable outbox delivery will retry',
+        { error },
+      );
+    }
   }
 
   async createIndexIfNotExists(): Promise<void> {
