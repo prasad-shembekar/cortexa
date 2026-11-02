@@ -3,7 +3,6 @@ import { Prisma } from '@prisma/client';
 
 import { LoggerService } from '../../common/logger/logger.service';
 import { IdService } from '../../common/id';
-import { SearchIndexService } from '../search/search-index.service';
 
 import { ContentRepository } from './content.repository';
 import { CreateContentDto } from './dto/create-content.dto';
@@ -17,8 +16,6 @@ export class ContentService {
 
     private readonly idService: IdService,
 
-    private readonly searchIndexService: SearchIndexService,
-
     private readonly logger: LoggerService,
   ) {}
 
@@ -30,8 +27,6 @@ export class ContentService {
       userId,
       dto,
     );
-
-    await this.searchIndexService.indexContent(content);
 
     return content;
   }
@@ -136,8 +131,6 @@ export class ContentService {
 
     const content = await this.contentRepository.update(userId, id, dto);
 
-    await this.searchIndexService.indexContent(content);
-
     return content;
   }
 
@@ -145,8 +138,6 @@ export class ContentService {
     this.logger.warn(`Soft deleting content ${id} for user ${userId}`);
 
     const content = await this.contentRepository.remove(userId, id);
-
-    await this.searchIndexService.deleteContent(id);
 
     return content;
   }
@@ -156,8 +147,6 @@ export class ContentService {
 
     const content = await this.contentRepository.archive(userId, id);
 
-    await this.searchIndexService.indexContent(content);
-
     return content;
   }
 
@@ -166,8 +155,6 @@ export class ContentService {
 
     const content = await this.contentRepository.restore(userId, id);
 
-    await this.searchIndexService.indexContent(content);
-
     return content;
   }
 
@@ -175,8 +162,6 @@ export class ContentService {
     this.logger.info(`Toggling favorite for content ${id} for user ${userId}`);
 
     const content = await this.contentRepository.favorite(userId, id);
-
-    await this.searchIndexService.indexContent(content);
 
     return content;
   }
@@ -187,8 +172,6 @@ export class ContentService {
     );
 
     const content = await this.contentRepository.move(userId, id, folderId);
-
-    await this.searchIndexService.indexContent(content);
 
     return content;
   }
@@ -201,8 +184,6 @@ export class ContentService {
       userId,
       this.idService.generate(),
     );
-
-    await this.searchIndexService.indexContent(content);
 
     return content;
   }
