@@ -37,6 +37,8 @@ export function TrashView() {
   const [reloadVersion, setReloadVersion] = useState(0);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [totalContent, setTotalContent] = useState(0);
+  const [totalFolders, setTotalFolders] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
   const load = useCallback(async () => {
@@ -57,6 +59,8 @@ export function TrashView() {
         return rightDate - leftDate;
       });
       setEntries(nextEntries);
+      setTotalContent(contentResponse.meta.total);
+      setTotalFolders(folderResponse.meta.total);
       setTotal(contentResponse.meta.total + folderResponse.meta.total);
       setTotalPages(Math.max(contentResponse.meta.totalPages, folderResponse.meta.totalPages, 1));
     } catch (loadError) {
@@ -105,9 +109,6 @@ export function TrashView() {
     }
   }
 
-  const contentCount = entries.filter((entry) => entry.kind === "content").length;
-  const folderCount = entries.length - contentCount;
-
   return (
     <div className="mx-auto min-h-screen max-w-[1280px] px-5 py-7 sm:px-8 lg:px-12">
       <header className="flex items-end justify-between gap-6">
@@ -124,11 +125,11 @@ export function TrashView() {
         </div>
         <div className="hidden items-center gap-4 text-right sm:flex">
           <div>
-            <p className="text-[18px] font-medium text-[var(--text-primary)]">{contentCount}</p>
+            <p className="text-[18px] font-medium text-[var(--text-primary)]">{totalContent}</p>
             <p className="text-[9px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Items</p>
           </div>
           <div>
-            <p className="text-[18px] font-medium text-[var(--text-primary)]">{folderCount}</p>
+            <p className="text-[18px] font-medium text-[var(--text-primary)]">{totalFolders}</p>
             <p className="text-[9px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Folders</p>
           </div>
         </div>
