@@ -103,12 +103,7 @@ async function pruneProcessed(prisma: PrismaClient): Promise<void> {
     const [events, audits] = await Promise.all([
       prisma.documentProcessingOutboxEvent.count({
         where: {
-          status: {
-            in: [
-              DocumentProcessingOutboxStatus.DISPATCHED,
-              DocumentProcessingOutboxStatus.REPLAYED,
-            ],
-          },
+          status: DocumentProcessingOutboxStatus.DISPATCHED,
           dispatchedAt: {
             lt: new Date(Date.now() - DISPATCHED_RETENTION_DAYS * 86_400_000),
           },
@@ -136,7 +131,7 @@ async function pruneProcessed(prisma: PrismaClient): Promise<void> {
       WITH candidates AS (
         SELECT "id"
         FROM "DocumentProcessingOutboxEvent"
-        WHERE "status" IN ('DISPATCHED', 'REPLAYED')
+        WHERE "status" = 'DISPATCHED'
           AND "dispatchedAt" < NOW() - (${DISPATCHED_RETENTION_DAYS} * INTERVAL '1 day')
         ORDER BY "dispatchedAt" ASC
         LIMIT ${BATCH_SIZE}
