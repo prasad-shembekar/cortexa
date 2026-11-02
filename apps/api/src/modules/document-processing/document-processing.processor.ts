@@ -11,6 +11,8 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { DocumentChunker } from './document-chunker';
 import { DocumentTextExtractor } from './document-text-extractor';
 
+const MAX_EXTRACTED_CHARACTERS = 5_000_000;
+
 interface DocumentJobPayload {
   attachmentId: string;
   userId: string;
@@ -59,6 +61,10 @@ export class DocumentProcessingProcessor extends WorkerHost {
 
       const file = await this.storage.download(attachment.path);
       const extracted = await this.extractor.extract(file, attachment.mimeType);
+      if (extracted.text.length > MAX_EXTRACTED_CHARACTERS) {
+        throw new Error('Extracted document text exceeds the 5 MB processing limit.');
+      }
+
       const chunks = this.chunker.chunk(extracted.text);
 
       await this.prisma.$transaction(async (transaction) => {
