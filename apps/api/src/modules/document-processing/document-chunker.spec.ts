@@ -5,6 +5,7 @@ describe('DocumentChunker', () => {
 
   it('normalizes whitespace and creates overlapping chunks', () => {
     const chunks = chunker.chunk('A'.repeat(30), 12, 3);
+
     expect(chunks.length).toBeGreaterThan(1);
     expect(chunks[0].chunkIndex).toBe(0);
     expect(chunks[0].characterCount).toBe(chunks[0].text.length);
@@ -16,6 +17,8 @@ describe('DocumentChunker', () => {
   });
 
   it('rejects invalid chunk configuration', () => {
-    expect(() => chunker.chunk('text', 10, 10)).toThrow('overlap must be smaller');
+    expect(() => chunker.chunk('text', 10, 10)).toThrow(
+      'overlap must be smaller',
+    );
   });
 });
