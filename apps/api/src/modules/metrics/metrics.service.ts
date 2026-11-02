@@ -1,10 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import {
-  Gauge,
-  Histogram,
-  Registry,
-  collectDefaultMetrics,
-} from 'prom-client';
+import { Gauge, Histogram, Registry, collectDefaultMetrics } from 'prom-client';
 import { SearchOutboxStatus } from '@prisma/client';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -74,10 +69,7 @@ export class MetricsService implements OnModuleInit {
     this.searchOutboxEvents.reset();
 
     for (const group of grouped) {
-      this.searchOutboxEvents.set(
-        { status: group.status },
-        group._count.id,
-      );
+      this.searchOutboxEvents.set({ status: group.status }, group._count.id);
     }
 
     const oldestPending = await this.prisma.searchOutboxEvent.findFirst({
