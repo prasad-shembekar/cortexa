@@ -27,7 +27,9 @@ export class BlockRepository extends BaseRepository {
     if (dto.parentBlockId) {
       const parent = await this.findByIdForUser(userId, dto.parentBlockId);
       if (parent.contentId !== dto.contentId) {
-        throw new BadRequestException(\n          'Parent block must belong to the same content',\n        );
+        throw new BadRequestException(
+          'Parent block must belong to the same content',
+        );
       }
     }
 
@@ -266,7 +268,13 @@ export class BlockRepository extends BaseRepository {
       dto.blocks.map((block) => this.findByIdForUser(userId, block.id)),
     );
     const first = existing[0];
-    if (\n      existing.some(\n        (block) =>\n          block.contentId !== first.contentId ||\n          block.parentBlockId !== first.parentBlockId,\n      )\n    ) {
+    if (
+      existing.some(
+        (block) =>
+          block.contentId !== first.contentId ||
+          block.parentBlockId !== first.parentBlockId,
+      )
+    ) {
       throw new BadRequestException(
         'Blocks must belong to the same content and parent to be reordered',
       );
