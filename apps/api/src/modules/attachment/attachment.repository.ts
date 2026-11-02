@@ -279,7 +279,6 @@ export class AttachmentRepository extends BaseRepository {
     });
   }
 
-
   /**
    * Delete attachment.
    */
