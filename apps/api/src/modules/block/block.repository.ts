@@ -138,7 +138,9 @@ export class BlockRepository extends BaseRepository {
     if (dto.parentBlockId) {
       const parent = await this.findByIdForUser(userId, dto.parentBlockId);
       if (parent.contentId !== existing.contentId) {
-        throw new BadRequestException('Parent block must belong to the same content');
+        throw new BadRequestException(
+          'Parent block must belong to the same content',
+        );
       }
     }
 
