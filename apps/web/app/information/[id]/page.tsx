@@ -385,6 +385,7 @@ export default function ContentDetailPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[11px] font-medium text-[var(--text-primary)]">{attachment.originalFileName}</p>
                       <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">{formatFileSize(attachment.size)} · {attachment.mimeType}</p>
+                      <p className="mt-1 text-[9px] text-[var(--text-muted)]" role="status">{attachment.processingStatus === 'COMPLETED' ? 'Text extracted' : attachment.processingStatus === 'FAILED' ? `Processing failed: ${attachment.processingError ?? 'Unknown error'}` : attachment.processingStatus === 'PROCESSING' ? 'Extracting text…' : 'Queued for extraction'}</p>
                     </div>
                     <button
                       type="button"
