@@ -8,6 +8,7 @@ import { AttachmentRepository } from './attachment.repository';
 import { IdService } from '../../common/id';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { SearchIndexService } from '../search/search-index.service';
+import { DocumentProcessingService } from '../document-processing/document-processing.service';
 
 import { LoggerService } from '../../common/logger/logger.service';
 
@@ -36,6 +37,8 @@ describe('AttachmentService', () => {
     upload: jest.fn(),
     delete: jest.fn(),
   };
+
+  const documentProcessingService = { enqueue: jest.fn().mockResolvedValue(undefined) };
 
   const searchIndexService = {
     indexAttachment: jest.fn(),
@@ -70,6 +73,10 @@ describe('AttachmentService', () => {
         {
           provide: SearchIndexService,
           useValue: searchIndexService,
+        },
+        {
+          provide: DocumentProcessingService,
+          useValue: documentProcessingService,
         },
         {
           provide: LoggerService,
@@ -119,6 +126,7 @@ describe('AttachmentService', () => {
         dto,
       );
 
+      expect(documentProcessingService.enqueue).toHaveBeenCalledWith(attachmentId, userId);
       expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
         attachment,
       );
