@@ -99,7 +99,13 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
                   AND earlier."id" < candidate."id"
                 )
               )
-              AND earlier."status" IN ('PENDING', 'PROCESSING')
+              AND (
+                earlier."status" = 'PROCESSING'
+                OR (
+                  earlier."status" = 'PENDING'
+                  AND earlier."availableAt" <= NOW()
+                )
+              )
           )
           ORDER BY candidate."createdAt" ASC, candidate."id" ASC
           FOR UPDATE OF candidate SKIP LOCKED
