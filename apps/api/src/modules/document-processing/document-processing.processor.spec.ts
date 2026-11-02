@@ -163,10 +163,8 @@ describe('DocumentProcessingProcessor', () => {
     expect(createManyArguments.data[0].startOffset).toEqual(expect.any(Number));
     expect(createManyArguments.data[0].endOffset).toEqual(expect.any(Number));
 
-    const attachmentUpdateCalls =
-      transactionAttachmentUpdate.mock.calls as unknown as Array<
-        [AttachmentUpdateArguments]
-      >;
+    const attachmentUpdateCalls = transactionAttachmentUpdate.mock
+      .calls as unknown as Array<[AttachmentUpdateArguments]>;
     const updateArguments = attachmentUpdateCalls[0]?.[0];
     expect(updateArguments.where).toEqual({ id: 'attachment-1' });
     expect(updateArguments.data.processingStatus).toBe(
