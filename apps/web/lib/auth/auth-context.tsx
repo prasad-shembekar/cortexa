@@ -11,7 +11,7 @@ import { usePathname } from "next/navigation";
 
 import { getCurrentUser, logout as logoutRequest } from "./auth";
 
-import { clearTokens, getAccessToken, getRefreshToken } from "./storage";
+import { clearTokens } from "./storage";
 
 import type { AuthUser } from "./types";
 
@@ -32,15 +32,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   async function loadUser() {
-    const accessToken = getAccessToken();
-    const refreshToken = getRefreshToken();
-
-    if (!accessToken && !refreshToken) {
-      setUser(null);
-      setIsLoading(false);
-      return;
-    }
-
     setIsLoading(true);
 
     try {
