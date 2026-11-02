@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Content, ContentBlock, Prisma } from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
@@ -27,7 +27,7 @@ export class BlockRepository extends BaseRepository {
     if (dto.parentBlockId) {
       const parent = await this.findByIdForUser(userId, dto.parentBlockId);
       if (parent.contentId !== dto.contentId) {
-        throw new Error('Parent block must belong to the same content');
+        throw new BadRequestException('Parent block must belong to the same content');
       }
     }
 
@@ -136,7 +136,7 @@ export class BlockRepository extends BaseRepository {
     if (dto.parentBlockId) {
       const parent = await this.findByIdForUser(userId, dto.parentBlockId);
       if (parent.contentId !== existing.contentId) {
-        throw new Error('Parent block must belong to the same content');
+        throw new BadRequestException('Parent block must belong to the same content');
       }
     }
 
