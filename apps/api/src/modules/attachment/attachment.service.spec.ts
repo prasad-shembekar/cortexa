@@ -7,7 +7,6 @@ import { AttachmentRepository } from './attachment.repository';
 
 import { IdService } from '../../common/id';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
-import { DocumentProcessingService } from '../document-processing/document-processing.service';
 
 import { LoggerService } from '../../common/logger/logger.service';
 
@@ -38,10 +37,6 @@ describe('AttachmentService', () => {
     delete: jest.fn(),
   };
 
-  const documentProcessingService = {
-    enqueue: jest.fn().mockResolvedValue(undefined),
-  };
-
   const logger = {
     info: jest.fn(),
     warn: jest.fn(),
@@ -66,10 +61,6 @@ describe('AttachmentService', () => {
         {
           provide: CloudflareR2Service,
           useValue: cloudflareR2Service,
-        },
-        {
-          provide: DocumentProcessingService,
-          useValue: documentProcessingService,
         },
         {
           provide: LoggerService,
@@ -186,11 +177,6 @@ describe('AttachmentService', () => {
           },
         }),
       );
-      expect(documentProcessingService.enqueue).toHaveBeenCalledWith(
-        attachmentId,
-        userId,
-      );
-
       expect(result).toEqual(attachment);
     });
 
