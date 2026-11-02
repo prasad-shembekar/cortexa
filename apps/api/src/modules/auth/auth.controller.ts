@@ -1,6 +1,15 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
-
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Request, Response } from 'express';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -9,15 +18,15 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthService } from './auth.service';
-
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
-
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
-
 import type { JwtPayload } from './interfaces/jwt-payload.interface';
+
+const REFRESH_COOKIE_NAME = 'information_os_refresh';
+const DEFAULT_REFRESH_COOKIE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 
 @ApiTags('Authentication')
 @Controller({
@@ -25,64 +34,150 @@ import type { JwtPayload } from './interfaces/jwt-payload.interface';
   version: '1',
 })
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @Post('register')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @ApiOperation({
-    summary: 'Register new user',
-  })
+  @ApiOperation({ summary: 'Register new user' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
   @Post('login')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @ApiOperation({
-    summary: 'Login user',
-  })
-  login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  @ApiOperation({ summary: 'Login user and establish a secure refresh session' })
+  async login(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() dto: LoginDto,
+  ): Promise<{ accessToken: string }> {
+    this.assertSameOrigin(request);
+    const tokens = await this.authService.login(dto);
+    this.setRefreshCookie(response, tokens.refreshToken);
+    return { accessToken: tokens.accessToken };
   }
 
   @Post('refresh')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiOperation({
-    summary: 'Refresh access token',
-  })
-  refresh(@Body() dto: RefreshTokenDto) {
-    return this.authService.refresh(dto);
+  @ApiOperation({ summary: 'Rotate the secure refresh session' })
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ accessToken: string }> {
+    this.assertSameOrigin(request);
+    const refreshToken = this.readRefreshCookie(request);
+
+    if (!refreshToken) {
+      this.clearRefreshCookie(response);
+      throw new UnauthorizedException('Refresh session is missing');
+    }
+
+    try {
+      const tokens = await this.authService.refresh({ refreshToken });
+      this.setRefreshCookie(response, tokens.refreshToken);
+      return { accessToken: tokens.accessToken };
+    } catch (error) {
+      this.clearRefreshCookie(response);
+      throw error;
+    }
   }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Current authenticated user',
-  })
-  @ApiResponse({
-    status: 200,
-  })
+  @ApiOperation({ summary: 'Current authenticated user' })
+  @ApiResponse({ status: 200 })
   me(@CurrentUser() user: JwtPayload) {
     return user;
   }
 
   @Post('logout')
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Logout',
-  })
-  logout(@Body() dto: RefreshTokenDto) {
-    return this.authService.logout(dto);
+  @ApiOperation({ summary: 'Revoke the current secure refresh session' })
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ success: true }> {
+    this.assertSameOrigin(request);
+    const refreshToken = this.readRefreshCookie(request);
+
+    try {
+      if (refreshToken) {
+        await this.authService.logout({ refreshToken });
+      }
+    } finally {
+      this.clearRefreshCookie(response);
+    }
+
+    return { success: true };
   }
 
   @Post('logout-all')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Logout from all devices',
-  })
+  @ApiOperation({ summary: 'Logout from all devices' })
   logoutAll(@CurrentUser() user: JwtPayload) {
     return this.authService.logoutAll(user.sub);
+  }
+
+  private assertSameOrigin(request: Request): void {
+    const origin = request.headers.origin;
+    const allowedOrigins = (
+      this.configService.get<string>('CORS_ORIGINS') ??
+      'http://localhost:3000'
+    )
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean);
+
+    if (!origin || !allowedOrigins.includes(origin)) {
+      throw new UnauthorizedException('Invalid request origin');
+    }
+  }
+
+  private readRefreshCookie(request: Request): string | null {
+    const cookieHeader = request.headers.cookie;
+
+    if (!cookieHeader) {
+      return null;
+    }
+
+    const cookie = cookieHeader
+      .split(';')
+      .map((value) => value.trim())
+      .find((value) => value.startsWith(`${REFRESH_COOKIE_NAME}=`));
+
+    if (!cookie) {
+      return null;
+    }
+
+    const value = cookie.slice(REFRESH_COOKIE_NAME.length + 1);
+
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return null;
+    }
+  }
+
+  private setRefreshCookie(response: Response, token: string): void {
+    response.cookie(REFRESH_COOKIE_NAME, token, {
+      httpOnly: true,
+      secure: this.configService.get<string>('NODE_ENV') === 'production',
+      sameSite: 'strict',
+      path: '/v1/auth',
+      maxAge: DEFAULT_REFRESH_COOKIE_MAX_AGE,
+    });
+  }
+
+  private clearRefreshCookie(response: Response): void {
+    response.clearCookie(REFRESH_COOKIE_NAME, {
+      httpOnly: true,
+      secure: this.configService.get<string>('NODE_ENV') === 'production',
+      sameSite: 'strict',
+      path: '/v1/auth',
+    });
   }
 }
