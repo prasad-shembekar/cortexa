@@ -14,6 +14,7 @@ import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.w
 import { SearchIndexService } from '../src/modules/search/search-index.service';
 
 describe('Search outbox OpenSearch outage/recovery integration', () => {
+  jest.setTimeout(120_000);
   let prisma: PrismaService;
   let openSearch: OpenSearchService;
   let searchIndex: SearchIndexService;
