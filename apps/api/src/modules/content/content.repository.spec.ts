@@ -55,12 +55,18 @@ describe('ContentRepository folder ownership', () => {
   });
 
   it('restores only a deleted content record owned by the caller and emits an upsert event', async () => {
-    const deleted = { id: 'content-a', userId: 'user-a', deletedAt: new Date() };
+    const deleted = {
+      id: 'content-a',
+      userId: 'user-a',
+      deletedAt: new Date(),
+    };
     const restored = { ...deleted, deletedAt: null };
     transaction.content.findFirst.mockResolvedValue(deleted);
     transaction.content.update.mockResolvedValue(restored);
 
-    await expect(repository.restoreDeleted('user-a', 'content-a')).resolves.toBe(restored);
+    await expect(
+      repository.restoreDeleted('user-a', 'content-a'),
+    ).resolves.toBe(restored);
 
     expect(transaction.content.findFirst).toHaveBeenCalledWith({
       where: { id: 'content-a', userId: 'user-a', deletedAt: { not: null } },
