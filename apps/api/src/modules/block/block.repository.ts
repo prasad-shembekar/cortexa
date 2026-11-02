@@ -262,19 +262,35 @@ export class BlockRepository extends BaseRepository {
    * Reorder blocks owned by a user.
    */
   async reorder(userId: string, dto: ReorderBlockDto): Promise<ContentBlock[]> {
-    await Promise.all(
+    const existing = await Promise.all(
       dto.blocks.map((block) => this.findByIdForUser(userId, block.id)),
+    );
+    const first = existing[0];
+    if (existing.some((block) =>
+      block.contentId !== first.contentId ||
+      block.parentBlockId !== first.parentBlockId
+    )) {
+      throw new BadRequestException(
+        'Blocks must belong to the same content and parent to be reordered',
+      );
+    }
+
+    // Move to a temporary negative range first so unique(contentId, sortOrder)
+    // cannot reject valid swaps while the final order is being applied.
+    await this.prisma.$transaction(
+      dto.blocks.map((block, index) =>
+        this.prisma.contentBlock.update({
+          where: { id: block.id },
+          data: { sortOrder: -(index + 1) },
+        }),
+      ),
     );
 
     return this.prisma.$transaction(
       dto.blocks.map((block) =>
         this.prisma.contentBlock.update({
-          where: {
-            id: block.id,
-          },
-          data: {
-            sortOrder: block.sortOrder,
-          },
+          where: { id: block.id },
+          data: { sortOrder: block.sortOrder },
         }),
       ),
     );
