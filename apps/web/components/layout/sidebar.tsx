@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Star,
+  Trash2,
   X,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ interface SidebarItemProps {
   onClick: () => void;
 }
 
-type LibraryView = "all" | "recent" | "favorites" | "archive";
+type LibraryView = "all" | "recent" | "favorites" | "archive" | "trash";
 
 function getInitialView(): LibraryView {
   if (typeof window === "undefined") {
@@ -42,7 +43,7 @@ function getInitialView(): LibraryView {
   const params = new URLSearchParams(window.location.search);
   const view = params.get("view");
 
-  if (view === "recent" || view === "favorites" || view === "archive") {
+  if (view === "recent" || view === "favorites" || view === "archive" || view === "trash") {
     return view;
   }
 
@@ -153,6 +154,10 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
 
   function navigateToView(view: LibraryView) {
     setSelectedView(view);
+    if (view === "trash") {
+      navigate("/trash");
+      return;
+    }
 
     if (view === "all") {
       navigate("/information");
@@ -221,6 +226,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <SidebarItem icon={<Clock3 size={17} strokeWidth={1.7} />} label="Recent" active={isInformationPath && selectedView === "recent"} onClick={() => navigateToView("recent")} />
               <SidebarItem icon={<Star size={17} strokeWidth={1.7} />} label="Favorites" active={isInformationPath && selectedView === "favorites"} onClick={() => navigateToView("favorites")} />
               <SidebarItem icon={<Archive size={17} strokeWidth={1.7} />} label="Archive" active={isInformationPath && selectedView === "archive"} onClick={() => navigateToView("archive")} />
+              <SidebarItem icon={<Trash2 size={17} strokeWidth={1.7} />} label="Trash" active={pathname === "/trash"} onClick={() => navigateToView("trash")} />
             </div>
           </div>
 

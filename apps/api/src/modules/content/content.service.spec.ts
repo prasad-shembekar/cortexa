@@ -17,6 +17,9 @@ describe('ContentService', () => {
     create: jest.fn(),
     findMany: jest.fn(),
     count: jest.fn(),
+    findTrash: jest.fn(),
+    countTrash: jest.fn(),
+    restoreDeleted: jest.fn(),
     findById: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
@@ -63,6 +66,33 @@ describe('ContentService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('trash lifecycle', () => {
+    it('returns paginated deleted content', async () => {
+      const deleted = [{ id: 'content-deleted', deletedAt: new Date() }];
+      contentRepository.findTrash.mockResolvedValue(deleted);
+      contentRepository.countTrash.mockResolvedValue(1);
+
+      await expect(service.findTrash('user-1', 1, 10)).resolves.toEqual({
+        data: deleted,
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      });
+      expect(contentRepository.findTrash).toHaveBeenCalledWith('user-1', 0, 10);
+    });
+
+    it('restores a deleted item through the repository', async () => {
+      const restored = { id: 'content-deleted', deletedAt: null };
+      contentRepository.restoreDeleted.mockResolvedValue(restored);
+
+      await expect(
+        service.restoreDeleted('user-1', 'content-deleted'),
+      ).resolves.toBe(restored);
+      expect(contentRepository.restoreDeleted).toHaveBeenCalledWith(
+        'user-1',
+        'content-deleted',
+      );
+    });
   });
 
   describe('create', () => {

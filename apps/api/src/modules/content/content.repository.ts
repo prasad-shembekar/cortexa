@@ -52,9 +52,44 @@ export class ContentRepository extends BaseRepository {
 
   async findById(userId: string, id: string): Promise<Content> {
     const content = await this.prisma.content.findFirst({
-      where: { id, userId },
+      where: { id, userId, deletedAt: null },
     });
     return this.throwIfNotFound(content, `Content '${id}' not found`);
+  }
+
+  async findTrash(
+    userId: string,
+    skip: number,
+    take: number,
+  ): Promise<Content[]> {
+    return this.prisma.content.findMany({
+      where: { userId, deletedAt: { not: null } },
+      skip,
+      take,
+      orderBy: { deletedAt: 'desc' },
+    });
+  }
+
+  async countTrash(userId: string): Promise<number> {
+    return this.prisma.content.count({
+      where: { userId, deletedAt: { not: null } },
+    });
+  }
+
+  async restoreDeleted(userId: string, id: string): Promise<Content> {
+    return this.prisma.$transaction(async (transaction) => {
+      const deleted = await transaction.content.findFirst({
+        where: { id, userId, deletedAt: { not: null } },
+      });
+      this.throwIfNotFound(deleted, `Deleted content '${id}' not found`);
+
+      const content = await transaction.content.update({
+        where: { id },
+        data: { deletedAt: null },
+      });
+      await this.enqueue(transaction, id, userId);
+      return content;
+    });
   }
 
   async findMany(args: Prisma.ContentFindManyArgs): Promise<Content[]> {

@@ -94,6 +94,24 @@ export class FolderService {
     };
   }
 
+  async findTrash(userId: string, page: number, limit: number) {
+    const skip = (page - 1) * limit;
+    const [data, total] = await Promise.all([
+      this.repository.findTrash(userId, skip, limit),
+      this.repository.countTrash(userId),
+    ]);
+
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async restoreDeleted(userId: string, id: string) {
+    this.logger.info(`Restoring deleted folder ${id} for user ${userId}`);
+    return this.repository.restoreDeleted(userId, id);
+  }
+
   async findOne(userId: string, id: string) {
     this.logger.info(`Fetching folder ${id} for user ${userId}`);
 

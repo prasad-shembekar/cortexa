@@ -56,6 +56,49 @@ describe('FolderRepository ownership', () => {
     });
   });
 
+  it('requires the parent folder to be restored before a deleted child folder', async () => {
+    transaction.folder.findFirst
+      .mockResolvedValueOnce({
+        id: 'folder-child',
+        userId: 'user-a',
+        parentFolderId: 'folder-parent',
+        deletedAt: new Date(),
+      })
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      repository.restoreDeleted('user-a', 'folder-child'),
+    ).rejects.toThrow('Restore the parent folder before restoring this folder');
+    expect(transaction.folder.update).not.toHaveBeenCalled();
+  });
+
+  it('restores only a deleted folder owned by the caller and emits an upsert event', async () => {
+    const deleted = { id: 'folder-a', userId: 'user-a', deletedAt: new Date() };
+    const restored = { ...deleted, deletedAt: null };
+    transaction.folder.findFirst.mockResolvedValue(deleted);
+    transaction.folder.update.mockResolvedValue(restored);
+
+    await expect(repository.restoreDeleted('user-a', 'folder-a')).resolves.toBe(
+      restored,
+    );
+
+    expect(transaction.folder.findFirst).toHaveBeenCalledWith({
+      where: { id: 'folder-a', userId: 'user-a', deletedAt: { not: null } },
+    });
+    expect(transaction.folder.update).toHaveBeenCalledWith({
+      where: { id: 'folder-a' },
+      data: { deletedAt: null },
+    });
+    expect(prisma.searchOutboxEvent.create).toHaveBeenCalledWith({
+      data: {
+        entityType: 'FOLDER',
+        entityId: 'folder-a',
+        userId: 'user-a',
+        operation: 'UPSERT',
+      },
+    });
+  });
+
   describe('create', () => {
     it('commits a search outbox event with a newly created folder', async () => {
       const folder = { id: 'folder-a', userId: 'user-a', name: 'Notes' };
