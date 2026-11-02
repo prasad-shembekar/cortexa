@@ -96,11 +96,16 @@ export class DocumentTextExtractor {
     let hasContentTypes = false;
 
     if (entries > MAX_DOCX_ARCHIVE_ENTRIES) {
-      throw new BadRequestException('The DOCX archive contains too many entries.');
+      throw new BadRequestException(
+        'The DOCX archive contains too many entries.',
+      );
     }
 
     for (let index = 0; index < entries; index += 1) {
-      if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== 0x02014b50) {
+      if (
+        offset + 46 > buffer.length ||
+        buffer.readUInt32LE(offset) !== 0x02014b50
+      ) {
         throw new BadRequestException('The DOCX archive is malformed.');
       }
 
@@ -117,7 +122,11 @@ export class DocumentTextExtractor {
         throw new BadRequestException('The DOCX archive is malformed.');
       }
 
-      const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength);
+      const name = buffer.toString(
+        'utf8',
+        offset + 46,
+        offset + 46 + nameLength,
+      );
 
       if (name === '[Content_Types].xml') {
         hasContentTypes = true;
@@ -129,14 +138,18 @@ export class DocumentTextExtractor {
           compressedSize > MAX_DOCX_DOCUMENT_XML_BYTES ||
           (compressedSize > 0 && uncompressedSize / compressedSize > 100)
         ) {
-          throw new BadRequestException('The DOCX document XML exceeds safe extraction limits.');
+          throw new BadRequestException(
+            'The DOCX document XML exceeds safe extraction limits.',
+          );
         }
 
         if (
           localOffset + 30 > buffer.length ||
           buffer.readUInt32LE(localOffset) !== 0x04034b50
         ) {
-          throw new BadRequestException('The DOCX local file header is malformed.');
+          throw new BadRequestException(
+            'The DOCX local file header is malformed.',
+          );
         }
 
         const localNameLength = buffer.readUInt16LE(localOffset + 26);
@@ -145,7 +158,9 @@ export class DocumentTextExtractor {
         const dataEnd = dataStart + compressedSize;
 
         if (dataEnd > buffer.length) {
-          throw new BadRequestException('The DOCX compressed data is truncated.');
+          throw new BadRequestException(
+            'The DOCX compressed data is truncated.',
+          );
         }
 
         const compressed = buffer.subarray(dataStart, dataEnd);
@@ -157,7 +172,9 @@ export class DocumentTextExtractor {
             maxOutputLength: MAX_DOCX_DOCUMENT_XML_BYTES,
           }).toString('utf8');
         } else {
-          throw new BadRequestException('The DOCX compression method is unsupported.');
+          throw new BadRequestException(
+            'The DOCX compression method is unsupported.',
+          );
         }
       }
 
