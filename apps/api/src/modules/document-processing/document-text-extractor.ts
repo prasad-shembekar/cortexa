@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { inflateRawSync, inflateSync } from 'node:zlib';
 
 const MAX_DOCX_DOCUMENT_XML_BYTES = 10 * 1024 * 1024;
+const MAX_PDF_STREAM_BYTES = 10 * 1024 * 1024;
 const MAX_DOCX_ARCHIVE_ENTRIES = 10_000;
 
 export interface ExtractedDocument {
@@ -196,9 +197,9 @@ export class DocumentTextExtractor {
 
     while ((match = streamPattern.exec(source)) !== null) {
       const start = match.index + match[0].indexOf(match[1]);
-      let stream = Buffer.from(
-        buffer.subarray(start, start + Buffer.byteLength(match[1], 'latin1')),
-      );
+      const streamLength = Buffer.byteLength(match[1], 'latin1');
+      if (streamLength > MAX_PDF_STREAM_BYTES) continue;
+      let stream = Buffer.from(buffer.subarray(start, start + streamLength));
 
       if (
         source
@@ -206,7 +207,9 @@ export class DocumentTextExtractor {
           .includes('/FlateDecode')
       ) {
         try {
-          stream = inflateSync(stream);
+          stream = inflateSync(stream, {
+            maxOutputLength: MAX_PDF_STREAM_BYTES,
+          });
         } catch {
           continue;
         }
