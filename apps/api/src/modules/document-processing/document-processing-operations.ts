@@ -33,7 +33,7 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
   await prisma.$transaction(async (transaction) => {
     const event = await transaction.documentProcessingOutboxEvent.findUnique({
       where: { id: eventId },
-      select: { status: true, attempts: true, attachmentId: true },
+      select: { status: true, attempts: true, attachmentId: true, userId: true },
     });
 
     if (
@@ -57,12 +57,9 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
         status: DocumentProcessingOutboxStatus.DEAD_LETTER,
       },
       data: {
-        status: DocumentProcessingOutboxStatus.PENDING,
-        attempts: 0,
-        availableAt: new Date(),
-        lockedAt: null,
-        dispatchedAt: null,
-        lastError: null,
+        lastError: event.status === DocumentProcessingOutboxStatus.DEAD_LETTER
+          ? undefined
+          : 'Event state changed; replay rejected',
       },
     });
 
@@ -77,6 +74,13 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
         actor,
         reason,
         previousAttempts: event.attempts,
+      },
+    });
+
+    await transaction.documentProcessingOutboxEvent.create({
+      data: {
+        attachmentId: event.attachmentId,
+        userId: event.userId,
       },
     });
 
