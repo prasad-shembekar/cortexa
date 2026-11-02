@@ -81,6 +81,8 @@ export class DocumentProcessingProcessor extends WorkerHost {
               chunkIndex: chunk.chunkIndex,
               text: chunk.text,
               characterCount: chunk.characterCount,
+              startOffset: chunk.startOffset,
+              endOffset: chunk.endOffset,
               metadata: { extractionMethod: extracted.extractionMethod },
             })),
           });
