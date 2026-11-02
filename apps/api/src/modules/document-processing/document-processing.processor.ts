@@ -62,7 +62,9 @@ export class DocumentProcessingProcessor extends WorkerHost {
       const file = await this.storage.download(attachment.path);
       const extracted = await this.extractor.extract(file, attachment.mimeType);
       if (extracted.text.length > MAX_EXTRACTED_CHARACTERS) {
-        throw new Error('Extracted document text exceeds the 5 MB processing limit.');
+        throw new Error(
+          'Extracted document text exceeds the 5 MB processing limit.',
+        );
       }
 
       const chunks = this.chunker.chunk(extracted.text);
@@ -114,8 +116,7 @@ export class DocumentProcessingProcessor extends WorkerHost {
         error instanceof Error
           ? error.message
           : 'Unknown document processing error';
-      const terminal =
-        job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+      const terminal = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
 
       if (terminal) {
         await this.prisma.attachment.update({
