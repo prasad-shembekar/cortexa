@@ -85,7 +85,7 @@ export class DocumentProcessingOutboxDispatcher
   private async claimBatch(): Promise<ClaimedProcessingEvent[]> {
     return this.prisma.$transaction(
       (transaction) =>
-        transaction.$queryRaw<ClaimedProcessingEvent>`
+        transaction.$queryRaw<ClaimedProcessingEvent[]>`
           WITH candidates AS (
             SELECT candidate."id"
             FROM "DocumentProcessingOutboxEvent" AS candidate
