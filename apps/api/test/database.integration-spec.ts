@@ -431,9 +431,19 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     });
   });
 
-  it('does not prune pending, processing, or dead-letter events', async () => {
+  it('retention cleanup removes only old processed events', async () => {
+    const oldDate = new Date(Date.now() - 40 * 86_400_000);
     await prisma.searchOutboxEvent.createMany({
       data: [
+        {
+          id: 'integration-retention-processed',
+          entityType: SearchOutboxEntityType.CONTENT,
+          entityId: 'retention-processed',
+          userId: 'integration-user-a',
+          operation: SearchOutboxOperation.UPSERT,
+          status: SearchOutboxStatus.PROCESSED,
+          processedAt: oldDate,
+        },
         {
           id: 'integration-retention-pending',
           entityType: SearchOutboxEntityType.CONTENT,
@@ -441,7 +451,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
           userId: 'integration-user-a',
           operation: SearchOutboxOperation.UPSERT,
           status: SearchOutboxStatus.PENDING,
-          availableAt: new Date(Date.now() - 40 * 86_400_000),
+          availableAt: oldDate,
         },
         {
           id: 'integration-retention-processing',
@@ -450,7 +460,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
           userId: 'integration-user-a',
           operation: SearchOutboxOperation.UPSERT,
           status: SearchOutboxStatus.PROCESSING,
-          createdAt: new Date(Date.now() - 40 * 86_400_000),
+          createdAt: oldDate,
         },
         {
           id: 'integration-retention-dead-letter',
@@ -459,15 +469,33 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
           userId: 'integration-user-a',
           operation: SearchOutboxOperation.UPSERT,
           status: SearchOutboxStatus.DEAD_LETTER,
-          createdAt: new Date(Date.now() - 40 * 86_400_000),
+          createdAt: oldDate,
         },
       ],
     });
 
+    await prisma.$executeRaw`
+      WITH candidates AS (
+        SELECT "id"
+        FROM "SearchOutboxEvent"
+        WHERE "status" = 'PROCESSED'
+          AND "processedAt" < NOW() - (30 * INTERVAL '1 day')
+        ORDER BY "processedAt" ASC
+        LIMIT 1000
+      )
+      DELETE FROM "SearchOutboxEvent" AS event
+      USING candidates
+      WHERE event."id" = candidates."id"
+    `;
+
     const retained = await prisma.searchOutboxEvent.findMany({
       where: { id: { startsWith: 'integration-retention-' } },
     });
-    expect(retained).toHaveLength(3);
+    expect(retained.map((event) => event.id).sort()).toEqual([
+      'integration-retention-dead-letter',
+      'integration-retention-pending',
+      'integration-retention-processing',
+    ]);
   });
 
 });
