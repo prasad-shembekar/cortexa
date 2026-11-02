@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { PrismaPg } from '@prisma/adapter-pg';
-import {
-  DocumentProcessingOutboxStatus,
-  PrismaClient,
-} from '@prisma/client';
+import { DocumentProcessingOutboxStatus, PrismaClient } from '@prisma/client';
 
 const BATCH_SIZE = 1_000;
 const DISPATCHED_RETENTION_DAYS = 30;
@@ -33,13 +30,15 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
   await prisma.$transaction(async (transaction) => {
     const event = await transaction.documentProcessingOutboxEvent.findUnique({
       where: { id: eventId },
-      select: { status: true, attempts: true, attachmentId: true, userId: true },
+      select: {
+        status: true,
+        attempts: true,
+        attachmentId: true,
+        userId: true,
+      },
     });
 
-    if (
-      !event ||
-      event.status !== DocumentProcessingOutboxStatus.DEAD_LETTER
-    ) {
+    if (!event || event.status !== DocumentProcessingOutboxStatus.DEAD_LETTER) {
       throw new Error('Event does not exist or is not in DEAD_LETTER state');
     }
 
