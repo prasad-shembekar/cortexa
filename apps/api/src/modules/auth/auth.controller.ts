@@ -135,10 +135,11 @@ export class AuthController {
 
   private assertSameOrigin(request: Request): void {
     const origin = request.headers.origin;
-    const allowedOrigins =
-      this.configService.get<string>('CORS_ORIGINS') ??
-      'http://localhost:3000';
-    const normalizedOrigins = allowedOrigins.split(',')
+    const configuredOrigins = this.configService.get<string>('CORS_ORIGINS');
+    const normalizedOrigins = (
+      configuredOrigins ?? 'http://localhost:3000'
+    )
+      .split(',')
       .map((value) => value.trim())
       .filter(Boolean);
 
