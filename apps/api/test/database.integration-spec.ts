@@ -1,15 +1,24 @@
 import { NotFoundException } from '@nestjs/common';
-import { ContentType, Visibility } from '@prisma/client';
+import {
+  ContentType,
+  SearchOutboxEntityType,
+  SearchOutboxOperation,
+  SearchOutboxStatus,
+  StorageProvider,
+  Visibility,
+} from '@prisma/client';
 
 import { LoggerService } from '../src/common/logger/logger.service';
 import { PrismaService } from '../src/database/prisma/prisma.service';
 import { ContentRepository } from '../src/modules/content/content.repository';
 import { FolderRepository } from '../src/modules/folder/folder.repository';
+import { AttachmentRepository } from '../src/modules/attachment/attachment.repository';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
   let contentRepository: ContentRepository;
   let folderRepository: FolderRepository;
+  let attachmentRepository: AttachmentRepository;
 
   const logger = {
     info: jest.fn(),
@@ -28,9 +37,11 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await prisma.$connect();
     contentRepository = new ContentRepository(prisma);
     folderRepository = new FolderRepository(prisma);
+    attachmentRepository = new AttachmentRepository(prisma);
   });
 
   beforeEach(async () => {
+    await prisma.searchOutboxEvent.deleteMany();
     await prisma.contentTag.deleteMany();
     await prisma.contentBlock.deleteMany();
     await prisma.attachment.deleteMany();
@@ -155,6 +166,86 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         where: { id: 'integration-folder-b' },
       }),
     ).resolves.toBeNull();
+  });
+
+  it('persists content mutations and their search events atomically', async () => {
+    const content = await contentRepository.create(
+      'integration-content-outbox',
+      'integration-user-a',
+      {
+        title: 'Outbox note',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+
+    const createdEvent = await prisma.searchOutboxEvent.findFirstOrThrow({
+      where: {
+        entityType: SearchOutboxEntityType.CONTENT,
+        entityId: content.id,
+      },
+    });
+    expect(createdEvent.operation).toBe(SearchOutboxOperation.UPSERT);
+    expect(createdEvent.status).toBe(SearchOutboxStatus.PENDING);
+
+    await contentRepository.update('integration-user-a', content.id, {
+      title: 'Updated outbox note',
+    });
+    await contentRepository.remove('integration-user-a', content.id);
+
+    const events = await prisma.searchOutboxEvent.findMany({
+      where: { entityId: content.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(events).toHaveLength(3);
+    expect(events.map((event) => event.operation)).toEqual([
+      SearchOutboxOperation.UPSERT,
+      SearchOutboxOperation.UPSERT,
+      SearchOutboxOperation.DELETE,
+    ]);
+  });
+
+  it('persists folder and attachment search intents with their mutations', async () => {
+    const folder = await folderRepository.create(
+      'integration-user-a',
+      'integration-folder-outbox',
+      { name: 'Outbox folder' },
+    );
+    const folderEvent = await prisma.searchOutboxEvent.findFirstOrThrow({
+      where: {
+        entityType: SearchOutboxEntityType.FOLDER,
+        entityId: folder.id,
+      },
+    });
+    expect(folderEvent.operation).toBe(SearchOutboxOperation.UPSERT);
+
+    const content = await prisma.content.create({
+      data: {
+        id: 'integration-content-for-attachment',
+        userId: 'integration-user-a',
+        title: 'Attachment parent',
+      },
+    });
+    const attachment = await attachmentRepository.create(
+      'integration-user-a',
+      'integration-attachment-outbox',
+      {
+        contentId: content.id,
+        storageProvider: StorageProvider.LOCAL,
+        originalFileName: 'reference.txt',
+        extension: 'txt',
+        path: 'integration/reference.txt',
+        mimeType: 'text/plain',
+        size: 10,
+      },
+    );
+    const attachmentEvent = await prisma.searchOutboxEvent.findFirstOrThrow({
+      where: {
+        entityType: SearchOutboxEntityType.ATTACHMENT,
+        entityId: attachment.id,
+      },
+    });
+    expect(attachmentEvent.operation).toBe(SearchOutboxOperation.UPSERT);
   });
 
   it('enforces unique user email at the database boundary', async () => {
