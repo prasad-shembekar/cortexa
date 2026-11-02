@@ -26,6 +26,7 @@ function blockText(block: ContentBlock): string {
 
 export function BlockEditor({ contentId }: BlockEditorProps) {
   const [blocks, setBlocks] = useState<ContentBlock[]>([]);
+  const [nextSortOrder, setNextSortOrder] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -35,6 +36,7 @@ export function BlockEditor({ contentId }: BlockEditorProps) {
     setError("");
     try {
       const result = await getContentBlocks(contentId);
+      setNextSortOrder(Math.max(-1, ...result.map((block) => block.sortOrder)) + 1);
       setBlocks(result.filter((block) => !block.parentBlockId));
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load document blocks.");
@@ -50,10 +52,11 @@ export function BlockEditor({ contentId }: BlockEditorProps) {
     setError("");
     try {
       const created = await createContentBlock({
-        contentId, type, sortOrder: blocks.length,
+        contentId, type, sortOrder: nextSortOrder,
         data: type === "DIVIDER" ? {} : { text: "" },
       });
       setBlocks((current) => [...current, created]);
+      setNextSortOrder(created.sortOrder + 1);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to add block.");
     } finally {
@@ -93,7 +96,7 @@ export function BlockEditor({ contentId }: BlockEditorProps) {
     const target = index + direction;
     if (target < 0 || target >= next.length) return;
     [next[index], next[target]] = [next[target], next[index]];
-    const ordered = next.map((block, sortOrder) => ({ ...block, sortOrder }));
+    const ordered = next.map((block) => block);
     setBlocks(ordered);
     setSaving(true);
     setError("");
