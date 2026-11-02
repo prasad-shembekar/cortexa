@@ -25,6 +25,28 @@ describe('ContentRepository folder ownership', () => {
     repository = new ContentRepository(prisma as unknown as PrismaService);
   });
 
+  it('commits a search outbox event with a newly created content record', async () => {
+    const content = { id: 'content-a', userId: 'user-a' };
+    prisma.content.create.mockResolvedValue(content);
+
+    await expect(
+      repository.create('content-a', 'user-a', {
+        title: 'Private note',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      }),
+    ).resolves.toBe(content);
+
+    expect(prisma.searchOutboxEvent.create).toHaveBeenCalledWith({
+      data: {
+        entityType: 'CONTENT',
+        entityId: 'content-a',
+        userId: 'user-a',
+        operation: 'UPSERT',
+      },
+    });
+  });
+
   it('rejects creating content inside a folder owned by another user', async () => {
     prisma.folder.findFirst.mockResolvedValue(null);
 
