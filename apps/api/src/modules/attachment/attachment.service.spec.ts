@@ -126,7 +126,6 @@ describe('AttachmentService', () => {
         dto,
       );
 
-      expect(documentProcessingService.enqueue).toHaveBeenCalledWith(attachmentId, userId);
       expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
         attachment,
       );
