@@ -62,14 +62,16 @@ export class FolderRepository extends BaseRepository {
   }
 
   async update(userId: string, id: string, dto: UpdateFolderDto): Promise<Folder> {
-    if (dto.parentFolderId) {
-      await this.assertParentDoesNotCreateCycle(userId, id, dto.parentFolderId);
-    }
-
     return this.prisma.$transaction(async (transaction) => {
       await this.findOwnedFolder(transaction, userId, id);
       if (dto.parentFolderId) {
         await this.findOwnedFolder(transaction, userId, dto.parentFolderId);
+        await this.assertParentDoesNotCreateCycle(
+          transaction,
+          userId,
+          id,
+          dto.parentFolderId,
+        );
       }
 
       const folder = await transaction.folder.update({
@@ -108,6 +110,7 @@ export class FolderRepository extends BaseRepository {
   }
 
   private async assertParentDoesNotCreateCycle(
+    transaction: Prisma.TransactionClient,
     userId: string,
     folderId: string,
     parentFolderId: string,
@@ -129,7 +132,7 @@ export class FolderRepository extends BaseRepository {
       visited.add(currentFolderId);
 
       const parentLookup = this.readParentFolder(
-        await this.prisma.folder.findUnique({
+        await transaction.folder.findUnique({
           where: { id: currentFolderId, userId, deletedAt: null },
           select: { parentFolderId: true },
         }),
