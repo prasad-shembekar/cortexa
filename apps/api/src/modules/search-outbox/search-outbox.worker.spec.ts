@@ -227,5 +227,4 @@ describe('SearchOutboxWorker', () => {
 
     expect(shutdownFinished).toBe(true);
   });
-
 });
