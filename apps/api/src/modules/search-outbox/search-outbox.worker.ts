@@ -69,8 +69,9 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private async claimBatch(): Promise<ClaimedSearchOutboxEvent[]> {
-    return this.prisma.$transaction((transaction) =>
-      transaction.$queryRaw<ClaimedSearchOutboxEvent[]>`
+    return this.prisma.$transaction(
+      (transaction) =>
+        transaction.$queryRaw<ClaimedSearchOutboxEvent[]>`
         WITH candidates AS (
           SELECT candidate."id"
           FROM "SearchOutboxEvent" AS candidate
