@@ -1,6 +1,6 @@
 # ADR-0020: Transactional Outbox for Search Index Synchronization
 
-- **Status:** Proposed — implementation and CI verification pending
+- **Status:** Implemented in draft PR — operational acceptance evidence pending
 - **Date:** 2026-11-02
 - **Decision Type:** Architecture
 - **Scope:** Content, Folder, Attachment, Search, Worker
@@ -59,8 +59,8 @@ The outbox intentionally has no foreign key to the aggregate. A DELETE event mus
 
 - Run the worker as a separately supervised process using the existing worker entry point.
 - Alert on oldest pending event age, pending count, dead-letter count, repeated worker failures, and lease reclamation.
-- Provide an audited operator workflow for inspecting and replaying dead-letter events; do not expose replay to ordinary users.
-- Retain processed/dead-letter records according to an explicit retention policy. Do not delete unprocessed events during cleanup.
+- Provide an audited operator CLI for replaying one dead-letter event; require actor and reason, and persist the replay audit in the same transaction as the requeue.
+- Retain processed events for 30 days and replay audit records for 365 days. Delete in bounded batches; never prune PENDING, PROCESSING, or DEAD_LETTER events.
 - Monitor OpenSearch bulk/index errors and database pool saturation.
 - Keep search index credentials and database credentials restricted to the API/worker services that need them.
 
@@ -87,4 +87,5 @@ The outbox intentionally has no foreign key to the aggregate. A DELETE event mus
 - Multi-worker tests prove SKIP LOCKED prevents simultaneous claims of the same event.
 - A process-kill test proves expired leases are reclaimed.
 - End-to-end test proves an OpenSearch outage does not roll back a committed PostgreSQL mutation and the event is delivered after recovery.
+- Graceful shutdown waits for an in-flight event projection before the worker exits.
 - CI, migration deployment, and worker startup must pass before this ADR is accepted.
