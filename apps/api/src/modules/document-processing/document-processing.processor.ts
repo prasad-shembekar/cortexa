@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
@@ -93,11 +93,6 @@ export class DocumentProcessingProcessor extends WorkerHost {
             processingError: null,
             processedAt: new Date(),
             metadata: {
-              ...(attachment.metadata &&
-              typeof attachment.metadata === 'object' &&
-              !Array.isArray(attachment.metadata)
-                ? (attachment.metadata as Record<string, unknown>)
-                : {}),
               extractionMethod: extracted.extractionMethod,
               extractedCharacterCount: extracted.text.length,
               chunkCount: chunks.length,
@@ -116,7 +111,9 @@ export class DocumentProcessingProcessor extends WorkerHost {
         error instanceof Error
           ? error.message
           : 'Unknown document processing error';
-      const terminal = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+      const terminal =
+        error instanceof BadRequestException ||
+        job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
 
       if (terminal) {
         await this.prisma.attachment.update({
