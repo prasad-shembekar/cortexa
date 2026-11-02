@@ -57,6 +57,41 @@ export class FolderRepository extends BaseRepository {
     return this.throwIfNotFound(folder, `Folder '${id}' not found`);
   }
 
+  async findTrash(
+    userId: string,
+    skip: number,
+    take: number,
+  ): Promise<Folder[]> {
+    return this.prisma.folder.findMany({
+      where: { userId, deletedAt: { not: null } },
+      skip,
+      take,
+      orderBy: { deletedAt: 'desc' },
+    });
+  }
+
+  async countTrash(userId: string): Promise<number> {
+    return this.prisma.folder.count({
+      where: { userId, deletedAt: { not: null } },
+    });
+  }
+
+  async restoreDeleted(userId: string, id: string): Promise<Folder> {
+    return this.prisma.$transaction(async (transaction) => {
+      const deleted = await transaction.folder.findFirst({
+        where: { id, userId, deletedAt: { not: null } },
+      });
+      this.throwIfNotFound(deleted, `Deleted folder '${id}' not found`);
+
+      const folder = await transaction.folder.update({
+        where: { id },
+        data: { deletedAt: null },
+      });
+      await this.enqueue(transaction, id, userId);
+      return folder;
+    });
+  }
+
   async findMany(args: Prisma.FolderFindManyArgs): Promise<Folder[]> {
     return this.prisma.folder.findMany(args);
   }
