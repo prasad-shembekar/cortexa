@@ -279,6 +279,59 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     ).toBe(2);
   });
 
+  it('reclaims expired document processing leases', async () => {
+    const content = await contentRepository.create(
+      'integration-content-lease',
+      'integration-user-a',
+      {
+        title: 'Lease source',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+    const attachment = await attachmentRepository.createUploaded(
+      'integration-user-a',
+      'integration-attachment-lease',
+      {
+        contentId: content.id,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        originalFileName: 'lease.pdf',
+        extension: 'pdf',
+        path: 'attachments/lease.pdf',
+        mimeType: 'application/pdf',
+        size: 128,
+      },
+    );
+    const event = await prisma.documentProcessingOutboxEvent.findFirstOrThrow({
+      where: { attachmentId: attachment.id },
+    });
+    await prisma.documentProcessingOutboxEvent.update({
+      where: { id: event.id },
+      data: {
+        status: DocumentProcessingOutboxStatus.PROCESSING,
+        attempts: 1,
+        lockedAt: new Date(Date.now() - 10 * 60 * 1_000),
+      },
+    });
+
+    const dispatcher = new DocumentProcessingOutboxDispatcher(
+      prisma,
+      { add: jest.fn() } as never,
+      logger,
+    );
+    const claimed = await (
+      dispatcher as unknown as {
+        claimBatch(): Promise<Array<{ id: string; attempts: number }>>;
+      }
+    ).claimBatch();
+
+    expect(claimed).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: event.id, attempts: 2 }),
+      ]),
+    );
+  });
+
   it('prevents one user from reading another user content', async () => {
     await prisma.content.create({
       data: {
