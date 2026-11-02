@@ -15,7 +15,9 @@ function readOption(name: string): string | undefined {
 function requiredOption(name: string, maxLength: number): string {
   const value = readOption(name)?.trim();
   if (!value || value.length > maxLength) {
-    throw new Error(`A non-empty --${name} (max ${maxLength} characters) is required`);
+    throw new Error(
+      `A non-empty --${name} (max ${maxLength} characters) is required`,
+    );
   }
   return value;
 }
@@ -63,7 +65,7 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
   });
 
   process.stdout.write(`Requeued one dead-letter event: ${eventId}\n`);
-  process.stdout.write(`Operator: ${actor}\nReason: ${reason}\n`);
+  process.stdout.write('Replay audit metadata was persisted.\n');
 }
 
 async function pruneProcessed(prisma: PrismaClient): Promise<void> {
@@ -73,16 +75,22 @@ async function pruneProcessed(prisma: PrismaClient): Promise<void> {
       prisma.searchOutboxEvent.count({
         where: {
           status: SearchOutboxStatus.PROCESSED,
-          processedAt: { lt: new Date(Date.now() - PROCESSED_RETENTION_DAYS * 86_400_000) },
+          processedAt: {
+            lt: new Date(Date.now() - PROCESSED_RETENTION_DAYS * 86_400_000),
+          },
         },
       }),
       prisma.searchOutboxReplayAudit.count({
         where: {
-          createdAt: { lt: new Date(Date.now() - REPLAY_AUDIT_RETENTION_DAYS * 86_400_000) },
+          createdAt: {
+            lt: new Date(Date.now() - REPLAY_AUDIT_RETENTION_DAYS * 86_400_000),
+          },
         },
       }),
     ]);
-    process.stdout.write(`Dry run: ${processed} processed events and ${audits} replay audit records are eligible for retention cleanup.\n`);
+    process.stdout.write(
+      `Dry run: ${processed} processed events and ${audits} replay audit records are eligible for retention cleanup.\n`,
+    );
     return;
   }
 
@@ -124,13 +132,17 @@ async function pruneProcessed(prisma: PrismaClient): Promise<void> {
     if (Number(deleted) < BATCH_SIZE) break;
   }
 
-  process.stdout.write(`Retention cleanup complete. Processed events deleted: ${processedDeleted}; replay audit records deleted: ${auditsDeleted}.\n`);
+  process.stdout.write(
+    `Retention cleanup complete. Processed events deleted: ${processedDeleted}; replay audit records deleted: ${auditsDeleted}.\n`,
+  );
 }
 
 async function main(): Promise<void> {
   const command = process.argv[2];
   if (!['replay', 'prune'].includes(command ?? '')) {
-    throw new Error('Usage: outbox:replay --event-id <id> --actor <operator> --reason <reason> | outbox:prune [--dry-run]');
+    throw new Error(
+      'Usage: outbox:replay --event-id <id> --actor <operator> --reason <reason> | outbox:prune [--dry-run]',
+    );
   }
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL is required');
