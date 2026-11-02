@@ -228,9 +228,11 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     );
 
     await Promise.all(
-      ['integration-attachment-dispatch-a', 'integration-attachment-dispatch-b'].map(
-        (id) =>
-          attachmentRepository.createUploaded('integration-user-a', id, {
+      [
+        'integration-attachment-dispatch-a',
+        'integration-attachment-dispatch-b',
+      ].map((id) =>
+        attachmentRepository.createUploaded('integration-user-a', id, {
             contentId: content.id,
             storageProvider: StorageProvider.CLOUDFLARE_R2,
             originalFileName: `${id}.pdf`,
@@ -238,7 +240,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
             path: `attachments/${id}.pdf`,
             mimeType: 'application/pdf',
             size: 128,
-          }),
+        }),
       ),
     );
 
