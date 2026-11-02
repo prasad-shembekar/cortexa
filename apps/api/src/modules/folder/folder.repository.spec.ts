@@ -164,7 +164,9 @@ describe('FolderRepository ownership', () => {
   });
 
   describe('hierarchy traversal', () => {
-    it('rejects a move when the existing parent chain already contains a cycle', async () => {
+    it(
+      'rejects a move when the existing parent chain already contains a cycle',
+      async () => {
       prisma.folder.findFirst
         .mockResolvedValueOnce({
           id: 'folder-target',
