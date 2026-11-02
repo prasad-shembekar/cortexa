@@ -50,6 +50,24 @@ describe('FolderRepository ownership', () => {
   });
 
   describe('create', () => {
+    it('commits a search outbox event with a newly created folder', async () => {
+      const folder = { id: 'folder-a', userId: 'user-a', name: 'Notes' };
+      prisma.folder.create.mockResolvedValue(folder);
+
+      await expect(
+        repository.create('user-a', 'folder-a', { name: 'Notes' }),
+      ).resolves.toBe(folder);
+
+      expect(prisma.searchOutboxEvent.create).toHaveBeenCalledWith({
+        data: {
+          entityType: 'FOLDER',
+          entityId: 'folder-a',
+          userId: 'user-a',
+          operation: 'UPSERT',
+        },
+      });
+    });
+
     it('rejects a parent folder that is not owned by the caller', async () => {
       prisma.folder.findFirst.mockResolvedValue(null);
 
