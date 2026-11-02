@@ -126,3 +126,23 @@ export async function uploadAttachment(
 
   return response.data;
 }
+
+export interface AttachmentChunkItem {
+  id: string;
+  chunkIndex: number;
+  text: string;
+  characterCount: number;
+  metadata?: unknown;
+}
+
+export async function getAttachmentChunks(id: string): Promise<AttachmentChunkItem[]> {
+  if (!id) throw new Error("Attachment ID is required.");
+  const response = await apiRequest<ApiEnvelope<AttachmentChunkItem[]>>(
+    `/attachments/${id}/chunks`,
+    { method: "GET", requiresAuth: true },
+  );
+  if (!Array.isArray(response?.data)) {
+    throw new Error("Invalid extracted document response received from the API.");
+  }
+  return response.data;
+}
