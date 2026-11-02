@@ -333,6 +333,87 @@ export class AttachmentService {
     if (file.size > MAX_FILE_SIZE) {
       throw new BadRequestException('File must be smaller than 100 MB.');
     }
+
+    if (!Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
+      throw new BadRequestException('Uploaded file is empty or invalid.');
+    }
+
+    const bytes = file.buffer;
+    const startsWith = (...signature: number[]) =>
+      signature.every((byte, index) => bytes[index] === byte);
+    const asciiAt = (value: string, offset = 0) =>
+      bytes.subarray(offset, offset + value.length).toString('ascii') === value;
+
+    let signatureMatches = false;
+
+    switch (file.mimetype) {
+      case 'application/pdf':
+        signatureMatches = asciiAt('%PDF-');
+        break;
+      case 'image/jpeg':
+        signatureMatches = startsWith(0xff, 0xd8, 0xff);
+        break;
+      case 'image/png':
+        signatureMatches = startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+        break;
+      case 'image/gif':
+        signatureMatches = asciiAt('GIF87a') || asciiAt('GIF89a');
+        break;
+      case 'image/webp':
+        signatureMatches = asciiAt('RIFF') && asciiAt('WEBP', 8);
+        break;
+      case 'video/mp4':
+        signatureMatches = asciiAt('ftyp', 4);
+        break;
+      case 'video/quicktime':
+        signatureMatches = asciiAt('ftypqt', 4);
+        break;
+      case 'video/webm':
+        signatureMatches = startsWith(0x1a, 0x45, 0xdf, 0xa3);
+        break;
+      case 'audio/wav':
+      case 'audio/x-wav':
+        signatureMatches = asciiAt('RIFF') && asciiAt('WAVE', 8);
+        break;
+      case 'audio/ogg':
+        signatureMatches = asciiAt('OggS');
+        break;
+      case 'audio/mpeg':
+        signatureMatches = asciiAt('ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+        break;
+      case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+        signatureMatches = startsWith(0x50, 0x4b, 0x03, 0x04);
+        break;
+      case 'text/plain':
+      case 'text/markdown':
+      case 'text/csv':
+      case 'application/json': {
+        const text = bytes.toString('utf8');
+        const hasInvalidUtf8 = text.includes('\uFFFD');
+        const hasBinaryNull = bytes.includes(0);
+        if (!hasInvalidUtf8 && !hasBinaryNull) {
+          if (file.mimetype === 'application/json') {
+            try {
+              JSON.parse(text);
+              signatureMatches = true;
+            } catch {
+              signatureMatches = false;
+            }
+          } else {
+            signatureMatches = true;
+          }
+        }
+        break;
+      }
+      default:
+        signatureMatches = false;
+    }
+
+    if (!signatureMatches) {
+      throw new BadRequestException(
+        'File content does not match the declared file type.',
+      );
+    }
   }
 
   /**
