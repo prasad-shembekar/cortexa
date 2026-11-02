@@ -147,7 +147,7 @@ describe('AttachmentService', () => {
         originalname: 'resume.PDF',
         mimetype: 'application/pdf',
         size: 1234,
-        buffer: Buffer.from('test'),
+        buffer: Buffer.from('%PDF-1.7\nvalid test PDF payload'),
       } as Express.Multer.File;
 
       const dto: UploadAttachmentDto = {
@@ -212,6 +212,27 @@ describe('AttachmentService', () => {
       expect(result).toEqual(attachment);
     });
 
+
+    it('should reject a file whose bytes do not match its declared MIME type', async () => {
+      const file = {
+        originalname: 'resume.pdf',
+        mimetype: 'application/pdf',
+        size: 4,
+        buffer: Buffer.from('MZ!!'),
+      } as Express.Multer.File;
+
+      await expect(
+        service.upload('user-1', file, { contentId: 'content-1' }),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'File content does not match the declared file type.',
+        ),
+      );
+
+      expect(attachmentRepository.assertContentOwnership).not.toHaveBeenCalled();
+      expect(cloudflareR2Service.upload).not.toHaveBeenCalled();
+    });
+
     it('should reject upload when file is missing', async () => {
       await expect(
         service.upload('user-1', undefined as unknown as Express.Multer.File, {
@@ -228,7 +249,7 @@ describe('AttachmentService', () => {
         originalname: 'resume.pdf',
         mimetype: 'application/pdf',
         size: 100,
-        buffer: Buffer.from('test'),
+        buffer: Buffer.from('%PDF-1.7\nvalid test PDF payload'),
       } as Express.Multer.File;
 
       attachmentRepository.assertContentOwnership.mockRejectedValue(
@@ -250,7 +271,7 @@ describe('AttachmentService', () => {
         originalname: 'resume.pdf',
         mimetype: 'application/pdf',
         size: 100,
-        buffer: Buffer.from('test'),
+        buffer: Buffer.from('%PDF-1.7\nvalid test PDF payload'),
       } as Express.Multer.File;
 
       const dto: UploadAttachmentDto = {
@@ -274,7 +295,7 @@ describe('AttachmentService', () => {
         originalname: 'resume.pdf',
         mimetype: 'application/pdf',
         size: 100,
-        buffer: Buffer.from('test'),
+        buffer: Buffer.from('%PDF-1.7\nvalid test PDF payload'),
       } as Express.Multer.File;
 
       const storageKey = `attachments/${userId}/${contentId}/${attachmentId}.pdf`;
