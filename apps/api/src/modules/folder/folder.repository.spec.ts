@@ -4,8 +4,7 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { FolderRepository } from './folder.repository';
 
 describe('FolderRepository ownership', () => {
-  const prisma = {
-    $transaction: jest.fn(async (callback: (transaction: Prisma.TransactionClient) => Promise<unknown>) => callback(prisma as unknown as Prisma.TransactionClient)),
+  const transaction = {
     searchOutboxEvent: { create: jest.fn() },
     folder: {
       findFirst: jest.fn(),
@@ -15,6 +14,14 @@ describe('FolderRepository ownership', () => {
       update: jest.fn(),
       count: jest.fn(),
     },
+  };
+
+  const prisma = {
+    ...transaction,
+    $transaction: jest.fn(
+      async (callback: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+        callback(transaction as unknown as Prisma.TransactionClient),
+    ),
   };
 
   let repository: FolderRepository;
