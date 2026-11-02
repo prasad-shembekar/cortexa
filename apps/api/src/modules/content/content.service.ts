@@ -120,6 +120,24 @@ export class ContentService {
     };
   }
 
+  async findTrash(userId: string, page: number, limit: number) {
+    const skip = (page - 1) * limit;
+    const [data, total] = await Promise.all([
+      this.contentRepository.findTrash(userId, skip, limit),
+      this.contentRepository.countTrash(userId),
+    ]);
+
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async restoreDeleted(userId: string, id: string) {
+    this.logger.info(`Restoring deleted content ${id} for user ${userId}`);
+    return this.contentRepository.restoreDeleted(userId, id);
+  }
+
   async findOne(userId: string, id: string) {
     this.logger.info(`Fetching content ${id} for user ${userId}`);
 
