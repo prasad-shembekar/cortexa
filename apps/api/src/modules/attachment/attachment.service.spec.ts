@@ -212,7 +212,6 @@ describe('AttachmentService', () => {
       expect(result).toEqual(attachment);
     });
 
-
     it('should reject a file whose bytes do not match its declared MIME type', async () => {
       const file = {
         originalname: 'resume.pdf',
@@ -229,7 +228,9 @@ describe('AttachmentService', () => {
         ),
       );
 
-      expect(attachmentRepository.assertContentOwnership).not.toHaveBeenCalled();
+      expect(
+        attachmentRepository.assertContentOwnership,
+      ).not.toHaveBeenCalled();
       expect(cloudflareR2Service.upload).not.toHaveBeenCalled();
     });
 
