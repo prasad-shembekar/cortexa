@@ -1,10 +1,13 @@
 import { NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { ContentRepository } from './content.repository';
 import { ContentType, Visibility } from '@prisma/client';
 
 describe('ContentRepository folder ownership', () => {
   const prisma = {
+    $transaction: jest.fn(async (callback: (transaction: Prisma.TransactionClient) => Promise<unknown>) => callback(prisma as unknown as Prisma.TransactionClient)),
+    searchOutboxEvent: { create: jest.fn() },
     content: {
       create: jest.fn(),
       findFirst: jest.fn(),
