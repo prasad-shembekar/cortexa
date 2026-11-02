@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import {
   ContentType,
+  DocumentProcessingOutboxStatus,
   SearchOutboxEntityType,
   SearchOutboxOperation,
   SearchOutboxStatus,
@@ -173,6 +174,43 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       SearchOutboxOperation.DELETE,
       SearchOutboxOperation.UPSERT,
     ]);
+  });
+
+  it('commits a document processing event atomically with uploaded attachment metadata', async () => {
+    const content = await contentRepository.create(
+      'integration-content-ingestion',
+      'integration-user-a',
+      {
+        title: 'Ingestion source',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+
+    const attachment = await attachmentRepository.createUploaded(
+      'integration-user-a',
+      'integration-attachment-ingestion',
+      {
+        contentId: content.id,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        originalFileName: 'source.pdf',
+        extension: 'pdf',
+        path: 'attachments/integration-user-a/source.pdf',
+        mimeType: 'application/pdf',
+        size: 128,
+      },
+    );
+
+    const event = await prisma.documentProcessingOutboxEvent.findFirstOrThrow({
+      where: { attachmentId: attachment.id },
+    });
+
+    expect(event).toMatchObject({
+      attachmentId: attachment.id,
+      userId: 'integration-user-a',
+      status: DocumentProcessingOutboxStatus.PENDING,
+      attempts: 0,
+    });
   });
 
   it('prevents one user from reading another user content', async () => {
