@@ -9,10 +9,22 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { SearchIndexService } from '../search/search-index.service';
 import { SearchOutboxWorker } from './search-outbox.worker';
 
+interface OutboxUpdateArgs {
+  where: { id: string };
+  data: {
+    status: SearchOutboxStatus;
+    processedAt?: Date;
+    availableAt?: Date;
+    lockedAt: null;
+    lastError: string | null;
+  };
+}
+
 describe('SearchOutboxWorker', () => {
+  const updateOutboxEvent = jest.fn<void, [OutboxUpdateArgs]>();
   const prisma = {
     searchOutboxEvent: {
-      update: jest.fn(),
+      update: updateOutboxEvent,
     },
     content: {
       findFirst: jest.fn(),
@@ -73,13 +85,12 @@ describe('SearchOutboxWorker', () => {
       },
     });
     expect(searchIndex.indexContent).toHaveBeenCalledWith(content);
-    expect(prisma.searchOutboxEvent.update).toHaveBeenCalledWith({
-      where: { id: event.id },
-      data: expect.objectContaining({
-        status: SearchOutboxStatus.PROCESSED,
-        lockedAt: null,
-        lastError: null,
-      }),
+    const update = updateOutboxEvent.mock.calls[0]?.[0];
+    expect(update?.where).toEqual({ id: event.id });
+    expect(update?.data).toMatchObject({
+      status: SearchOutboxStatus.PROCESSED,
+      lockedAt: null,
+      lastError: null,
     });
   });
 
@@ -148,11 +159,16 @@ describe('SearchOutboxWorker', () => {
       id: event.entityId,
       userId: event.userId,
     });
-    searchIndex.indexContent.mockRejectedValue(new Error('OpenSearch unavailable'));
+    searchIndex.indexContent.mockRejectedValue(
+      new Error('OpenSearch unavailable'),
+    );
 
     await worker['processEvent'](event);
 
-    const update = prisma.searchOutboxEvent.update.mock.calls[0][0];
+    const update = updateOutboxEvent.mock.calls[0]?.[0];
+    if (!update) {
+      throw new Error('Expected the outbox event to be rescheduled');
+    }
     expect(update.data.status).toBe(SearchOutboxStatus.PENDING);
     expect(update.data.lockedAt).toBeNull();
     expect(update.data.lastError).toBe('OpenSearch unavailable');
@@ -169,12 +185,11 @@ describe('SearchOutboxWorker', () => {
 
     await worker['processEvent']({ ...event, attempts: 12 });
 
-    expect(prisma.searchOutboxEvent.update).toHaveBeenCalledWith({
-      where: { id: event.id },
-      data: expect.objectContaining({
-        status: SearchOutboxStatus.DEAD_LETTER,
-        lockedAt: null,
-      }),
+    const update = updateOutboxEvent.mock.calls[0]?.[0];
+    expect(update?.where).toEqual({ id: event.id });
+    expect(update?.data).toMatchObject({
+      status: SearchOutboxStatus.DEAD_LETTER,
+      lockedAt: null,
     });
     expect(logger.error).toHaveBeenCalledWith(
       'Search outbox event processing failed',
