@@ -54,6 +54,31 @@ describe('ContentRepository folder ownership', () => {
     });
   });
 
+  it('restores only a deleted content record owned by the caller and emits an upsert event', async () => {
+    const deleted = { id: 'content-a', userId: 'user-a', deletedAt: new Date() };
+    const restored = { ...deleted, deletedAt: null };
+    transaction.content.findFirst.mockResolvedValue(deleted);
+    transaction.content.update.mockResolvedValue(restored);
+
+    await expect(repository.restoreDeleted('user-a', 'content-a')).resolves.toBe(restored);
+
+    expect(transaction.content.findFirst).toHaveBeenCalledWith({
+      where: { id: 'content-a', userId: 'user-a', deletedAt: { not: null } },
+    });
+    expect(transaction.content.update).toHaveBeenCalledWith({
+      where: { id: 'content-a' },
+      data: { deletedAt: null },
+    });
+    expect(prisma.searchOutboxEvent.create).toHaveBeenCalledWith({
+      data: {
+        entityType: 'CONTENT',
+        entityId: 'content-a',
+        userId: 'user-a',
+        operation: 'UPSERT',
+      },
+    });
+  });
+
   it('rejects creating content inside a folder owned by another user', async () => {
     prisma.folder.findFirst.mockResolvedValue(null);
 
