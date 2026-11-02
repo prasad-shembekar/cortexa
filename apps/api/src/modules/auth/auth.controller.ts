@@ -179,8 +179,27 @@ export class AuthController {
       secure: this.configService.get<string>('NODE_ENV') === 'production',
       sameSite: 'strict',
       path: '/v1/auth',
-      maxAge: DEFAULT_REFRESH_COOKIE_MAX_AGE,
+      maxAge: this.getRefreshCookieMaxAge(),
     });
+  }
+
+  private getRefreshCookieMaxAge(): number {
+    const expiresIn =
+      this.configService.get<string>('auth.refreshTokenExpiresIn') ?? '30d';
+    const match = /^(\\d+)(s|m|h|d)$/.exec(expiresIn);
+
+    if (!match) {
+      return DEFAULT_REFRESH_COOKIE_MAX_AGE;
+    }
+
+    const units: Record<string, number> = {
+      s: 1000,
+      m: 60 * 1000,
+      h: 60 * 60 * 1000,
+      d: 24 * 60 * 60 * 1000,
+    };
+
+    return Number(match[1]) * units[match[2]];
   }
 
   private clearRefreshCookie(response: Response): void {
