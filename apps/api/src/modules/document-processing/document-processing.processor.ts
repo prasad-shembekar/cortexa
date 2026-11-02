@@ -118,7 +118,7 @@ export class DocumentProcessingProcessor extends WorkerHost {
               typeof attachment.metadata === 'object' &&
               !Array.isArray(attachment.metadata)
                 ? attachment.metadata
-                : {}) as Record<string, unknown>),
+                : {}),
               extractionMethod: extracted.extractionMethod,
               extractedCharacterCount: extracted.text.length,
               chunkCount: chunks.length,
