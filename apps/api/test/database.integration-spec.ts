@@ -52,6 +52,8 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
 
   beforeEach(async () => {
     await prisma.searchOutboxReplayAudit.deleteMany();
+    await prisma.documentProcessingOutboxReplayAudit.deleteMany();
+    await prisma.documentProcessingOutboxEvent.deleteMany();
     await prisma.searchOutboxEvent.deleteMany();
     await prisma.contentTag.deleteMany();
     await prisma.contentBlock.deleteMany();
