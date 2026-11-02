@@ -154,7 +154,7 @@ jobs:
 
       - name: Start web application
         run: |
-          pnpm --filter web dev -- --hostname 127.0.0.1 > /tmp/information-os-web.log 2>&1 &
+          pnpm --filter web exec next dev --turbopack --hostname 127.0.0.1 > /tmp/information-os-web.log 2>&1 &
           echo $! > /tmp/information-os-web.pid
 
       - name: Wait for web application
