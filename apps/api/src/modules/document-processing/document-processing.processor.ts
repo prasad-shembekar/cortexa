@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import type { Job } from 'bullmq';
+import { UnrecoverableError, type Job } from 'bullmq';
 import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
 
 import { LoggerService } from '../../common/logger/logger.service';
@@ -77,7 +77,7 @@ export class DocumentProcessingProcessor extends WorkerHost {
       }
       const extracted = await this.extractor.extract(file, attachment.mimeType);
       if (extracted.text.length > MAX_EXTRACTED_CHARACTERS) {
-        throw new Error(
+        throw new BadRequestException(
           'Extracted document text exceeds the 5 MB processing limit.',
         );
       }
@@ -148,6 +148,9 @@ export class DocumentProcessingProcessor extends WorkerHost {
         terminal,
         error,
       });
+      if (terminal) {
+        throw new UnrecoverableError(message);
+      }
       throw error;
     }
   }
