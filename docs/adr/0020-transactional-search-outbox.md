@@ -48,6 +48,8 @@ The outbox intentionally has no foreign key to the aggregate. A DELETE event mus
 - Workers claim bounded batches in a short PostgreSQL transaction using SELECT FOR UPDATE SKIP LOCKED.
 - A lease timestamp allows another worker to reclaim events after a process crash.
 - Index operations use deterministic OpenSearch document IDs and are safe to repeat.
+- The claim query prevents concurrent delivery for the same aggregate while allowing independent aggregates to progress in parallel; a delayed retry does not block a newer eligible event for that aggregate.
+- Every event reconciles the latest PostgreSQL state, regardless of whether its recorded intent was UPSERT or DELETE. This prevents a delayed DELETE from erasing a document after the entity has been restored.
 - For UPSERT, the worker reads the latest aggregate state from PostgreSQL instead of replaying stale snapshots. Missing, soft-deleted, or no-longer-owned aggregates are projected as deletes.
 - Content synchronization also reconciles its attachment documents so soft deletion and restoration do not leave orphaned attachment search results.
 - A failed attempt is rescheduled with capped exponential backoff. After 12 attempts the event enters DEAD_LETTER and requires operator review.
