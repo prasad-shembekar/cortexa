@@ -4,7 +4,6 @@ import { FolderService } from './folder.service';
 import { FolderRepository } from './folder.repository';
 
 import { IdService } from '../../common/id';
-import { SearchIndexService } from '../search/search-index.service';
 
 import { LoggerService } from '../../common/logger/logger.service';
 
@@ -31,11 +30,6 @@ describe('FolderService', () => {
     generate: jest.fn(),
   };
 
-  const searchIndexService = {
-    indexFolder: jest.fn(),
-    deleteFolder: jest.fn(),
-  };
-
   const logger = {
     info: jest.fn(),
     warn: jest.fn(),
@@ -55,10 +49,6 @@ describe('FolderService', () => {
         {
           provide: IdService,
           useValue: idService,
-        },
-        {
-          provide: SearchIndexService,
-          useValue: searchIndexService,
         },
         {
           provide: LoggerService,
@@ -104,8 +94,6 @@ describe('FolderService', () => {
         dto,
       );
 
-      expect(searchIndexService.indexFolder).toHaveBeenCalledWith(folder);
-
       expect(result).toEqual(folder);
     });
   });
@@ -140,10 +128,6 @@ describe('FolderService', () => {
         dto,
       );
 
-      expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
-        updatedFolder,
-      );
-
       expect(result).toEqual(updatedFolder);
     });
   });
@@ -170,8 +154,6 @@ describe('FolderService', () => {
       const result = await service.remove(userId, folderId);
 
       expect(folderRepository.remove).toHaveBeenCalledWith(userId, folderId);
-
-      expect(searchIndexService.deleteFolder).toHaveBeenCalledWith(folderId);
 
       expect(result).toEqual(deletedFolder);
     });
@@ -201,10 +183,6 @@ describe('FolderService', () => {
         userId,
         folderId,
         true,
-      );
-
-      expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
-        favoriteFolder,
       );
 
       expect(result).toEqual(favoriteFolder);
@@ -237,10 +215,6 @@ describe('FolderService', () => {
         false,
       );
 
-      expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
-        unfavoriteFolder,
-      );
-
       expect(result).toEqual(unfavoriteFolder);
     });
   });
@@ -271,10 +245,6 @@ describe('FolderService', () => {
         true,
       );
 
-      expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
-        archivedFolder,
-      );
-
       expect(result).toEqual(archivedFolder);
     });
   });
@@ -303,10 +273,6 @@ describe('FolderService', () => {
         userId,
         folderId,
         false,
-      );
-
-      expect(searchIndexService.indexFolder).toHaveBeenCalledWith(
-        restoredFolder,
       );
 
       expect(result).toEqual(restoredFolder);
