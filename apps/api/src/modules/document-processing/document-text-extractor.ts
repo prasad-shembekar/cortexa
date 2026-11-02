@@ -8,6 +8,8 @@ import { inflateRawSync, inflateSync } from 'node:zlib';
 
 const MAX_DOCX_DOCUMENT_XML_BYTES = 10 * 1024 * 1024;
 const MAX_PDF_STREAM_BYTES = 10 * 1024 * 1024;
+const MAX_OCR_INPUT_BYTES = 20 * 1024 * 1024;
+const MAX_OCR_RESPONSE_BYTES = 5 * 1024 * 1024;
 const MAX_DOCX_ARCHIVE_ENTRIES = 10_000;
 
 export interface ExtractedDocument {
@@ -263,6 +265,33 @@ export class DocumentTextExtractor {
       );
     }
 
+    if (buffer.length > MAX_OCR_INPUT_BYTES) {
+      throw new BadRequestException(
+        'The document exceeds the 20 MB OCR input limit.',
+      );
+    }
+
+    let ocrUrl: URL;
+    try {
+      ocrUrl = new URL(endpoint);
+    } catch {
+      throw new ServiceUnavailableException(
+        'DOCUMENT_OCR_ENDPOINT must be a valid URL.',
+      );
+    }
+
+    const isLocalEndpoint = ['localhost', '127.0.0.1', '::1'].includes(
+      ocrUrl.hostname,
+    );
+    if (
+      ocrUrl.protocol !== 'https:' &&
+      !(process.env.NODE_ENV !== 'production' && isLocalEndpoint)
+    ) {
+      throw new ServiceUnavailableException(
+        'The OCR endpoint must use HTTPS outside local development.',
+      );
+    }
+
     const headers: Record<string, string> = {
       'content-type': 'application/json',
     };
@@ -270,7 +299,7 @@ export class DocumentTextExtractor {
 
     if (apiKey) headers.authorization = `Bearer ${apiKey}`;
 
-    const response = await fetch(endpoint, {
+    const response = await fetch(ocrUrl, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -286,7 +315,45 @@ export class DocumentTextExtractor {
       );
     }
 
-    const result: unknown = await response.json();
+    const contentLength = Number(response.headers.get('content-length') ?? 0);
+    if (contentLength > MAX_OCR_RESPONSE_BYTES) {
+      throw new ServiceUnavailableException(
+        'OCR provider response exceeds the 5 MB response limit.',
+      );
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new ServiceUnavailableException(
+        'OCR provider returned an empty response body.',
+      );
+    }
+
+    const responseChunks: Uint8Array[] = [];
+    let responseBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      responseBytes += value.byteLength;
+      if (responseBytes > MAX_OCR_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new ServiceUnavailableException(
+          'OCR provider response exceeds the 5 MB response limit.',
+        );
+      }
+      responseChunks.push(value);
+    }
+
+    let result: unknown;
+    try {
+      result = JSON.parse(
+        Buffer.concat(responseChunks).toString('utf8'),
+      ) as unknown;
+    } catch {
+      throw new ServiceUnavailableException(
+        'OCR provider returned invalid JSON.',
+      );
+    }
 
     if (
       !result ||
