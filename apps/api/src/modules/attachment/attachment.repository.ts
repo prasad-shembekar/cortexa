@@ -1,8 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { Attachment, Content, Prisma, StorageProvider } from '@prisma/client';
+import {
+  Attachment,
+  Content,
+  Prisma,
+  SearchOutboxEntityType,
+  SearchOutboxOperation,
+  StorageProvider,
+} from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { appendSearchOutboxEvent } from '../search-outbox/search-outbox.writer';
 
 import { CreateAttachmentDto } from './dto/create-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
@@ -34,26 +42,34 @@ export class AttachmentRepository extends BaseRepository {
     id: string,
     dto: CreateAttachmentDto,
   ): Promise<Attachment> {
-    await this.findContentByIdForUser(userId, dto.contentId);
+    return this.prisma.$transaction(async (transaction) => {
+      const content = await transaction.content.findFirst({
+        where: { id: dto.contentId, userId },
+        select: { id: true },
+      });
+      this.throwIfNotFound(content, `Content '${dto.contentId}' not found`);
 
-    return this.prisma.attachment.create({
-      data: {
-        id,
-        contentId: dto.contentId,
-        storageProvider: dto.storageProvider,
-        originalFileName: dto.originalFileName,
-        extension: dto.extension,
-        path: dto.path,
-        thumbnailPath: dto.thumbnailPath,
-        mimeType: dto.mimeType,
-        size: dto.size,
-        checksum: dto.checksum,
-        metadata: dto.metadata as Prisma.InputJsonValue | undefined,
-      },
+      const attachment = await transaction.attachment.create({
+        data: {
+          id,
+          contentId: dto.contentId,
+          storageProvider: dto.storageProvider,
+          originalFileName: dto.originalFileName,
+          extension: dto.extension,
+          path: dto.path,
+          thumbnailPath: dto.thumbnailPath,
+          mimeType: dto.mimeType,
+          size: dto.size,
+          checksum: dto.checksum,
+          metadata: dto.metadata as Prisma.InputJsonValue | undefined,
+        },
+      });
+      await this.enqueue(transaction, attachment.id, userId);
+      return attachment;
     });
   }
 
-  /**
+    /**
    * Create attachment metadata after successful file upload.
    */
   async createUploaded(
@@ -61,28 +77,38 @@ export class AttachmentRepository extends BaseRepository {
     id: string,
     input: CreateUploadedAttachmentInput,
   ): Promise<Attachment> {
-    await this.findContentByIdForUser(userId, input.contentId);
+    return this.prisma.$transaction(async (transaction) => {
+      const content = await transaction.content.findFirst({
+        where: { id: input.contentId, userId },
+        select: { id: true },
+      });
+      this.throwIfNotFound(content, `Content '${input.contentId}' not found`);
 
-    return this.prisma.attachment.create({
-      data: {
-        id,
-        contentId: input.contentId,
-        storageProvider: input.storageProvider,
-        originalFileName: input.originalFileName,
-        extension: input.extension,
-        path: input.path,
-        thumbnailPath: input.thumbnailPath,
-        mimeType: input.mimeType,
-        size: input.size,
-        checksum: input.checksum,
-        metadata: input.metadata
-          ? (input.metadata as Prisma.InputJsonValue)
-          : undefined,
-      },
+      const attachment = await transaction.attachment.create({
+        data: {
+          id,
+          contentId: input.contentId,
+          storageProvider: input.storageProvider,
+          originalFileName: input.originalFileName,
+          extension: input.extension,
+          path: input.path,
+          thumbnailPath: input.thumbnailPath,
+          mimeType: input.mimeType,
+          size: input.size,
+          checksum: input.checksum,
+          metadata: input.metadata
+            ? (input.metadata as Prisma.InputJsonValue)
+            : undefined,
+        },
+      });
+      await this.enqueue(transaction, attachment.id, userId);
+      return attachment;
     });
   }
 
-  async findChunksForUser(userId: string, attachmentId: string) {
+
+
+    async findChunksForUser(userId: string, attachmentId: string) {
     return this.prisma.documentChunk.findMany({
       where: { attachmentId, attachment: { content: { userId } } },
       orderBy: { chunkIndex: 'asc' },
@@ -230,39 +256,58 @@ export class AttachmentRepository extends BaseRepository {
     id: string,
     dto: UpdateAttachmentDto,
   ): Promise<Attachment> {
-    await this.findByIdForUser(userId, id);
+    return this.prisma.$transaction(async (transaction) => {
+      const existing = await transaction.attachment.findFirst({
+        where: { id, content: { userId } },
+        select: { id: true },
+      });
+      this.throwIfNotFound(existing, `Attachment '${id}' not found`);
 
-    return this.prisma.attachment.update({
-      where: {
-        id,
-      },
-      data: {
-        originalFileName: dto.originalFileName,
-        thumbnailPath:
-          dto.thumbnailPath === undefined ? undefined : dto.thumbnailPath,
-        checksum: dto.checksum,
-        metadata:
-          dto.metadata === undefined
-            ? undefined
-            : (dto.metadata as Prisma.InputJsonValue),
-      },
+      const attachment = await transaction.attachment.update({
+        where: { id },
+        data: {
+          originalFileName: dto.originalFileName,
+          thumbnailPath:
+            dto.thumbnailPath === undefined ? undefined : dto.thumbnailPath,
+          checksum: dto.checksum,
+          metadata:
+            dto.metadata === undefined
+              ? undefined
+              : (dto.metadata as Prisma.InputJsonValue),
+        },
+      });
+      await this.enqueue(transaction, id, userId);
+      return attachment;
     });
   }
 
-  /**
+
+
+    /**
    * Delete attachment.
    */
   async delete(userId: string, id: string): Promise<Attachment> {
-    await this.findByIdForUser(userId, id);
+    return this.prisma.$transaction(async (transaction) => {
+      const existing = await transaction.attachment.findFirst({
+        where: { id, content: { userId } },
+        select: { id: true },
+      });
+      this.throwIfNotFound(existing, `Attachment '${id}' not found`);
 
-    return this.prisma.attachment.delete({
-      where: {
+      const attachment = await transaction.attachment.delete({ where: { id } });
+      await this.enqueue(
+        transaction,
         id,
-      },
+        userId,
+        SearchOutboxOperation.DELETE,
+      );
+      return attachment;
     });
   }
 
-  /**
+
+
+    /**
    * Check whether attachment exists.
    */
   async exists(id: string): Promise<boolean> {
@@ -283,6 +328,20 @@ export class AttachmentRepository extends BaseRepository {
     contentId: string,
   ): Promise<void> {
     await this.findContentByIdForUser(userId, contentId);
+  }
+
+  private async enqueue(
+    transaction: Prisma.TransactionClient,
+    entityId: string,
+    userId: string,
+    operation: SearchOutboxOperation = SearchOutboxOperation.UPSERT,
+  ): Promise<void> {
+    await appendSearchOutboxEvent(transaction, {
+      entityType: SearchOutboxEntityType.ATTACHMENT,
+      entityId,
+      userId,
+      operation,
+    });
   }
 
   /**
