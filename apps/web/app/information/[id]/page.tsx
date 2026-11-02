@@ -17,6 +17,7 @@ import { ContentActions } from "@/components/content/content-actions";
 import { ConfirmationDialog } from "@/components/content/confirmation-dialog";
 import { ContentEditDialog } from "@/components/content/content-edit-dialog";
 import { BlockEditor } from "@/components/content/block-editor";
+import { ContentTagManager } from "@/components/content/content-tag-manager";
 import { AppShell } from "@/components/layout/app-shell";
 import {
   getContentById,
@@ -343,6 +344,7 @@ export default function ContentDetailPage() {
           </section>
 
           <BlockEditor contentId={content.id} />
+          <ContentTagManager contentId={content.id} />
 
           <section className="mt-12 pb-16">
             <div className="flex items-end justify-between border-b border-[var(--border)] pb-3">
