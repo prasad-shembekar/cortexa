@@ -68,9 +68,7 @@ describe('FolderRepository ownership', () => {
 
     await expect(
       repository.restoreDeleted('user-a', 'folder-child'),
-    ).rejects.toThrow(
-      'Restore the parent folder before restoring this folder',
-    );
+    ).rejects.toThrow('Restore the parent folder before restoring this folder');
     expect(transaction.folder.update).not.toHaveBeenCalled();
   });
 
