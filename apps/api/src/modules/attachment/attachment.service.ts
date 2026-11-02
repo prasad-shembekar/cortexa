@@ -229,6 +229,11 @@ export class AttachmentService {
     }
   }
 
+  async findChunks(userId: string, id: string) {
+    await this.attachmentRepository.findByIdForUser(userId, id);
+    return this.attachmentRepository.findChunksForUser(userId, id);
+  }
+
   /**
    * Retrieve attachment.
    */
