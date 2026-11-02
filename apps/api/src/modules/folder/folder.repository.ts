@@ -23,7 +23,11 @@ export class FolderRepository extends BaseRepository {
     super();
   }
 
-  async create(userId: string, id: string, dto: CreateFolderDto): Promise<Folder> {
+  async create(
+    userId: string,
+    id: string,
+    dto: CreateFolderDto,
+  ): Promise<Folder> {
     return this.prisma.$transaction(async (transaction) => {
       if (dto.parentFolderId) {
         await this.findOwnedFolder(transaction, userId, dto.parentFolderId);
@@ -61,7 +65,11 @@ export class FolderRepository extends BaseRepository {
     return this.prisma.folder.count({ where });
   }
 
-  async update(userId: string, id: string, dto: UpdateFolderDto): Promise<Folder> {
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateFolderDto,
+  ): Promise<Folder> {
     return this.prisma.$transaction(async (transaction) => {
       await this.findOwnedFolder(transaction, userId, id);
       if (dto.parentFolderId) {
@@ -160,17 +168,15 @@ export class FolderRepository extends BaseRepository {
         where: { id },
         data: { deletedAt: new Date() },
       });
-      await this.enqueue(
-        transaction,
-        id,
-        userId,
-        SearchOutboxOperation.DELETE,
-      );
+      await this.enqueue(transaction, id, userId, SearchOutboxOperation.DELETE);
       return folder;
     });
   }
 
-  async findChildren(userId: string, parentFolderId: string): Promise<Folder[]> {
+  async findChildren(
+    userId: string,
+    parentFolderId: string,
+  ): Promise<Folder[]> {
     return this.prisma.folder.findMany({
       where: { userId, parentFolderId, deletedAt: null },
       orderBy: { sortOrder: 'asc' },
