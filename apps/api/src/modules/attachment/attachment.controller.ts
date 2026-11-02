@@ -114,7 +114,9 @@ export class AttachmentController {
   }
 
   @Get(':id/chunks')
-  @ApiOperation({ summary: 'Retrieve extracted document chunks for an owned attachment' })
+  @ApiOperation({
+    summary: 'Retrieve extracted document chunks for an owned attachment',
+  })
   findChunks(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.attachmentService.findChunks(user.sub, id);
   }
