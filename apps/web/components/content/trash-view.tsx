@@ -82,12 +82,16 @@ export function TrashView() {
       } else {
         await restoreDeletedFolder(entry.item.id);
       }
-      setEntries((current) =>
-        current.filter(
+      setEntries((current) => {
+        const remaining = current.filter(
           (candidate) =>
             !(candidate.kind === entry.kind && candidate.item.id === entry.item.id),
-        ),
-      );
+        );
+        if (remaining.length === 0 && page > 1) {
+          setPage((currentPage) => currentPage - 1);
+        }
+        return remaining;
+      });
     } catch (restoreError) {
       console.error("Failed to restore trash item", restoreError);
       setError(
