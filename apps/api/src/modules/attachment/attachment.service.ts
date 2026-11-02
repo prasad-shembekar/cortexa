@@ -19,6 +19,11 @@ const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
   // PDF
   'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+  'text/markdown',
+  'text/csv',
+  'application/json',
 
   // Images
   'image/jpeg',
@@ -141,6 +146,9 @@ export class AttachmentService {
       `${attachmentId}${safeExtension}`,
     ].join('/');
 
+    let persistedAttachment = false;
+    let indexedAttachment = false;
+
     try {
       await this.cloudflareR2Service.upload(
         storageKey,
@@ -172,8 +180,10 @@ export class AttachmentService {
         },
       );
 
-      await this.documentProcessingService.enqueue(attachment.id, userId);
+      persistedAttachment = true;
       await this.searchIndexService.indexAttachment(attachment);
+      indexedAttachment = true;
+      await this.documentProcessingService.enqueue(attachment.id, userId);
 
       return attachment;
     } catch (error) {
@@ -184,6 +194,15 @@ export class AttachmentService {
         storageKey,
         error,
       });
+
+      if (indexedAttachment) {
+        try { await this.searchIndexService.deleteAttachment(attachmentId); }
+        catch (indexCleanupError) { this.logger.error('Failed to clean up attachment search index', { attachmentId, error: indexCleanupError }); }
+      }
+      if (persistedAttachment) {
+        try { await this.attachmentRepository.delete(userId, attachmentId); }
+        catch (recordCleanupError) { this.logger.error('Failed to clean up attachment metadata', { attachmentId, error: recordCleanupError }); }
+      }
 
       try {
         await this.cloudflareR2Service.delete(storageKey);
