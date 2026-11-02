@@ -368,6 +368,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       }),
     ).rejects.toMatchObject({ code: 'P2002' });
   });
+
   it('records dead-letter replay audit metadata transactionally', async () => {
     await prisma.searchOutboxEvent.create({
       data: {
@@ -497,5 +498,4 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       'integration-retention-processing',
     ]);
   });
-
 });
