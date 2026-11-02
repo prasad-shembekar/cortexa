@@ -34,12 +34,22 @@ describe('Search outbox OpenSearch outage/recovery integration', () => {
 
     containerId = execFileSync(
       'docker',
-      ['ps', '--filter', 'ancestor=opensearchproject/opensearch:3', '--format', '{{.ID}}'],
+      [
+        'ps',
+        '--filter',
+        'ancestor=opensearchproject/opensearch:3',
+        '--format',
+        '{{.ID}}',
+      ],
       { encoding: 'utf8' },
-    ).trim().split('\n')[0];
+    )
+      .trim()
+      .split('\n')[0];
 
     if (!containerId) {
-      throw new Error('The OpenSearch integration service container was not found');
+      throw new Error(
+        'The OpenSearch integration service container was not found',
+      );
     }
 
     prisma = new PrismaService(logger);
