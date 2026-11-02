@@ -87,6 +87,12 @@ export class DocumentProcessingProcessor extends WorkerHost {
       }
 
       const chunks = this.chunker.chunk(extracted.text);
+      const attachmentMetadata =
+        attachment.metadata &&
+        typeof attachment.metadata === 'object' &&
+        !Array.isArray(attachment.metadata)
+          ? attachment.metadata
+          : {};
 
       await this.prisma.$transaction(async (transaction) => {
         await transaction.documentChunk.deleteMany({ where: { attachmentId } });
@@ -114,11 +120,7 @@ export class DocumentProcessingProcessor extends WorkerHost {
             processingError: null,
             processedAt: new Date(),
             metadata: {
-              ...((attachment.metadata &&
-              typeof attachment.metadata === 'object' &&
-              !Array.isArray(attachment.metadata)
-                ? attachment.metadata
-                : {}),
+              ...attachmentMetadata,
               extractionMethod: extracted.extractionMethod,
               extractedCharacterCount: extracted.text.length,
               chunkCount: chunks.length,
