@@ -35,8 +35,12 @@ describe('DocumentProcessingOutboxDispatcher', () => {
 
   let dispatcher: DocumentProcessingOutboxDispatcher;
 
-  const lastUpdate = (): UpdateArguments =>
-    updateMany.mock.calls.at(-1)?.[0] as unknown as UpdateArguments;
+  const lastUpdate = (): UpdateArguments => {
+    const calls = updateMany.mock.calls as unknown as Array<
+      [UpdateArguments]
+    >;
+    return calls.at(-1)?.[0] as UpdateArguments;
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
