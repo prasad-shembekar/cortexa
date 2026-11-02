@@ -206,7 +206,7 @@ export class BlockService {
         throw new BadRequestException('Invalid block hierarchy detected');
       }
       visited.add(currentId);
-      const current = await this.blockRepository.findByIdForUser(userId, currentId);
+      const current = await this.blockRepository.findByIdForUser(\n        userId,\n        currentId,\n      );
       currentId = current.parentBlockId;
     }
 
