@@ -26,6 +26,7 @@ These notes teach concepts and proposed architecture. They do not claim that eve
 | Real-time collaboration | WebSockets, OT, CRDTs, presence, revocation, recovery | [03 — Collaborative Systems](./03-collaborative-systems.md) |
 | Testing and quality | Test strategy, integration, CI/CD and release confidence | [Phase 3 — Testing Foundation](./cto-phase-3-testing.md) |
 | Core product workflows | Content aggregates, block editing, ownership, ordering, error recovery and release evidence | [Phase 4 — Core Product Completeness](./cto-phase-4-core-product.md) |
+| Product strategy and architecture | Positioning, competition, USP validation, cloud SaaS, tenant isolation, provenance and proactive intelligence | [Phase 0 — Product Strategy & Architecture](./cto-phase-0-product-strategy.md) |
 
 ## Recommended learning sequence
 
