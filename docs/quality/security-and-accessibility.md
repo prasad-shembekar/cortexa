@@ -12,7 +12,7 @@ This repository runs security and accessibility checks in GitHub Actions. These 
 | axe-core + Playwright | Pull requests | Detect WCAG 2.0 A/AA and WCAG 2.1 A/AA rules on login and registration | None in production; test-only dependency and CI browser time |
 | Existing CI | Pull requests and pushes to main | Lint, typecheck, unit, API E2E, PostgreSQL integration, browser smoke and build | None |
 
-The accessibility job uses a temporary, pinned Playwright/axe installation in the CI runner. It does not add a runtime dependency to the web application bundle.
+The accessibility job uses a temporary, pinned Playwright/axe installation in the CI runner. It does not add a runtime dependency to the web application bundle. Dependabot is configured to check the pnpm workspace and GitHub Actions weekly, grouping non-breaking package updates.
 
 ## What these checks do not prove
 
