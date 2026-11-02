@@ -160,8 +160,12 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
         const content = await this.prisma.content.findFirst({
           where: { id: event.entityId, userId: event.userId, deletedAt: null },
         });
-        if (content) await this.searchIndex.indexContent(content);
-        else await this.searchIndex.deleteContent(event.entityId);
+        if (content) {
+          await this.searchIndex.indexContent(content);
+          await this.synchronizeContentAttachments(event.entityId, event.userId);
+        } else {
+          await this.deleteContentAndAttachments(event.entityId);
+        }
         return;
       }
       case SearchOutboxEntityType.FOLDER: {
@@ -186,10 +190,39 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private async synchronizeContentAttachments(
+    contentId: string,
+    userId: string,
+  ): Promise<void> {
+    const attachments = await this.prisma.attachment.findMany({
+      where: {
+        contentId,
+        content: { userId, deletedAt: null },
+      },
+    });
+
+    for (const attachment of attachments) {
+      await this.searchIndex.indexAttachment(attachment);
+    }
+  }
+
+  private async deleteContentAndAttachments(contentId: string): Promise<void> {
+    const attachments = await this.prisma.attachment.findMany({
+      where: { contentId },
+      select: { id: true },
+    });
+
+    for (const attachment of attachments) {
+      await this.searchIndex.deleteAttachment(attachment.id);
+    }
+
+    await this.searchIndex.deleteContent(contentId);
+  }
+
   private async deleteFromIndex(event: ClaimedSearchOutboxEvent): Promise<void> {
     switch (event.entityType) {
       case SearchOutboxEntityType.CONTENT:
-        await this.searchIndex.deleteContent(event.entityId);
+        await this.deleteContentAndAttachments(event.entityId);
         return;
       case SearchOutboxEntityType.FOLDER:
         await this.searchIndex.deleteFolder(event.entityId);
