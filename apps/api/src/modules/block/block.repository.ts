@@ -277,23 +277,25 @@ export class BlockRepository extends BaseRepository {
 
     // Move to a temporary negative range first so unique(contentId, sortOrder)
     // cannot reject valid swaps while the final order is being applied.
-    await this.prisma.$transaction(
-      dto.blocks.map((block, index) =>
-        this.prisma.contentBlock.update({
-          where: { id: block.id },
-          data: { sortOrder: -(index + 1) },
-        }),
-      ),
-    );
+    return this.prisma.$transaction(async (transaction) => {
+      await Promise.all(
+        dto.blocks.map((block, index) =>
+          transaction.contentBlock.update({
+            where: { id: block.id },
+            data: { sortOrder: -(index + 1) },
+          }),
+        ),
+      );
 
-    return this.prisma.$transaction(
-      dto.blocks.map((block) =>
-        this.prisma.contentBlock.update({
-          where: { id: block.id },
-          data: { sortOrder: block.sortOrder },
-        }),
-      ),
-    );
+      return Promise.all(
+        dto.blocks.map((block) =>
+          transaction.contentBlock.update({
+            where: { id: block.id },
+            data: { sortOrder: block.sortOrder },
+          }),
+        ),
+      );
+    });
   }
 
   /**
