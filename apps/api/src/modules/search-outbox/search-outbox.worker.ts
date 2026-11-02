@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import {
   SearchOutboxEntityType,
   SearchOutboxOperation,
@@ -84,7 +80,9 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
               AND candidate."availableAt" <= NOW()
             ) OR (
               candidate."status" = 'PROCESSING'
-              AND candidate."lockedAt" < NOW() - (${LOCK_TIMEOUT_MINUTES} * INTERVAL '1 minute')
+              AND candidate."lockedAt" < NOW() - (
+                ${LOCK_TIMEOUT_MINUTES} * INTERVAL '1 minute'
+              )
             )
           )
           AND NOT EXISTS (
@@ -143,7 +141,8 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
         },
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown indexing error';
+      const message =
+        error instanceof Error ? error.message : 'Unknown indexing error';
       const terminal = event.attempts >= MAX_ATTEMPTS;
       const backoff = Math.min(
         1_000 * 2 ** Math.max(event.attempts - 1, 0),
@@ -153,7 +152,9 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
       await this.prisma.searchOutboxEvent.update({
         where: { id: event.id },
         data: {
-          status: terminal ? SearchOutboxStatus.DEAD_LETTER : SearchOutboxStatus.PENDING,
+          status: terminal
+            ? SearchOutboxStatus.DEAD_LETTER
+            : SearchOutboxStatus.PENDING,
           availableAt: new Date(Date.now() + backoff),
           lockedAt: null,
           lastError: message.slice(0, 2_000),
@@ -181,7 +182,10 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
         });
         if (content) {
           await this.searchIndex.indexContent(content);
-          await this.synchronizeContentAttachments(event.entityId, event.userId);
+          await this.synchronizeContentAttachments(
+            event.entityId,
+            event.userId,
+          );
         } else {
           await this.deleteContentAndAttachments(event.entityId, event.userId);
         }
@@ -240,5 +244,4 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
 
     await this.searchIndex.deleteContent(contentId);
   }
-
 }
