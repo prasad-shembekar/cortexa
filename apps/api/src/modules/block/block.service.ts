@@ -77,7 +77,6 @@ export class BlockService {
     });
 
     if (dto.parentBlockId !== undefined && dto.parentBlockId !== null) {
-      await this.blockRepository.findByIdForUser(userId, dto.parentBlockId);
       if (await this.isDescendantBlock(userId, id, dto.parentBlockId)) {
         throw new BadRequestException(
           'Block cannot be moved into its descendant',
@@ -118,8 +117,6 @@ export class BlockService {
     }
 
     if (dto.parentBlockId !== undefined && dto.parentBlockId !== null) {
-      await this.blockRepository.findByIdForUser(userId, dto.parentBlockId);
-
       if (await this.isDescendantBlock(userId, id, dto.parentBlockId)) {
         throw new BadRequestException(
           'Block cannot be moved into its descendant',
