@@ -135,15 +135,14 @@ export class AuthController {
 
   private assertSameOrigin(request: Request): void {
     const origin = request.headers.origin;
-    const allowedOrigins = (
+    const allowedOrigins =
       this.configService.get<string>('CORS_ORIGINS') ??
-      'http://localhost:3000'
-    )
-      .split(',')
+      'http://localhost:3000';
+    const normalizedOrigins = allowedOrigins.split(',')
       .map((value) => value.trim())
       .filter(Boolean);
 
-    if (!origin || !allowedOrigins.includes(origin)) {
+    if (!origin || !normalizedOrigins.includes(origin)) {
       throw new UnauthorizedException('Invalid request origin');
     }
   }
