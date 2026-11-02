@@ -76,17 +76,33 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
     return this.prisma.$transaction((transaction) =>
       transaction.$queryRaw<ClaimedSearchOutboxEvent[]>`
         WITH candidates AS (
-          SELECT "id"
-          FROM "SearchOutboxEvent"
+          SELECT candidate."id"
+          FROM "SearchOutboxEvent" AS candidate
           WHERE (
-            "status" = 'PENDING'
-            AND "availableAt" <= NOW()
-          ) OR (
-            "status" = 'PROCESSING'
-            AND "lockedAt" < NOW() - (${LOCK_TIMEOUT_MINUTES} * INTERVAL '1 minute')
+            (
+              candidate."status" = 'PENDING'
+              AND candidate."availableAt" <= NOW()
+            ) OR (
+              candidate."status" = 'PROCESSING'
+              AND candidate."lockedAt" < NOW() - (${LOCK_TIMEOUT_MINUTES} * INTERVAL '1 minute')
+            )
           )
-          ORDER BY "createdAt" ASC
-          FOR UPDATE SKIP LOCKED
+          AND NOT EXISTS (
+            SELECT 1
+            FROM "SearchOutboxEvent" AS earlier
+            WHERE earlier."entityType" = candidate."entityType"
+              AND earlier."entityId" = candidate."entityId"
+              AND (
+                earlier."createdAt" < candidate."createdAt"
+                OR (
+                  earlier."createdAt" = candidate."createdAt"
+                  AND earlier."id" < candidate."id"
+                )
+              )
+              AND earlier."status" IN ('PENDING', 'PROCESSING')
+          )
+          ORDER BY candidate."createdAt" ASC, candidate."id" ASC
+          FOR UPDATE OF candidate SKIP LOCKED
           LIMIT ${BATCH_SIZE}
         )
         UPDATE "SearchOutboxEvent" AS event
@@ -150,11 +166,8 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private async synchronize(event: ClaimedSearchOutboxEvent): Promise<void> {
-    if (event.operation === SearchOutboxOperation.DELETE) {
-      await this.deleteFromIndex(event);
-      return;
-    }
-
+    // Always project the latest database state. This makes retries and
+    // delayed events safe when an entity is restored before delivery.
     switch (event.entityType) {
       case SearchOutboxEntityType.CONTENT: {
         const content = await this.prisma.content.findFirst({
@@ -219,17 +232,4 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
     await this.searchIndex.deleteContent(contentId);
   }
 
-  private async deleteFromIndex(event: ClaimedSearchOutboxEvent): Promise<void> {
-    switch (event.entityType) {
-      case SearchOutboxEntityType.CONTENT:
-        await this.deleteContentAndAttachments(event.entityId);
-        return;
-      case SearchOutboxEntityType.FOLDER:
-        await this.searchIndex.deleteFolder(event.entityId);
-        return;
-      case SearchOutboxEntityType.ATTACHMENT:
-        await this.searchIndex.deleteAttachment(event.entityId);
-        return;
-    }
-  }
 }
