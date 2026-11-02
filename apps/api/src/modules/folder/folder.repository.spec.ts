@@ -56,6 +56,24 @@ describe('FolderRepository ownership', () => {
     });
   });
 
+  it('requires the parent folder to be restored before a deleted child folder', async () => {
+    transaction.folder.findFirst
+      .mockResolvedValueOnce({
+        id: 'folder-child',
+        userId: 'user-a',
+        parentFolderId: 'folder-parent',
+        deletedAt: new Date(),
+      })
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      repository.restoreDeleted('user-a', 'folder-child'),
+    ).rejects.toThrow(
+      'Restore the parent folder before restoring this folder',
+    );
+    expect(transaction.folder.update).not.toHaveBeenCalled();
+  });
+
   it('restores only a deleted folder owned by the caller and emits an upsert event', async () => {
     const deleted = { id: 'folder-a', userId: 'user-a', deletedAt: new Date() };
     const restored = { ...deleted, deletedAt: null };
