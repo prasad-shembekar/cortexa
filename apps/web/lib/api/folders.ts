@@ -11,6 +11,7 @@ export interface FolderItem {
   isArchived?: boolean;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
 }
 
 export interface FolderListMeta {
@@ -98,6 +99,40 @@ export async function getFolders(
       totalPages: Math.ceil(response.data.length / limit),
     },
   };
+}
+
+export async function getTrashFolders(
+  page = 1,
+  limit = 100,
+): Promise<FolderListResponse> {
+  const response = await apiRequest<ApiEnvelope<FolderItem[]>>(
+    `/folders/trash?page=${page}&limit=${limit}`,
+    { method: "GET", requiresAuth: true },
+  );
+  if (!Array.isArray(response?.data)) {
+    throw new Error("Invalid folder trash response received from the API.");
+  }
+  return {
+    data: response.data,
+    meta: response.meta ?? {
+      page,
+      limit,
+      total: response.data.length,
+      totalPages: Math.ceil(response.data.length / limit),
+    },
+  };
+}
+
+export async function restoreDeletedFolder(id: string): Promise<FolderItem> {
+  if (!id) throw new Error("Folder ID is required.");
+  const response = await apiRequest<ApiEnvelope<FolderItem>>(
+    `/folders/${encodeURIComponent(id)}/restore-deleted`,
+    { method: "POST", requiresAuth: true },
+  );
+  return assertValidFolder(
+    response?.data,
+    "The API did not return the restored folder.",
+  );
 }
 
 export async function createFolder(
