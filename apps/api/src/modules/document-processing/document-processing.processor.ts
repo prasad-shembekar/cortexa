@@ -3,7 +3,11 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { UnrecoverableError, type Job } from 'bullmq';
-import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
+import {
+  DocumentProcessingStatus,
+  Prisma,
+  StorageProvider,
+} from '@prisma/client';
 
 import { LoggerService } from '../../common/logger/logger.service';
 import { QUEUE } from '../../common/queue/queue.constants';
@@ -56,7 +60,7 @@ export class DocumentProcessingProcessor extends WorkerHost {
 
     try {
       if (attachment.storageProvider !== StorageProvider.CLOUDFLARE_R2) {
-        throw new Error(
+        throw new BadRequestException(
           `Unsupported document storage provider: ${attachment.storageProvider}`,
         );
       }
@@ -110,10 +114,15 @@ export class DocumentProcessingProcessor extends WorkerHost {
             processingError: null,
             processedAt: new Date(),
             metadata: {
+              ...((attachment.metadata &&
+              typeof attachment.metadata === 'object' &&
+              !Array.isArray(attachment.metadata)
+                ? attachment.metadata
+                : {}) as Record<string, unknown>),
               extractionMethod: extracted.extractionMethod,
               extractedCharacterCount: extracted.text.length,
               chunkCount: chunks.length,
-            },
+            } as Prisma.InputJsonValue,
           },
         });
       });
