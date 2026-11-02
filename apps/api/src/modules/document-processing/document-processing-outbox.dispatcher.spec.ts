@@ -36,9 +36,7 @@ describe('DocumentProcessingOutboxDispatcher', () => {
   let dispatcher: DocumentProcessingOutboxDispatcher;
 
   const lastUpdate = (): UpdateArguments => {
-    const calls = updateMany.mock.calls as unknown as Array<
-      [UpdateArguments]
-    >;
+    const calls = updateMany.mock.calls as unknown as Array<[UpdateArguments]>;
     return calls.at(-1)?.[0] as UpdateArguments;
   };
 
