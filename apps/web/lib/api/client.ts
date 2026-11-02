@@ -1,8 +1,7 @@
 import {
   clearTokens,
   getAccessToken,
-  getRefreshToken,
-  setTokens,
+  setAccessToken,
 } from "@/lib/auth/storage";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/v1";
@@ -24,7 +23,6 @@ export class ApiError extends Error {
 
   constructor(message: string, status: number) {
     super(message);
-
     this.name = "ApiError";
     this.status = status;
   }
@@ -48,22 +46,16 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return data as T;
 }
 
-async function refreshAccessToken(): Promise<boolean> {
-  const refreshToken = getRefreshToken();
+let refreshPromise: Promise<boolean> | null = null;
 
-  if (!refreshToken) {
-    return false;
-  }
-
+async function performRefresh(): Promise<boolean> {
   try {
     const response = await fetch(`${API_URL}/auth/refresh`, {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        refreshToken,
-      }),
     });
 
     if (!response.ok) {
@@ -73,7 +65,6 @@ async function refreshAccessToken(): Promise<boolean> {
 
     const envelope = (await response.json()) as ApiEnvelope<{
       accessToken: string;
-      refreshToken?: string;
     }>;
 
     if (!envelope?.data?.accessToken) {
@@ -81,25 +72,22 @@ async function refreshAccessToken(): Promise<boolean> {
       return false;
     }
 
-    setTokens({
-      accessToken: envelope.data.accessToken,
-
-      /*
-       * Some refresh implementations rotate
-       * the refresh token while others keep the
-       * existing one.
-       *
-       * Preserve the existing refresh token when
-       * the backend doesn't return a new one.
-       */
-      refreshToken: envelope.data.refreshToken ?? refreshToken,
-    });
-
+    setAccessToken(envelope.data.accessToken);
     return true;
   } catch {
     clearTokens();
     return false;
   }
+}
+
+function refreshAccessToken(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = performRefresh().finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
 }
 
 interface RequestOptions extends RequestInit {
@@ -111,17 +99,8 @@ export async function apiRequest<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const { requiresAuth = false, headers, ...requestOptions } = options;
-
   const requestHeaders = new Headers(headers);
 
-  /*
-   * JSON requests get an explicit
-   * application/json content type.
-   *
-   * FormData must NOT receive a manually
-   * assigned Content-Type because the browser
-   * generates the multipart boundary.
-   */
   if (
     !requestHeaders.has("Content-Type") &&
     requestOptions.body &&
@@ -140,21 +119,15 @@ export async function apiRequest<T>(
 
   let response = await fetch(`${API_URL}${path}`, {
     ...requestOptions,
+    credentials: "include",
     headers: requestHeaders,
   });
 
-  /*
-   * Access token expired.
-   *
-   * Refresh once, then retry the original
-   * request with the new access token.
-   */
   if (response.status === 401 && requiresAuth) {
     const refreshed = await refreshAccessToken();
 
     if (!refreshed) {
       clearTokens();
-
       throw new ApiError("Session expired", 401);
     }
 
@@ -166,6 +139,7 @@ export async function apiRequest<T>(
 
     response = await fetch(`${API_URL}${path}`, {
       ...requestOptions,
+      credentials: "include",
       headers: requestHeaders,
     });
   }

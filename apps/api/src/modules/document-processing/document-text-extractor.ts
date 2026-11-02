@@ -6,6 +6,9 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { inflateRawSync, inflateSync } from 'node:zlib';
 
+const MAX_DOCX_DOCUMENT_XML_BYTES = 10 * 1024 * 1024;
+const MAX_DOCX_ARCHIVE_ENTRIES = 10_000;
+
 export interface ExtractedDocument {
   text: string;
   extractionMethod: 'plain-text' | 'docx-xml' | 'pdf-text' | 'ocr';
@@ -83,50 +86,106 @@ export class DocumentTextExtractor {
   private readDocxDocumentXml(buffer: Buffer): string {
     const eocd = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
 
-    if (eocd < 0) {
+    if (eocd < 0 || eocd + 22 > buffer.length) {
       throw new BadRequestException('The DOCX archive is invalid.');
     }
 
     const entries = buffer.readUInt16LE(eocd + 10);
     let offset = buffer.readUInt32LE(eocd + 16);
+    let documentXml: string | null = null;
+    let hasContentTypes = false;
+
+    if (entries > MAX_DOCX_ARCHIVE_ENTRIES) {
+      throw new BadRequestException(
+        'The DOCX archive contains too many entries.',
+      );
+    }
 
     for (let index = 0; index < entries; index += 1) {
-      if (buffer.readUInt32LE(offset) !== 0x02014b50) {
+      if (
+        offset + 46 > buffer.length ||
+        buffer.readUInt32LE(offset) !== 0x02014b50
+      ) {
         throw new BadRequestException('The DOCX archive is malformed.');
       }
 
       const method = buffer.readUInt16LE(offset + 10);
-      const size = buffer.readUInt32LE(offset + 20);
+      const compressedSize = buffer.readUInt32LE(offset + 20);
+      const uncompressedSize = buffer.readUInt32LE(offset + 24);
       const nameLength = buffer.readUInt16LE(offset + 28);
       const extraLength = buffer.readUInt16LE(offset + 30);
       const commentLength = buffer.readUInt16LE(offset + 32);
       const localOffset = buffer.readUInt32LE(offset + 42);
+      const entryEnd = offset + 46 + nameLength + extraLength + commentLength;
+
+      if (entryEnd > buffer.length) {
+        throw new BadRequestException('The DOCX archive is malformed.');
+      }
+
       const name = buffer.toString(
         'utf8',
         offset + 46,
         offset + 46 + nameLength,
       );
 
-      if (name === 'word/document.xml') {
-        const localNameLength = buffer.readUInt16LE(localOffset + 26);
-        const localExtraLength = buffer.readUInt16LE(localOffset + 28);
-        const start = localOffset + 30 + localNameLength + localExtraLength;
-        const compressed = buffer.subarray(start, start + size);
-
-        if (method === 0) return compressed.toString('utf8');
-        if (method === 8) return inflateRawSync(compressed).toString('utf8');
-
-        throw new BadRequestException(
-          'The DOCX compression method is unsupported.',
-        );
+      if (name === '[Content_Types].xml') {
+        hasContentTypes = true;
       }
 
-      offset += 46 + nameLength + extraLength + commentLength;
+      if (name === 'word/document.xml') {
+        if (
+          uncompressedSize > MAX_DOCX_DOCUMENT_XML_BYTES ||
+          compressedSize > MAX_DOCX_DOCUMENT_XML_BYTES ||
+          (compressedSize > 0 && uncompressedSize / compressedSize > 100)
+        ) {
+          throw new BadRequestException(
+            'The DOCX document XML exceeds safe extraction limits.',
+          );
+        }
+
+        if (
+          localOffset + 30 > buffer.length ||
+          buffer.readUInt32LE(localOffset) !== 0x04034b50
+        ) {
+          throw new BadRequestException(
+            'The DOCX local file header is malformed.',
+          );
+        }
+
+        const localNameLength = buffer.readUInt16LE(localOffset + 26);
+        const localExtraLength = buffer.readUInt16LE(localOffset + 28);
+        const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+        const dataEnd = dataStart + compressedSize;
+
+        if (dataEnd > buffer.length) {
+          throw new BadRequestException(
+            'The DOCX compressed data is truncated.',
+          );
+        }
+
+        const compressed = buffer.subarray(dataStart, dataEnd);
+
+        if (method === 0) {
+          documentXml = compressed.toString('utf8');
+        } else if (method === 8) {
+          documentXml = inflateRawSync(compressed, {
+            maxOutputLength: MAX_DOCX_DOCUMENT_XML_BYTES,
+          }).toString('utf8');
+        } else {
+          throw new BadRequestException(
+            'The DOCX compression method is unsupported.',
+          );
+        }
+      }
+
+      offset = entryEnd;
     }
 
-    throw new BadRequestException(
-      'The DOCX file does not contain document XML.',
-    );
+    if (!hasContentTypes || !documentXml) {
+      throw new BadRequestException('The file is not a valid DOCX document.');
+    }
+
+    return documentXml;
   }
 
   private extractPdfText(buffer: Buffer): string {

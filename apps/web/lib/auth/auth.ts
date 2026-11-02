@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api/client";
-import { clearTokens, getRefreshToken, setTokens } from "@/lib/auth/storage";
+import { clearTokens, setAccessToken } from "@/lib/auth/storage";
 
 import type { AuthTokens, AuthUser, RegisterResponse } from "./types";
 
@@ -28,17 +28,14 @@ export async function login(input: LoginInput): Promise<AuthTokens> {
     body: JSON.stringify(input),
   });
 
-  if (!response?.data?.accessToken || !response?.data?.refreshToken) {
+  if (!response?.data?.accessToken) {
     throw new Error(
-      "Login succeeded but the server did not return valid authentication tokens.",
+      "Login succeeded but the server did not return a valid access token.",
     );
   }
 
-  const tokens = response.data;
-
-  setTokens(tokens);
-
-  return tokens;
+  setAccessToken(response.data.accessToken);
+  return response.data;
 }
 
 export async function register(
@@ -65,17 +62,10 @@ export async function getCurrentUser(): Promise<AuthUser> {
 }
 
 export async function logout(): Promise<void> {
-  const refreshToken = getRefreshToken();
-
   try {
-    if (refreshToken) {
-      await apiRequest("/auth/logout", {
-        method: "POST",
-        body: JSON.stringify({
-          refreshToken,
-        }),
-      });
-    }
+    await apiRequest("/auth/logout", {
+      method: "POST",
+    });
   } finally {
     clearTokens();
   }
