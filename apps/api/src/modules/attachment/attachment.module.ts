@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 
 import { StorageModule } from '../../common/storage/storage.module';
-import { SearchModule } from '../search/search.module';
 import { DocumentProcessingModule } from '../document-processing/document-processing.module';
 
 import { AttachmentController } from './attachment.controller';
@@ -10,7 +9,7 @@ import { AttachmentRepository } from './attachment.repository';
 import { AttachmentService } from './attachment.service';
 
 @Module({
-  imports: [StorageModule, SearchModule, DocumentProcessingModule],
+  imports: [StorageModule, DocumentProcessingModule],
   controllers: [AttachmentController, ContentAttachmentsController],
   providers: [AttachmentService, AttachmentRepository],
   exports: [AttachmentService, AttachmentRepository],
