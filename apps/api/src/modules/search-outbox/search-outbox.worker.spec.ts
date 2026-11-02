@@ -119,6 +119,13 @@ describe('SearchOutboxWorker', () => {
       operation: SearchOutboxOperation.DELETE,
     });
 
+    expect(prisma.attachment.findMany).toHaveBeenCalledWith({
+      where: {
+        contentId: event.entityId,
+        content: { userId: event.userId },
+      },
+      select: { id: true },
+    });
     expect(searchIndex.deleteAttachment).toHaveBeenCalledWith('attachment-1');
     expect(searchIndex.deleteContent).toHaveBeenCalledWith(event.entityId);
   });
