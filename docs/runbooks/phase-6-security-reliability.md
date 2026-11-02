@@ -107,6 +107,15 @@ Before production release, attach:
 
 PostgreSQL is authoritative. SearchOutboxEvent rows are durable synchronization intents; OpenSearch is a rebuildable projection.
 
+### Metrics and alerts
+
+The API Prometheus endpoint exposes:
+
+- `search_outbox_events{status="..."}` — event counts by delivery status.
+- `search_outbox_oldest_pending_age_seconds` — age of the oldest pending event.
+
+Alert on sustained pending backlog growth, oldest pending age beyond the search freshness objective, any DEAD_LETTER count above zero, and PROCESSING leases that repeatedly expire. Pair these signals with worker logs and OpenSearch health.
+
 ### Inspect backlog
 
 Run against the target environment using a read-only operator role:
