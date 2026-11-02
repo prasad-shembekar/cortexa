@@ -207,4 +207,25 @@ describe('SearchOutboxWorker', () => {
     expect(searchIndex.deleteAttachment).toHaveBeenCalledWith(event.entityId);
     expect(searchIndex.indexAttachment).not.toHaveBeenCalled();
   });
+  it('waits for an in-flight poll before completing graceful shutdown', async () => {
+    let finishPoll: (() => void) | undefined;
+    const inFlight = new Promise<void>((resolve) => {
+      finishPoll = resolve;
+    });
+    worker['activePoll'] = inFlight;
+
+    let shutdownFinished = false;
+    const shutdown = worker.onModuleDestroy().then(() => {
+      shutdownFinished = true;
+    });
+
+    await Promise.resolve();
+    expect(shutdownFinished).toBe(false);
+
+    finishPoll?.();
+    await shutdown;
+
+    expect(shutdownFinished).toBe(true);
+  });
+
 });
