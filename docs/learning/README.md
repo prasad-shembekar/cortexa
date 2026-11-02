@@ -4,7 +4,11 @@ A practical learning library for understanding how to design, build, secure and 
 
 The notes are written for progressive learning: start with the plain-English explanation, follow the architecture, inspect the trade-offs, then apply the idea to Information OS.
 
-## Phase 5 — Document Intelligence\n\nSee [CTO Learning — Phase 5: Document Intelligence](./cto-phase-5-document-intelligence.md) for the ingestion pipeline, queue reliability, extraction boundaries, OCR adapter contract and operational decisions.\n\n## How to use this library
+## Phase 5 — Document Intelligence
+
+See [CTO Learning — Phase 5: Document Intelligence](./cto-phase-5-document-intelligence.md) for the ingestion pipeline, queue reliability, extraction boundaries, OCR adapter contract and operational decisions.
+
+## How to use this library
 
 For each topic:
 
