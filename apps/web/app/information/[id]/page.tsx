@@ -176,6 +176,20 @@ export default function ContentDetailPage() {
   }, [contentId, attachmentReloadVersion]);
 
   useEffect(() => {
+    const hasPendingDocuments = attachments.some(
+      (attachment) =>
+        attachment.processingStatus === "PENDING" ||
+        attachment.processingStatus === "PROCESSING",
+    );
+    if (!hasPendingDocuments) return;
+
+    const interval = window.setInterval(() => {
+      setAttachmentReloadVersion((version) => version + 1);
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [attachments]);
+
+  useEffect(() => {
     let cancelled = false;
 
     async function loadFolders() {
