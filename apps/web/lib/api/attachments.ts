@@ -8,6 +8,9 @@ export interface AttachmentItem {
   mimeType: string;
   size: number;
   storageProvider: string;
+  processingStatus: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  processingError?: string | null;
+  processedAt?: string | null;
   path: string;
   thumbnailPath?: string | null;
   checksum?: string | null;
@@ -121,5 +124,25 @@ export async function uploadAttachment(
     throw new Error("The API did not return the uploaded attachment.");
   }
 
+  return response.data;
+}
+
+export interface AttachmentChunkItem {
+  id: string;
+  chunkIndex: number;
+  text: string;
+  characterCount: number;
+  metadata?: unknown;
+}
+
+export async function getAttachmentChunks(id: string): Promise<AttachmentChunkItem[]> {
+  if (!id) throw new Error("Attachment ID is required.");
+  const response = await apiRequest<ApiEnvelope<AttachmentChunkItem[]>>(
+    `/attachments/${id}/chunks`,
+    { method: "GET", requiresAuth: true },
+  );
+  if (!Array.isArray(response?.data)) {
+    throw new Error("Invalid extracted document response received from the API.");
+  }
   return response.data;
 }

@@ -113,6 +113,14 @@ export class AttachmentController {
     return this.attachmentService.upload(user.sub, file, dto);
   }
 
+  @Get(':id/chunks')
+  @ApiOperation({
+    summary: 'Retrieve extracted document chunks for an owned attachment',
+  })
+  findChunks(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.attachmentService.findChunks(user.sub, id);
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Retrieve attachment by id',

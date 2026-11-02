@@ -8,6 +8,7 @@ import { AttachmentRepository } from './attachment.repository';
 import { IdService } from '../../common/id';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { SearchIndexService } from '../search/search-index.service';
+import { DocumentProcessingService } from '../document-processing/document-processing.service';
 
 import { LoggerService } from '../../common/logger/logger.service';
 
@@ -23,6 +24,7 @@ describe('AttachmentService', () => {
     createUploaded: jest.fn(),
     findByIdForUser: jest.fn(),
     findByContentForUser: jest.fn(),
+    findChunksForUser: jest.fn(),
     assertContentOwnership: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
@@ -35,6 +37,10 @@ describe('AttachmentService', () => {
   const cloudflareR2Service = {
     upload: jest.fn(),
     delete: jest.fn(),
+  };
+
+  const documentProcessingService = {
+    enqueue: jest.fn().mockResolvedValue(undefined),
   };
 
   const searchIndexService = {
@@ -70,6 +76,10 @@ describe('AttachmentService', () => {
         {
           provide: SearchIndexService,
           useValue: searchIndexService,
+        },
+        {
+          provide: DocumentProcessingService,
+          useValue: documentProcessingService,
         },
         {
           provide: LoggerService,
@@ -194,6 +204,10 @@ describe('AttachmentService', () => {
       expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
         attachment,
       );
+      expect(documentProcessingService.enqueue).toHaveBeenCalledWith(
+        attachmentId,
+        userId,
+      );
 
       expect(result).toEqual(attachment);
     });
@@ -282,6 +296,27 @@ describe('AttachmentService', () => {
       expect(cloudflareR2Service.delete).toHaveBeenCalledWith(storageKey);
 
       expect(searchIndexService.indexAttachment).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findChunks', () => {
+    it('verifies attachment ownership before returning extracted chunks', async () => {
+      const attachment = { id: 'attachment-1' };
+      const chunks = [{ id: 'chunk-1', chunkIndex: 0, text: 'private text' }];
+      attachmentRepository.findByIdForUser.mockResolvedValue(attachment);
+      attachmentRepository.findChunksForUser.mockResolvedValue(chunks);
+
+      await expect(
+        service.findChunks('user-1', 'attachment-1'),
+      ).resolves.toEqual(chunks);
+      expect(attachmentRepository.findByIdForUser).toHaveBeenCalledWith(
+        'user-1',
+        'attachment-1',
+      );
+      expect(attachmentRepository.findChunksForUser).toHaveBeenCalledWith(
+        'user-1',
+        'attachment-1',
+      );
     });
   });
 

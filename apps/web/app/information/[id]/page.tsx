@@ -18,6 +18,7 @@ import { ConfirmationDialog } from "@/components/content/confirmation-dialog";
 import { ContentEditDialog } from "@/components/content/content-edit-dialog";
 import { BlockEditor } from "@/components/content/block-editor";
 import { ContentTagManager } from "@/components/content/content-tag-manager";
+import { DocumentExtractionPreview } from "@/components/content/document-extraction-preview";
 import { AppShell } from "@/components/layout/app-shell";
 import {
   getContentById,
@@ -174,6 +175,20 @@ export default function ContentDetailPage() {
     void loadAttachments();
     return () => { cancelled = true; };
   }, [contentId, attachmentReloadVersion]);
+
+  useEffect(() => {
+    const hasPendingDocuments = attachments.some(
+      (attachment) =>
+        attachment.processingStatus === "PENDING" ||
+        attachment.processingStatus === "PROCESSING",
+    );
+    if (!hasPendingDocuments) return;
+
+    const interval = window.setInterval(() => {
+      setAttachmentReloadVersion((version) => version + 1);
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [attachments]);
 
   useEffect(() => {
     let cancelled = false;
@@ -385,6 +400,8 @@ export default function ContentDetailPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[11px] font-medium text-[var(--text-primary)]">{attachment.originalFileName}</p>
                       <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">{formatFileSize(attachment.size)} · {attachment.mimeType}</p>
+                      <p className="mt-1 text-[9px] text-[var(--text-muted)]" role="status">{attachment.processingStatus === 'COMPLETED' ? 'Text extracted' : attachment.processingStatus === 'FAILED' ? `Processing failed: ${attachment.processingError ?? 'Unknown error'}` : attachment.processingStatus === 'PROCESSING' ? 'Extracting text…' : 'Queued for extraction'}</p>
+                      <DocumentExtractionPreview attachmentId={attachment.id} processingStatus={attachment.processingStatus} />
                     </div>
                     <button
                       type="button"

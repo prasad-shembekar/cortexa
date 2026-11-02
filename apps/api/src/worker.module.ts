@@ -4,8 +4,15 @@ import { LoggerModule } from './common/logger/logger.module';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { QueueModule } from './common/queue/queue.module';
 import { RedisModule } from './common/redis/redis.module';
+import { DocumentProcessingWorkerModule } from './modules/document-processing/document-processing.worker.module';
 
 @Module({
-  imports: [LoggerModule, RedisModule, QueueModule, PrismaModule],
+  imports: [
+    LoggerModule,
+    RedisModule,
+    QueueModule,
+    PrismaModule,
+    DocumentProcessingWorkerModule,
+  ],
 })
 export class WorkerModule {}

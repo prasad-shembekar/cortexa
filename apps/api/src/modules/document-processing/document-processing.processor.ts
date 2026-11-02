@@ -1,0 +1,137 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import type { Job } from 'bullmq';
+import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
+
+import { LoggerService } from '../../common/logger/logger.service';
+import { QUEUE } from '../../common/queue/queue.constants';
+import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
+import { PrismaService } from '../../database/prisma/prisma.service';
+
+import { DocumentChunker } from './document-chunker';
+import { DocumentTextExtractor } from './document-text-extractor';
+
+const MAX_EXTRACTED_CHARACTERS = 5_000_000;
+
+interface DocumentJobPayload {
+  attachmentId: string;
+  userId: string;
+}
+
+@Processor(QUEUE.ATTACHMENT_PROCESSING, { concurrency: 3 })
+@Injectable()
+export class DocumentProcessingProcessor extends WorkerHost {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: CloudflareR2Service,
+    private readonly extractor: DocumentTextExtractor,
+    private readonly chunker: DocumentChunker,
+    private readonly logger: LoggerService,
+  ) {
+    super();
+  }
+
+  async process(job: Job<DocumentJobPayload>): Promise<void> {
+    const { attachmentId, userId } = job.data;
+    const attachment = await this.prisma.attachment.findFirst({
+      where: { id: attachmentId, content: { userId } },
+    });
+
+    if (
+      !attachment ||
+      attachment.processingStatus === DocumentProcessingStatus.COMPLETED
+    ) {
+      return;
+    }
+
+    await this.prisma.attachment.update({
+      where: { id: attachmentId },
+      data: {
+        processingStatus: DocumentProcessingStatus.PROCESSING,
+        processingError: null,
+      },
+    });
+
+    try {
+      if (attachment.storageProvider !== StorageProvider.CLOUDFLARE_R2) {
+        throw new Error(
+          `Unsupported document storage provider: ${attachment.storageProvider}`,
+        );
+      }
+
+      const file = await this.storage.download(attachment.path);
+      const extracted = await this.extractor.extract(file, attachment.mimeType);
+      if (extracted.text.length > MAX_EXTRACTED_CHARACTERS) {
+        throw new Error(
+          'Extracted document text exceeds the 5 MB processing limit.',
+        );
+      }
+
+      const chunks = this.chunker.chunk(extracted.text);
+
+      await this.prisma.$transaction(async (transaction) => {
+        await transaction.documentChunk.deleteMany({ where: { attachmentId } });
+
+        if (chunks.length > 0) {
+          await transaction.documentChunk.createMany({
+            data: chunks.map((chunk) => ({
+              id: `${attachmentId}-${chunk.chunkIndex}`,
+              attachmentId,
+              contentId: attachment.contentId,
+              chunkIndex: chunk.chunkIndex,
+              text: chunk.text,
+              characterCount: chunk.characterCount,
+              metadata: { extractionMethod: extracted.extractionMethod },
+            })),
+          });
+        }
+
+        await transaction.attachment.update({
+          where: { id: attachmentId },
+          data: {
+            processingStatus: DocumentProcessingStatus.COMPLETED,
+            processingError: null,
+            processedAt: new Date(),
+            metadata: {
+              extractionMethod: extracted.extractionMethod,
+              extractedCharacterCount: extracted.text.length,
+              chunkCount: chunks.length,
+            },
+          },
+        });
+      });
+
+      this.logger.info('Document processing completed', {
+        attachmentId,
+        userId,
+        chunkCount: chunks.length,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unknown document processing error';
+      const terminal =
+        error instanceof BadRequestException ||
+        job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+
+      if (terminal) {
+        await this.prisma.attachment.update({
+          where: { id: attachmentId },
+          data: {
+            processingStatus: DocumentProcessingStatus.FAILED,
+            processingError: message.slice(0, 2000),
+          },
+        });
+      }
+
+      this.logger.error('Document processing attempt failed', {
+        attachmentId,
+        userId,
+        terminal,
+        error,
+      });
+      throw error;
+    }
+  }
+}

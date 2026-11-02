@@ -14,9 +14,9 @@ This repository is under active development. The presence of an integration or d
 - PostgreSQL persistence through Prisma.
 - Authentication with JWT access tokens and refresh-token persistence.
 - Content and folder management APIs.
-- Attachment upload/storage integration.
+- Attachment upload/storage integration with asynchronous document extraction and processing status.
 - OpenSearch-backed lexical search.
-- Redis and BullMQ dependencies with a worker bootstrap.
+- Redis and BullMQ background document-processing worker.
 - API validation, Swagger documentation, structured logging, health endpoints, and metrics.
 - GitHub Actions quality workflow for install, lint, typecheck, unit tests, and build.
 

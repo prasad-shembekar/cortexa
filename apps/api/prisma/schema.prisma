@@ -109,6 +109,8 @@ model Content {
 
   attachments Attachment[]
 
+  documentChunks DocumentChunk[]
+
   tags ContentTag[]
 
   @@index([userId])
@@ -177,11 +179,34 @@ model Attachment {
 
   metadata Json?
 
+  processingStatus DocumentProcessingStatus @default(PENDING)
+  processingError String?
+  processedAt DateTime?
+
+  documentChunks DocumentChunk[]
+
   createdAt DateTime @default(now())
 
   updatedAt DateTime @updatedAt
 
   @@index([contentId])
+  @@index([processingStatus])
+}
+
+model DocumentChunk {
+  id String @id
+  attachmentId String
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  contentId String
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  chunkIndex Int
+  text String
+  characterCount Int
+  metadata Json?
+  createdAt DateTime @default(now())
+
+  @@unique([attachmentId, chunkIndex])
+  @@index([contentId, chunkIndex])
 }
 
 model Tag {
@@ -283,4 +308,11 @@ enum StorageProvider {
   CLOUDINARY
   AZURE_BLOB
   AWS_S3
+}
+
+enum DocumentProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
 }
