@@ -19,7 +19,11 @@ export class ContentRepository extends BaseRepository {
     super();
   }
 
-  async create(id: string, userId: string, dto: CreateContentDto): Promise<Content> {
+  async create(
+    id: string,
+    userId: string,
+    dto: CreateContentDto,
+  ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
       if (dto.folderId) {
         const folder = await transaction.folder.findFirst({
@@ -61,7 +65,11 @@ export class ContentRepository extends BaseRepository {
     return this.prisma.content.count({ where });
   }
 
-  async update(userId: string, id: string, dto: UpdateContentDto): Promise<Content> {
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateContentDto,
+  ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
       await this.assertContentOwnership(transaction, userId, id);
       if (dto.folderId) {
@@ -119,7 +127,11 @@ export class ContentRepository extends BaseRepository {
     });
   }
 
-  async move(userId: string, id: string, folderId: string | null): Promise<Content> {
+  async move(
+    userId: string,
+    id: string,
+    folderId: string | null,
+  ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
       await this.assertContentOwnership(transaction, userId, id);
       if (folderId) {
