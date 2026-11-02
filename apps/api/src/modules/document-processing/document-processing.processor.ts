@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import type { Job } from 'bullmq';
 import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
 
 import { QUEUE } from '../../common/queue/queue.constants';
