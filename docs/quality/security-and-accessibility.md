@@ -9,7 +9,7 @@ This repository runs security and accessibility checks in GitHub Actions. These 
 | CodeQL security-extended | Pull requests, pushes to main, weekly schedule | Static analysis for JavaScript/TypeScript security issues | None |
 | pnpm audit | Same security workflow | Detect high and critical dependency advisories in the lockfile | None |
 | Dependency Review | Pull requests | Reject dependency changes with high-severity known advisories | None |
-| axe-core + Playwright | Pull requests | Detect WCAG 2.1 A/AA and WCAG 2.2? No; the configured tags are WCAG 2.1 A/AA and WCAG 2.0 A/AA on login and registration | None in production; test-only dependency and CI browser time |
+| axe-core + Playwright | Pull requests | Detect WCAG 2.0 A/AA and WCAG 2.1 A/AA rules on login and registration | None in production; test-only dependency and CI browser time |
 | Existing CI | Pull requests and pushes to main | Lint, typecheck, unit, API E2E, PostgreSQL integration, browser smoke and build | None |
 
 The accessibility job uses a temporary, pinned Playwright/axe installation in the CI runner. It does not add a runtime dependency to the web application bundle.
