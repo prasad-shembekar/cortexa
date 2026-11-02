@@ -110,10 +110,6 @@ describe('AttachmentService', () => {
         dto,
       );
 
-      const persistedUpload = attachmentRepository.createUploaded.mock
-        .calls[0]?.[2] as unknown as { checksum: string };
-      expect(persistedUpload.checksum).toMatch(/^[a-f0-9]{64}$/);
-
       expect(result).toEqual(attachment);
     });
   });
@@ -181,6 +177,9 @@ describe('AttachmentService', () => {
           },
         }),
       );
+      const persistedUpload = attachmentRepository.createUploaded.mock
+        .calls[0]?.[2] as unknown as { checksum: string };
+      expect(persistedUpload.checksum).toMatch(/^[a-f0-9]{64}$/);
       expect(result).toEqual(attachment);
     });
 
