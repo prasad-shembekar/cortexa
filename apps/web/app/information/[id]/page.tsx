@@ -16,6 +16,8 @@ import { AuthGuard } from "@/components/auth/auth-guard";
 import { ContentActions } from "@/components/content/content-actions";
 import { ConfirmationDialog } from "@/components/content/confirmation-dialog";
 import { ContentEditDialog } from "@/components/content/content-edit-dialog";
+import { BlockEditor } from "@/components/content/block-editor";
+import { ContentTagManager } from "@/components/content/content-tag-manager";
 import { AppShell } from "@/components/layout/app-shell";
 import {
   getContentById,
@@ -70,19 +72,6 @@ function formatDate(dateString: string): string {
     day: "numeric",
     month: "short",
     year: "numeric",
-  });
-}
-
-function formatDateTime(dateString: string): string {
-  const date = new Date(dateString);
-  if (Number.isNaN(date.getTime())) return "Unknown";
-
-  return date.toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
   });
 }
 
@@ -341,20 +330,8 @@ export default function ContentDetailPage() {
             </div>
           </section>
 
-          <section className="mt-12">
-            <div className="flex items-end justify-between border-b border-[var(--border)] pb-3">
-              <div>
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">Information</p>
-                <h2 className="mt-1 text-[15px] font-medium tracking-[-0.02em] text-[var(--text-primary)]">Content</h2>
-              </div>
-              <p className="text-[10px] text-[var(--text-muted)]">Updated {formatDateTime(content.updatedAt)}</p>
-            </div>
-            <div className="min-h-[140px] border-b border-[var(--border)] py-8">
-              <p className="whitespace-pre-wrap text-[12px] leading-7 text-[var(--text-secondary)]">
-                {content.description || "No content has been added yet."}
-              </p>
-            </div>
-          </section>
+          <BlockEditor contentId={content.id} />
+          <ContentTagManager contentId={content.id} />
 
           <section className="mt-12 pb-16">
             <div className="flex items-end justify-between border-b border-[var(--border)] pb-3">
