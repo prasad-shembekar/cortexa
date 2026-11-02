@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - phase/5-document-intelligence
   push:
     branches:
       - main
