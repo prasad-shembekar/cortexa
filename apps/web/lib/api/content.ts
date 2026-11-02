@@ -21,6 +21,7 @@ export interface ContentItem {
   archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
   folderId?: string | null;
 }
 
@@ -173,6 +174,32 @@ export async function getContent(
     data: response.data,
     meta: response.meta,
   };
+}
+
+export async function getTrashContent(
+  page = 1,
+  limit = 100,
+): Promise<ContentListResponse> {
+  const response = await apiRequest<ApiEnvelope<ContentItem[]>>(
+    `/content/trash?page=${page}&limit=${limit}`,
+    { method: "GET", requiresAuth: true },
+  );
+  if (!Array.isArray(response?.data) || !response.meta) {
+    throw new Error("Invalid trash response received from the API.");
+  }
+  return { data: response.data, meta: response.meta };
+}
+
+export async function restoreDeletedContent(id: string): Promise<ContentItem> {
+  if (!id) throw new Error("Content ID is required.");
+  const response = await apiRequest<ApiEnvelope<ContentItem>>(
+    `/content/${encodeURIComponent(id)}/restore-deleted`,
+    { method: "POST", requiresAuth: true },
+  );
+  return assertValidContent(
+    response?.data,
+    "The API did not return the restored information item.",
+  );
 }
 
 /**
