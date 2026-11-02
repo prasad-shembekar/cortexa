@@ -40,7 +40,9 @@ describe('AuthController secure refresh cookie', () => {
 
   const responseObject = () => response as unknown as Response;
 
-  it('sets the refresh token as an HttpOnly, secure, same-site cookie and omits it from JSON', async () => {
+  it(
+    'sets the refresh token as an HttpOnly, secure, same-site cookie and omits it from JSON',
+    async () => {
     authService.login.mockResolvedValue({
       accessToken: 'short-lived-access',
       refreshToken: 'long-lived-refresh',
