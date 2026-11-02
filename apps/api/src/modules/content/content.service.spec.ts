@@ -85,8 +85,13 @@ describe('ContentService', () => {
       const restored = { id: 'content-deleted', deletedAt: null };
       contentRepository.restoreDeleted.mockResolvedValue(restored);
 
-      await expect(service.restoreDeleted('user-1', 'content-deleted')).resolves.toBe(restored);
-      expect(contentRepository.restoreDeleted).toHaveBeenCalledWith('user-1', 'content-deleted');
+      await expect(
+        service.restoreDeleted('user-1', 'content-deleted'),
+      ).resolves.toBe(restored);
+      expect(contentRepository.restoreDeleted).toHaveBeenCalledWith(
+        'user-1',
+        'content-deleted',
+      );
     });
   });
 
