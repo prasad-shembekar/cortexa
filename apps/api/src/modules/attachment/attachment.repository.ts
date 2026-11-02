@@ -296,7 +296,6 @@ export class AttachmentRepository extends BaseRepository {
     });
   }
 
-
   /**
    * Check whether attachment exists.
    */
