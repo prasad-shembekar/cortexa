@@ -8,6 +8,9 @@ export interface AttachmentItem {
   mimeType: string;
   size: number;
   storageProvider: string;
+  processingStatus: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  processingError?: string | null;
+  processedAt?: string | null;
   path: string;
   thumbnailPath?: string | null;
   checksum?: string | null;
