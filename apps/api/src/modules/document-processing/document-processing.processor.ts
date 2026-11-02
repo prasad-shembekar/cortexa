@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
@@ -60,6 +62,19 @@ export class DocumentProcessingProcessor extends WorkerHost {
       }
 
       const file = await this.storage.download(attachment.path);
+      if (file.length !== attachment.size) {
+        throw new BadRequestException(
+          'Stored object size does not match the uploaded attachment metadata.',
+        );
+      }
+      if (attachment.checksum) {
+        const checksum = createHash('sha256').update(file).digest('hex');
+        if (checksum !== attachment.checksum) {
+          throw new BadRequestException(
+            'Stored object checksum does not match the uploaded attachment metadata.',
+          );
+        }
+      }
       const extracted = await this.extractor.extract(file, attachment.mimeType);
       if (extracted.text.length > MAX_EXTRACTED_CHARACTERS) {
         throw new Error(
