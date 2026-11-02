@@ -129,7 +129,6 @@ describe('AttachmentService', () => {
       expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
         attachment,
       );
-      expect(documentProcessingService.enqueue).toHaveBeenCalledWith(attachmentId, userId);
 
       expect(result).toEqual(attachment);
     });
@@ -202,6 +201,7 @@ describe('AttachmentService', () => {
       expect(searchIndexService.indexAttachment).toHaveBeenCalledWith(
         attachment,
       );
+      expect(documentProcessingService.enqueue).toHaveBeenCalledWith(attachmentId, userId);
 
       expect(result).toEqual(attachment);
     });
