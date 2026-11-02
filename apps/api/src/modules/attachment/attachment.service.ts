@@ -50,6 +50,8 @@ export class AttachmentService {
 
     private readonly searchIndexService: SearchIndexService,
 
+    private readonly documentProcessingService: DocumentProcessingService,
+
     private readonly logger: LoggerService,
   ) {}
 
@@ -170,6 +172,7 @@ export class AttachmentService {
         },
       );
 
+      await this.documentProcessingService.enqueue(attachment.id, userId);
       await this.searchIndexService.indexAttachment(attachment);
 
       return attachment;
