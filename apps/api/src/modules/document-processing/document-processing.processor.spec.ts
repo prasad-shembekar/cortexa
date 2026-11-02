@@ -147,8 +147,10 @@ describe('DocumentProcessingProcessor', () => {
 
     await processor.process(createJob());
 
-    const createManyArguments = chunkCreateMany.mock.calls[0]?.[0] as unknown as
-      CreateManyArguments;
+    const createManyCalls = chunkCreateMany.mock.calls as unknown as Array<
+      [CreateManyArguments]
+    >;
+    const createManyArguments = createManyCalls[0]?.[0];
     expect(createManyArguments.data).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -158,15 +160,14 @@ describe('DocumentProcessingProcessor', () => {
         }),
       ]),
     );
-    expect(createManyArguments.data[0].startOffset).toEqual(
-      expect.any(Number),
-    );
-    expect(createManyArguments.data[0].endOffset).toEqual(
-      expect.any(Number),
-    );
+    expect(createManyArguments.data[0].startOffset).toEqual(expect.any(Number));
+    expect(createManyArguments.data[0].endOffset).toEqual(expect.any(Number));
 
-    const updateArguments = transactionAttachmentUpdate.mock.calls[0]?.[0] as unknown as
-      AttachmentUpdateArguments;
+    const attachmentUpdateCalls =
+      transactionAttachmentUpdate.mock.calls as unknown as Array<
+        [AttachmentUpdateArguments]
+      >;
+    const updateArguments = attachmentUpdateCalls[0]?.[0];
     expect(updateArguments.where).toEqual({ id: 'attachment-1' });
     expect(updateArguments.data.processingStatus).toBe(
       DocumentProcessingStatus.COMPLETED,
