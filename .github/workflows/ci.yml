@@ -87,8 +87,22 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+      opensearch:
+        image: opensearchproject/opensearch:3
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: "true"
+          OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -fsS http://localhost:9200/_cluster/health >/dev/null || exit 1"
+          --health-interval 15s
+          --health-timeout 10s
+          --health-retries 20
     env:
       DATABASE_URL: postgresql://information_os:integration_password@localhost:5432/information_os_test
+      OPENSEARCH_NODE: http://localhost:9200
       NODE_ENV: test
     steps:
       - name: Checkout repository
