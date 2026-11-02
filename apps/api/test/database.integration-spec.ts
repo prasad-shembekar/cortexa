@@ -145,16 +145,22 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       folderRepository.findById('integration-user-a', folder.id),
     ).resolves.toMatchObject({ id: folder.id, name: 'Recoverable folder' });
 
-    const events = await prisma.searchOutboxEvent.findMany({
-      where: {
-        entityId: { in: [content.id, folder.id] },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
-    expect(events.map((event) => event.operation)).toEqual([
+    const [contentEvents, folderEvents] = await Promise.all([
+      prisma.searchOutboxEvent.findMany({
+        where: { entityId: content.id },
+        orderBy: { createdAt: 'asc' },
+      }),
+      prisma.searchOutboxEvent.findMany({
+        where: { entityId: folder.id },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+    expect(contentEvents.map((event) => event.operation)).toEqual([
       SearchOutboxOperation.UPSERT,
       SearchOutboxOperation.DELETE,
       SearchOutboxOperation.UPSERT,
+    ]);
+    expect(folderEvents.map((event) => event.operation)).toEqual([
       SearchOutboxOperation.UPSERT,
       SearchOutboxOperation.DELETE,
       SearchOutboxOperation.UPSERT,
