@@ -172,6 +172,7 @@ describe('AttachmentService', () => {
           path: `attachments/${userId}/${contentId}/${attachmentId}.pdf`,
           mimeType: 'application/pdf',
           size: 1234,
+          checksum: expect.stringMatching(/^[a-f0-9]{64}$/),
           metadata: {
             uploadedBy: userId,
           },
