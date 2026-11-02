@@ -86,7 +86,13 @@ export class AttachmentRepository extends BaseRepository {
     return this.prisma.documentChunk.findMany({
       where: { attachmentId, attachment: { content: { userId } } },
       orderBy: { chunkIndex: 'asc' },
-      select: { id: true, chunkIndex: true, text: true, characterCount: true, metadata: true },
+      select: {
+        id: true,
+        chunkIndex: true,
+        text: true,
+        characterCount: true,
+        metadata: true,
+      },
     });
   }
 
