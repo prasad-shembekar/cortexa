@@ -138,7 +138,8 @@ export class AuthController {
     const allowedOrigins =
       this.configService.get<string>('CORS_ORIGINS') ??
       'http://localhost:3000';
-    const normalizedOrigins = allowedOrigins.split(',')
+    const normalizedOrigins = allowedOrigins
+      .split(',')
       .map((value) => value.trim())
       .filter(Boolean);
 
