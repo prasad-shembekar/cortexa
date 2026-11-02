@@ -83,6 +83,24 @@ describe('SearchOutboxWorker', () => {
     });
   });
 
+  it('reconciles attachment documents when content is re-indexed', async () => {
+    const content = { id: event.entityId, userId: event.userId };
+    const attachment = { id: 'attachment-1', contentId: event.entityId };
+    prisma.content.findFirst.mockResolvedValue(content);
+    prisma.attachment.findMany.mockResolvedValue([attachment]);
+
+    await worker['processEvent'](event);
+
+    expect(searchIndex.indexContent).toHaveBeenCalledWith(content);
+    expect(prisma.attachment.findMany).toHaveBeenCalledWith({
+      where: {
+        contentId: event.entityId,
+        content: { userId: event.userId, deletedAt: null },
+      },
+    });
+    expect(searchIndex.indexAttachment).toHaveBeenCalledWith(attachment);
+  });
+
   it('removes stale search documents when the aggregate no longer exists', async () => {
     prisma.content.findFirst.mockResolvedValue(null);
 
@@ -90,6 +108,18 @@ describe('SearchOutboxWorker', () => {
 
     expect(searchIndex.deleteContent).toHaveBeenCalledWith(event.entityId);
     expect(searchIndex.indexContent).not.toHaveBeenCalled();
+  });
+
+  it('removes attachment documents when content is deleted', async () => {
+    prisma.attachment.findMany.mockResolvedValue([{ id: 'attachment-1' }]);
+
+    await worker['processEvent']({
+      ...event,
+      operation: SearchOutboxOperation.DELETE,
+    });
+
+    expect(searchIndex.deleteAttachment).toHaveBeenCalledWith('attachment-1');
+    expect(searchIndex.deleteContent).toHaveBeenCalledWith(event.entityId);
   });
 
   it('retries transient indexing failures with delayed availability', async () => {
