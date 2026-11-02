@@ -17,6 +17,9 @@ describe('FolderService', () => {
     create: jest.fn(),
     findMany: jest.fn(),
     count: jest.fn(),
+    findTrash: jest.fn(),
+    countTrash: jest.fn(),
+    restoreDeleted: jest.fn(),
     findById: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
@@ -62,6 +65,28 @@ describe('FolderService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('trash lifecycle', () => {
+    it('returns paginated deleted folders', async () => {
+      const deleted = [{ id: 'folder-deleted', deletedAt: new Date() }];
+      folderRepository.findTrash.mockResolvedValue(deleted);
+      folderRepository.countTrash.mockResolvedValue(1);
+
+      await expect(service.findTrash('user-1', 1, 10)).resolves.toEqual({
+        data: deleted,
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      });
+      expect(folderRepository.findTrash).toHaveBeenCalledWith('user-1', 0, 10);
+    });
+
+    it('restores a deleted folder through the repository', async () => {
+      const restored = { id: 'folder-deleted', deletedAt: null };
+      folderRepository.restoreDeleted.mockResolvedValue(restored);
+
+      await expect(service.restoreDeleted('user-1', 'folder-deleted')).resolves.toBe(restored);
+      expect(folderRepository.restoreDeleted).toHaveBeenCalledWith('user-1', 'folder-deleted');
+    });
   });
 
   describe('create', () => {
