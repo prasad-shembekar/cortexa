@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { Attachment, StorageProvider } from '@prisma/client';
@@ -162,6 +164,8 @@ export class AttachmentService {
           mimeType: file.mimetype,
 
           size: file.size,
+
+          checksum: createHash('sha256').update(file.buffer).digest('hex'),
 
           metadata: {
             uploadedBy: userId,
