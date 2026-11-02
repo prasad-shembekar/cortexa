@@ -81,7 +81,9 @@ describe('AuthController secure refresh cookie', () => {
     expect(response.cookie).not.toHaveBeenCalled();
   });
 
-  it('rotates the refresh cookie and returns only the new access token', async () => {
+  it(
+    'rotates the refresh cookie and returns only the new access token',
+    async () => {
     authService.refresh.mockResolvedValue({
       accessToken: 'next-access',
       refreshToken: 'next-refresh',
