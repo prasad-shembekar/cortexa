@@ -6,13 +6,12 @@ import { LoggerService } from '../../common/logger/logger.service';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { DocumentChunker } from './document-chunker';
+import { DocumentProcessingProcessor } from './document-processing.processor';
 
 jest.mock('@nestjs/bullmq', () => ({
   Processor: () => () => undefined,
   WorkerHost: class WorkerHost {},
 }));
-
-import { DocumentProcessingProcessor } from './document-processing.processor';
 import { DocumentTextExtractor } from './document-text-extractor';
 
 interface ProcessingJobData {
