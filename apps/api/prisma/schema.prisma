@@ -238,6 +238,7 @@ model DocumentChunk {
   endOffset Int @default(0)
   metadata Json?
   createdAt DateTime @default(now())
+  embeddings ChunkEmbedding[]
 
   @@unique([attachmentId, chunkIndex])
   @@index([contentId, chunkIndex])
