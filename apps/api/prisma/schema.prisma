@@ -408,3 +408,20 @@ enum DocumentProcessingStatus {
   COMPLETED
   FAILED
 }
+
+
+model ChunkEmbedding {
+  id        String        @id
+  chunkId   String
+  chunk     DocumentChunk @relation(fields: [chunkId], references: [id], onDelete: Cascade)
+  userId    String
+  provider  String
+  model     String
+  dimensions Int         @default(1536)
+  embedding Unsupported("vector(1536)")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@unique([chunkId, provider, model])
+  @@index([userId, model])
+}
