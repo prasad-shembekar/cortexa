@@ -46,6 +46,14 @@ export const envValidationSchema = Joi.object({
     .allow(''),
   DOCUMENT_OCR_API_KEY: Joi.string().optional().allow(''),
 
+  EMBEDDING_API_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://api.openai.com/v1/embeddings'),
+  EMBEDDING_API_KEY: Joi.string().optional().allow(''),
+  EMBEDDING_MODEL: Joi.string().default('text-embedding-3-small'),
+  EMBEDDING_DIMENSIONS: Joi.number().integer().valid(1536).default(1536),
+  EMBEDDING_TIMEOUT_MS: Joi.number().integer().min(1000).max(60000).default(15000),
+
   THROTTLER_TTL: Joi.number().integer().min(1000).default(60000),
   THROTTLER_LIMIT: Joi.number().integer().min(1).default(300),
 });
