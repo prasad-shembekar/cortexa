@@ -7,6 +7,7 @@ import { PrismaModule } from '../../database/prisma/prisma.module';
 import { DocumentChunker } from './document-chunker';
 import { DocumentProcessingModule } from './document-processing.module';
 import { DocumentProcessingProcessor } from './document-processing.processor';
+import { DocumentProcessingOutboxDispatcher } from './document-processing-outbox.dispatcher';
 import { DocumentTextExtractor } from './document-text-extractor';
 
 @Module({
@@ -20,6 +21,7 @@ import { DocumentTextExtractor } from './document-text-extractor';
     DocumentChunker,
     DocumentTextExtractor,
     DocumentProcessingProcessor,
+    DocumentProcessingOutboxDispatcher,
   ],
 })
 export class DocumentProcessingWorkerModule {}

@@ -1,4 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import { DocumentTextExtractor } from './document-text-extractor';
@@ -38,6 +41,38 @@ describe('DocumentTextExtractor', () => {
     await expect(
       extractor.extract(Buffer.from('x'), 'application/octet-stream'),
     ).rejects.toThrow('Document type is not supported');
+  });
+
+  it('rejects non-HTTPS OCR endpoints outside local development', async () => {
+    config.get = jest.fn((key: string) =>
+      key === 'DOCUMENT_OCR_ENDPOINT' ? 'http://example.com/ocr' : undefined,
+    );
+
+    await expect(
+      extractor.extract(Buffer.from('image'), 'image/png'),
+    ).rejects.toThrow(
+      new ServiceUnavailableException(
+        'The OCR endpoint must use HTTPS outside local development.',
+      ),
+    );
+  });
+
+  it('rejects oversized OCR provider responses before parsing', async () => {
+    config.get = jest.fn((key: string) =>
+      key === 'DOCUMENT_OCR_ENDPOINT' ? 'http://localhost:8080/ocr' : undefined,
+    );
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('', {
+        status: 200,
+        headers: { 'content-length': String(6 * 1024 * 1024) },
+      }),
+    );
+
+    await expect(
+      extractor.extract(Buffer.from('image'), 'image/png'),
+    ).rejects.toThrow('OCR provider response exceeds the 5 MB response limit.');
+
+    fetchMock.mockRestore();
   });
 
   it('fails clearly when OCR is required but not configured', async () => {

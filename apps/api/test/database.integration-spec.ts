@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import {
   ContentType,
+  DocumentProcessingOutboxStatus,
   SearchOutboxEntityType,
   SearchOutboxOperation,
   SearchOutboxStatus,
@@ -14,6 +15,7 @@ import { ContentRepository } from '../src/modules/content/content.repository';
 import { FolderRepository } from '../src/modules/folder/folder.repository';
 import { AttachmentRepository } from '../src/modules/attachment/attachment.repository';
 import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
+import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-processing/document-processing-outbox.dispatcher';
 import { SearchIndexService } from '../src/modules/search/search-index.service';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
@@ -50,6 +52,8 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
 
   beforeEach(async () => {
     await prisma.searchOutboxReplayAudit.deleteMany();
+    await prisma.documentProcessingOutboxReplayAudit.deleteMany();
+    await prisma.documentProcessingOutboxEvent.deleteMany();
     await prisma.searchOutboxEvent.deleteMany();
     await prisma.contentTag.deleteMany();
     await prisma.contentBlock.deleteMany();
@@ -173,6 +177,161 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       SearchOutboxOperation.DELETE,
       SearchOutboxOperation.UPSERT,
     ]);
+  });
+
+  it('commits a document processing event atomically with uploaded attachment metadata', async () => {
+    const content = await contentRepository.create(
+      'integration-content-ingestion',
+      'integration-user-a',
+      {
+        title: 'Ingestion source',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+
+    const attachment = await attachmentRepository.createUploaded(
+      'integration-user-a',
+      'integration-attachment-ingestion',
+      {
+        contentId: content.id,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        originalFileName: 'source.pdf',
+        extension: 'pdf',
+        path: 'attachments/integration-user-a/source.pdf',
+        mimeType: 'application/pdf',
+        size: 128,
+      },
+    );
+
+    const event = await prisma.documentProcessingOutboxEvent.findFirstOrThrow({
+      where: { attachmentId: attachment.id },
+    });
+
+    expect(event).toMatchObject({
+      attachmentId: attachment.id,
+      userId: 'integration-user-a',
+      status: DocumentProcessingOutboxStatus.PENDING,
+      attempts: 0,
+    });
+  });
+
+  it('claims document processing events safely across concurrent dispatchers', async () => {
+    const content = await contentRepository.create(
+      'integration-content-dispatch',
+      'integration-user-a',
+      {
+        title: 'Dispatcher source',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+
+    await Promise.all(
+      [
+        'integration-attachment-dispatch-a',
+        'integration-attachment-dispatch-b',
+      ].map((id) =>
+        attachmentRepository.createUploaded('integration-user-a', id, {
+          contentId: content.id,
+          storageProvider: StorageProvider.CLOUDFLARE_R2,
+          originalFileName: `${id}.pdf`,
+          extension: 'pdf',
+          path: `attachments/${id}.pdf`,
+          mimeType: 'application/pdf',
+          size: 128,
+        }),
+      ),
+    );
+
+    const dispatcherA = new DocumentProcessingOutboxDispatcher(
+      prisma,
+      { add: jest.fn() } as never,
+      logger,
+    );
+    const dispatcherB = new DocumentProcessingOutboxDispatcher(
+      prisma,
+      { add: jest.fn() } as never,
+      logger,
+    );
+    const claim = (
+      dispatcher: DocumentProcessingOutboxDispatcher,
+    ): Promise<Array<{ id: string }>> =>
+      (
+        dispatcher as unknown as {
+          claimBatch(): Promise<Array<{ id: string }>>;
+        }
+      ).claimBatch();
+
+    const [claimedA, claimedB] = await Promise.all([
+      claim(dispatcherA),
+      claim(dispatcherB),
+    ]);
+    const allIds = [...claimedA, ...claimedB].map((event) => event.id);
+
+    expect(new Set(allIds).size).toBe(2);
+    expect(
+      await prisma.documentProcessingOutboxEvent.count({
+        where: {
+          id: { in: allIds },
+          status: DocumentProcessingOutboxStatus.PROCESSING,
+          attempts: 1,
+        },
+      }),
+    ).toBe(2);
+  });
+
+  it('reclaims expired document processing leases', async () => {
+    const content = await contentRepository.create(
+      'integration-content-lease',
+      'integration-user-a',
+      {
+        title: 'Lease source',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+    const attachment = await attachmentRepository.createUploaded(
+      'integration-user-a',
+      'integration-attachment-lease',
+      {
+        contentId: content.id,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        originalFileName: 'lease.pdf',
+        extension: 'pdf',
+        path: 'attachments/lease.pdf',
+        mimeType: 'application/pdf',
+        size: 128,
+      },
+    );
+    const event = await prisma.documentProcessingOutboxEvent.findFirstOrThrow({
+      where: { attachmentId: attachment.id },
+    });
+    await prisma.documentProcessingOutboxEvent.update({
+      where: { id: event.id },
+      data: {
+        status: DocumentProcessingOutboxStatus.PROCESSING,
+        attempts: 1,
+        lockedAt: new Date(Date.now() - 10 * 60 * 1_000),
+      },
+    });
+
+    const dispatcher = new DocumentProcessingOutboxDispatcher(
+      prisma,
+      { add: jest.fn() } as never,
+      logger,
+    );
+    const claimed = await (
+      dispatcher as unknown as {
+        claimBatch(): Promise<Array<{ id: string; attempts: number }>>;
+      }
+    ).claimBatch();
+
+    expect(claimed).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: event.id, attempts: 2 }),
+      ]),
+    );
   });
 
   it('prevents one user from reading another user content', async () => {

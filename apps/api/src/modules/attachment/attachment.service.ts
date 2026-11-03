@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { Attachment, StorageProvider } from '@prisma/client';
@@ -5,7 +7,6 @@ import { Attachment, StorageProvider } from '@prisma/client';
 import { LoggerService } from '../../common/logger/logger.service';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { IdService } from '../../common/id';
-import { DocumentProcessingService } from '../document-processing/document-processing.service';
 
 import { AttachmentRepository } from './attachment.repository';
 import { CreateAttachmentDto } from './dto/create-attachment.dto';
@@ -51,8 +52,6 @@ export class AttachmentService {
     private readonly idService: IdService,
 
     private readonly cloudflareR2Service: CloudflareR2Service,
-
-    private readonly documentProcessingService: DocumentProcessingService,
 
     private readonly logger: LoggerService,
   ) {}
@@ -141,8 +140,6 @@ export class AttachmentService {
       `${attachmentId}${safeExtension}`,
     ].join('/');
 
-    let persistedAttachment = false;
-
     try {
       await this.cloudflareR2Service.upload(
         storageKey,
@@ -168,14 +165,13 @@ export class AttachmentService {
 
           size: file.size,
 
+          checksum: createHash('sha256').update(file.buffer).digest('hex'),
+
           metadata: {
             uploadedBy: userId,
           },
         },
       );
-
-      persistedAttachment = true;
-      await this.documentProcessingService.enqueue(attachment.id, userId);
 
       return attachment;
     } catch (error) {
@@ -186,17 +182,6 @@ export class AttachmentService {
         storageKey,
         error,
       });
-
-      if (persistedAttachment) {
-        try {
-          await this.attachmentRepository.delete(userId, attachmentId);
-        } catch (recordCleanupError) {
-          this.logger.error('Failed to clean up attachment metadata', {
-            attachmentId,
-            error: recordCleanupError,
-          });
-        }
-      }
 
       try {
         await this.cloudflareR2Service.delete(storageKey);

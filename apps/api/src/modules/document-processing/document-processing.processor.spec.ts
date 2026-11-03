@@ -1,0 +1,181 @@
+import { UnrecoverableError } from 'bullmq';
+import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
+import type { Job } from 'bullmq';
+
+import { LoggerService } from '../../common/logger/logger.service';
+import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { DocumentChunker } from './document-chunker';
+import { DocumentProcessingProcessor } from './document-processing.processor';
+
+jest.mock('@nestjs/bullmq', () => ({
+  Processor: () => () => undefined,
+  WorkerHost: class WorkerHost {},
+}));
+import { DocumentTextExtractor } from './document-text-extractor';
+
+interface ProcessingJobData {
+  attachmentId: string;
+  userId: string;
+}
+
+interface CreateManyArguments {
+  data: Array<{
+    attachmentId: string;
+    contentId: string;
+    chunkIndex: number;
+    startOffset: number;
+    endOffset: number;
+  }>;
+}
+
+interface AttachmentUpdateArguments {
+  where: { id: string };
+  data: {
+    processingStatus: DocumentProcessingStatus;
+    processedAt?: Date;
+    metadata?: Record<string, unknown>;
+    processingError?: string;
+  };
+}
+
+describe('DocumentProcessingProcessor', () => {
+  const attachmentFindFirst = jest.fn();
+  const attachmentUpdate = jest.fn();
+  const transactionMock = jest.fn();
+  const storageDownload = jest.fn();
+  const extractorExtract = jest.fn();
+  const chunkDeleteMany = jest.fn();
+  const chunkCreateMany = jest.fn();
+  const transactionAttachmentUpdate = jest.fn();
+  const prisma = {
+    attachment: {
+      findFirst: attachmentFindFirst,
+      update: attachmentUpdate,
+    },
+    $transaction: transactionMock,
+  };
+  const storage = { download: storageDownload };
+  const extractor = { extract: extractorExtract };
+  const logger = {
+    info: jest.fn(),
+    error: jest.fn(),
+  } as unknown as LoggerService;
+
+  let processor: DocumentProcessingProcessor;
+
+  const createJob = () =>
+    ({
+      data: { attachmentId: 'attachment-1', userId: 'user-1' },
+      attemptsMade: 0,
+      opts: { attempts: 5 },
+    }) as unknown as Job<ProcessingJobData>;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    processor = new DocumentProcessingProcessor(
+      prisma as unknown as PrismaService,
+      storage as unknown as CloudflareR2Service,
+      extractor as unknown as DocumentTextExtractor,
+      new DocumentChunker(),
+      logger,
+    );
+  });
+
+  it('rejects an object whose checksum differs from uploaded metadata', async () => {
+    const bytes = Buffer.from('%PDF-1.7');
+    attachmentFindFirst.mockResolvedValue({
+      id: 'attachment-1',
+      contentId: 'content-1',
+      storageProvider: StorageProvider.CLOUDFLARE_R2,
+      path: 'attachments/source.pdf',
+      mimeType: 'application/pdf',
+      size: bytes.length,
+      checksum: 'incorrect-checksum',
+      processingStatus: DocumentProcessingStatus.PENDING,
+    });
+    attachmentUpdate.mockResolvedValue({});
+    storageDownload.mockResolvedValue(bytes);
+
+    await expect(processor.process(createJob())).rejects.toThrow(
+      new UnrecoverableError(
+        'Stored object checksum does not match the uploaded attachment metadata.',
+      ),
+    );
+
+    expect(extractorExtract).not.toHaveBeenCalled();
+    expect(attachmentUpdate).toHaveBeenLastCalledWith({
+      where: { id: 'attachment-1' },
+      data: {
+        processingStatus: DocumentProcessingStatus.FAILED,
+        processingError:
+          'Stored object checksum does not match the uploaded attachment metadata.',
+      },
+    });
+  });
+
+  it('persists chunk offsets and completes extraction atomically', async () => {
+    const bytes = Buffer.from('source document');
+    const transaction = {
+      documentChunk: {
+        deleteMany: chunkDeleteMany,
+        createMany: chunkCreateMany,
+      },
+      attachment: {
+        update: transactionAttachmentUpdate,
+      },
+    };
+    chunkDeleteMany.mockResolvedValue({ count: 0 });
+    chunkCreateMany.mockResolvedValue({ count: 2 });
+    transactionAttachmentUpdate.mockResolvedValue({});
+    attachmentFindFirst.mockResolvedValue({
+      id: 'attachment-1',
+      contentId: 'content-1',
+      storageProvider: StorageProvider.CLOUDFLARE_R2,
+      path: 'attachments/source.txt',
+      mimeType: 'text/plain',
+      size: bytes.length,
+      checksum: null,
+      metadata: { uploadedBy: 'user-1' },
+      processingStatus: DocumentProcessingStatus.PENDING,
+    });
+    attachmentUpdate.mockResolvedValue({});
+    transactionMock.mockImplementation(
+      (callback: (tx: typeof transaction) => Promise<unknown>) =>
+        callback(transaction),
+    );
+    storageDownload.mockResolvedValue(bytes);
+    extractorExtract.mockResolvedValue({
+      text: 'First sentence. Second sentence.',
+      extractionMethod: 'plain-text',
+    });
+
+    await processor.process(createJob());
+
+    const createManyCalls = chunkCreateMany.mock.calls as unknown as Array<
+      [CreateManyArguments]
+    >;
+    const createManyArguments = createManyCalls[0]?.[0];
+    expect(createManyArguments.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          attachmentId: 'attachment-1',
+          contentId: 'content-1',
+          chunkIndex: 0,
+        }),
+      ]),
+    );
+    expect(createManyArguments.data[0].startOffset).toEqual(expect.any(Number));
+    expect(createManyArguments.data[0].endOffset).toEqual(expect.any(Number));
+
+    const attachmentUpdateCalls = transactionAttachmentUpdate.mock
+      .calls as unknown as Array<[AttachmentUpdateArguments]>;
+    const updateArguments = attachmentUpdateCalls[0]?.[0];
+    expect(updateArguments.where).toEqual({ id: 'attachment-1' });
+    expect(updateArguments.data.processingStatus).toBe(
+      DocumentProcessingStatus.COMPLETED,
+    );
+    expect(updateArguments.data.processedAt).toBeInstanceOf(Date);
+    expect(updateArguments.data.metadata?.uploadedBy).toBe('user-1');
+  });
+});

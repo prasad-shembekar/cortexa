@@ -102,6 +102,12 @@ export class AttachmentRepository extends BaseRepository {
         },
       });
       await this.enqueue(transaction, attachment.id, userId);
+      await transaction.documentProcessingOutboxEvent.create({
+        data: {
+          attachmentId: attachment.id,
+          userId,
+        },
+      });
       return attachment;
     });
   }
@@ -116,6 +122,8 @@ export class AttachmentRepository extends BaseRepository {
         chunkIndex: true,
         text: true,
         characterCount: true,
+        startOffset: true,
+        endOffset: true,
         metadata: true,
       },
     });

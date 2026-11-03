@@ -22,7 +22,9 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "test:integration": "jest --config ./test/jest-integration.json --runInBand",
     "outbox:replay": "node dist/modules/search-outbox/search-outbox-operations.js replay",
-    "outbox:prune": "node dist/modules/search-outbox/search-outbox-operations.js prune"
+    "outbox:prune": "node dist/modules/search-outbox/search-outbox-operations.js prune",
+    "document-processing:replay": "node dist/modules/document-processing/document-processing-operations.js replay",
+    "document-processing:prune": "node dist/modules/document-processing/document-processing-operations.js prune"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1103.0",

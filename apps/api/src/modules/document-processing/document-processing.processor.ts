@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
+
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import type { Job } from 'bullmq';
+import { UnrecoverableError, type Job } from 'bullmq';
 import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
 
 import { LoggerService } from '../../common/logger/logger.service';
@@ -54,20 +56,39 @@ export class DocumentProcessingProcessor extends WorkerHost {
 
     try {
       if (attachment.storageProvider !== StorageProvider.CLOUDFLARE_R2) {
-        throw new Error(
+        throw new BadRequestException(
           `Unsupported document storage provider: ${attachment.storageProvider}`,
         );
       }
 
       const file = await this.storage.download(attachment.path);
+      if (file.length !== attachment.size) {
+        throw new BadRequestException(
+          'Stored object size does not match the uploaded attachment metadata.',
+        );
+      }
+      if (attachment.checksum) {
+        const checksum = createHash('sha256').update(file).digest('hex');
+        if (checksum !== attachment.checksum) {
+          throw new BadRequestException(
+            'Stored object checksum does not match the uploaded attachment metadata.',
+          );
+        }
+      }
       const extracted = await this.extractor.extract(file, attachment.mimeType);
       if (extracted.text.length > MAX_EXTRACTED_CHARACTERS) {
-        throw new Error(
+        throw new BadRequestException(
           'Extracted document text exceeds the 5 MB processing limit.',
         );
       }
 
       const chunks = this.chunker.chunk(extracted.text);
+      const attachmentMetadata =
+        attachment.metadata &&
+        typeof attachment.metadata === 'object' &&
+        !Array.isArray(attachment.metadata)
+          ? attachment.metadata
+          : {};
 
       await this.prisma.$transaction(async (transaction) => {
         await transaction.documentChunk.deleteMany({ where: { attachmentId } });
@@ -81,6 +102,8 @@ export class DocumentProcessingProcessor extends WorkerHost {
               chunkIndex: chunk.chunkIndex,
               text: chunk.text,
               characterCount: chunk.characterCount,
+              startOffset: chunk.startOffset,
+              endOffset: chunk.endOffset,
               metadata: { extractionMethod: extracted.extractionMethod },
             })),
           });
@@ -93,6 +116,7 @@ export class DocumentProcessingProcessor extends WorkerHost {
             processingError: null,
             processedAt: new Date(),
             metadata: {
+              ...attachmentMetadata,
               extractionMethod: extracted.extractionMethod,
               extractedCharacterCount: extracted.text.length,
               chunkCount: chunks.length,
@@ -131,6 +155,9 @@ export class DocumentProcessingProcessor extends WorkerHost {
         terminal,
         error,
       });
+      if (terminal) {
+        throw new UnrecoverableError(message);
+      }
       throw error;
     }
   }

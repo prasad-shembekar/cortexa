@@ -4,6 +4,8 @@ export interface DocumentTextChunk {
   chunkIndex: number;
   text: string;
   characterCount: number;
+  startOffset: number;
+  endOffset: number;
 }
 
 @Injectable()
@@ -42,13 +44,18 @@ export class DocumentChunker {
         }
       }
 
-      const value = normalized.slice(start, end).trim();
+      const rawValue = normalized.slice(start, end);
+      const value = rawValue.trim();
 
       if (value) {
+        const leadingWhitespace = rawValue.length - rawValue.trimStart().length;
+        const startOffset = start + leadingWhitespace;
         chunks.push({
           chunkIndex: chunks.length,
           text: value,
           characterCount: value.length,
+          startOffset,
+          endOffset: startOffset + value.length,
         });
       }
 
