@@ -45,3 +45,13 @@ The response contains answer and a citations array with chunk, content, attachme
 - It does not execute actions, modify content, or browse external sources.
 - Citation metadata is returned from retrieved chunks; model answers still require human review for consequential decisions.
 - Provider privacy, retention, and data-processing terms must be reviewed before sending sensitive documents to an external model.
+
+
+## Runtime configuration
+
+- AI_CHAT_API_URL
+- AI_CHAT_API_KEY
+- AI_CHAT_MODEL
+- AI_CHAT_TIMEOUT_MS
+
+The chat-completion key and the embedding-provider key are separate secrets. Keep both in deployment secret storage. Do not place either key in browser configuration.

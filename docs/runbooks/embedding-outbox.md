@@ -26,9 +26,10 @@ Inspect events repeatedly failing:
 2. Confirm the worker process is running (pnpm --filter api worker:dev in development).
 3. Inspect the event error without copying source document text or provider credentials into tickets.
 4. Confirm the referenced chunk and parent content still exist and belong to the event user.
-5. Replay a dead-letter event only with an operator identity and reason: pnpm --filter api embedding-outbox:replay --event-id <id> --actor <operator> --reason <reason>. The operation records replay audit metadata.
+5. Replay a dead-letter event only with an operator identity and reason: pnpm --filter api embedding-outbox:replay -- --event-id <id> --actor <operator> --reason <reason>. The operation records replay audit metadata.
 6. Do not manually edit vector rows or change the model name to force compatibility.
-7. Reprocess the source attachment through the supported document-processing workflow when the chunk set itself is stale.
+7. Preview retention cleanup with pnpm --filter api embedding-outbox:prune -- --dry-run; run without --dry-run only after reviewing the eligible counts.
+8. Reprocess the source attachment through the supported document-processing workflow when the chunk set itself is stale.
 
 ## Safety
 

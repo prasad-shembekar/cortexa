@@ -36,9 +36,9 @@ describe('DocumentTextExtractor', () => {
       }
     ).decodeDocxXmlEntities;
 
-    expect(decode.call(extractor, '&amp;lt;script&amp;gt; &quot;safe&quot;')).toBe(
-      '&lt;script&gt; "safe"',
-    );
+    expect(
+      decode.call(extractor, '&amp;lt;script&amp;gt; &quot;safe&quot;'),
+    ).toBe('&lt;script&gt; "safe"');
   });
 
   it('rejects empty documents', async () => {

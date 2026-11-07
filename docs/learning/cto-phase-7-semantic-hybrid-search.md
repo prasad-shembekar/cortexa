@@ -11,7 +11,7 @@ Users can find their own indexed document content by meaning, not only exact wor
 3. A dedicated worker leases pending events with FOR UPDATE SKIP LOCKED.
 4. The provider adapter creates a 1536-dimensional vector.
 5. The worker upserts the vector using the chunk/provider/model uniqueness key.
-6. Transient errors retry with bounded exponential backoff; terminal events remain in the dead-letter state.
+6. Transient errors retry with bounded exponential backoff; terminal events remain in the dead-letter state and can be replayed with an operator/reason audit record.
 7. Deleting a chunk cascades to its embedding and queued embedding event.
 
 ## Retrieval
