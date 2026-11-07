@@ -456,3 +456,16 @@ enum EmbeddingOutboxStatus {
   PROCESSED
   DEAD_LETTER
 }
+
+
+model EmbeddingOutboxReplayAudit {
+  id               String   @id
+  eventId          String
+  actor            String
+  reason           String
+  previousAttempts Int
+  createdAt        DateTime @default(now())
+
+  @@index([eventId, createdAt])
+  @@index([createdAt])
+}
