@@ -73,7 +73,9 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
           text.trim().length === 0 || text.length > MAX_INPUT_CHARACTERS,
       )
     ) {
-      throw new Error('Embedding batch or input size is outside allowed bounds.');
+      throw new Error(
+        'Embedding batch or input size is outside allowed bounds.',
+      );
     }
 
     const endpoint = this.config.get<string>(
@@ -99,7 +101,9 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
         signal: AbortSignal.timeout(timeout),
       });
     } catch {
-      throw new ServiceUnavailableException('Embedding provider request failed.');
+      throw new ServiceUnavailableException(
+        'Embedding provider request failed.',
+      );
     }
 
     if (!response.ok) {
