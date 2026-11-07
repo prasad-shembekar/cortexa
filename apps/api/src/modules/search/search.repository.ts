@@ -107,8 +107,8 @@ export class SearchRepository {
         }
       } catch (error) {
         Logger.warn(
-          'Semantic retrieval unavailable; returning lexical search results',
-          error instanceof Error ? error.message : undefined,
+          'Semantic retrieval unavailable; returning lexical search results: ' +
+            (error instanceof Error ? error.message : 'Unknown provider error'),
           SearchRepository.name,
         );
       }
