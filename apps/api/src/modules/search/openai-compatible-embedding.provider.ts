@@ -127,8 +127,7 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
     if (
       ordered.some(
         (item, index) =>
-          item.index !== index ||
-          item.embedding.length !== this.dimensions,
+          item.index !== index || item.embedding.length !== this.dimensions,
       )
     ) {
       throw new ServiceUnavailableException(
