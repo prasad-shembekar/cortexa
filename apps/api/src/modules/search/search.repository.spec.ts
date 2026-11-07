@@ -4,7 +4,7 @@ import type { EmbeddingProvider } from './embedding-provider.interface';
 import { SearchRepository } from './search.repository';
 
 describe('SearchRepository tenant isolation and hybrid ranking', () => {
-  const searchMock = jest.fn(() => ({
+  const searchMock = jest.fn((_request: { index: string; body: unknown }) => ({
     body: { hits: { total: { value: 0 }, hits: [] } },
   }));
   const client = { search: searchMock };
