@@ -52,3 +52,17 @@ A green workflow alone is not a production security certification.
 ## Dependency audit follow-up — 2026-11-02
 
 The latest PR security run installed the workspace successfully but `pnpm audit --audit-level high` still failed with 25 advisories (8 high, 13 moderate, 4 low). The package manifests already request patched releases for Next.js, Multer, and Joi and include targeted overrides, but the frozen lockfile still resolves vulnerable transitive versions including PostCSS, deepmerge-ts, mysql2, and Multer. The dependency-lock-refresh workflow must regenerate `pnpm-lock.yaml` from these manifests, verify a frozen install, and trigger the full CI and security workflows. Phase 6 must remain blocked until the refreshed lockfile produces zero high/critical advisories and all validation passes.
+
+
+## Status reconciliation — 2026-11-07
+
+The repository now includes several controls that were previously listed as outstanding:
+
+- Browser access tokens are held in memory; refresh tokens are issued in HttpOnly cookies.
+- Refresh, logout, and login endpoints enforce the configured same-origin allowlist.
+- Helmet security headers, CORS allowlisting, global throttling, and upload size limits are configured.
+- Upload validation checks file signatures/content for the supported MIME types before storage.
+- Document processing and search synchronization use durable PostgreSQL outboxes with idempotent workers, retries, dead-letter states, and replay/audit support.
+- Search and document processing workers resolve ownership from PostgreSQL before acting on records.
+
+These controls reduce the open implementation gap, but they do not close Phase 6 acceptance. The lock-refresh workflow and high/critical dependency audit passed on the preceding PR head; both must pass again on the final PR head. CodeQL findings are reviewable through the retained SARIF artifact. The initial SARIF identified two DOCX entity-decoding findings; this PR changes the decoder to a single pass and preserves angle-bracket entities as text. The final SARIF must be reviewed after the updated scan. Tenant-authorization regression tests, browser/manual accessibility review, backup/restore evidence, and production configuration verification also remain required. Do not mark Phase 6 complete based on implementation presence alone.

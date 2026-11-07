@@ -9,6 +9,7 @@ import { DocumentProcessingModule } from './document-processing.module';
 import { DocumentProcessingProcessor } from './document-processing.processor';
 import { DocumentProcessingOutboxDispatcher } from './document-processing-outbox.dispatcher';
 import { DocumentTextExtractor } from './document-text-extractor';
+import { SearchModule } from '../search/search.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { DocumentTextExtractor } from './document-text-extractor';
     LoggerModule,
     StorageModule,
     PrismaModule,
+    SearchModule,
   ],
   providers: [
     DocumentChunker,

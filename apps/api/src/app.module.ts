@@ -25,6 +25,7 @@ import { HealthModule } from './modules/health/health.module';
 import { MetricsModule } from './modules/metrics/metrics.module';
 import { OpenSearchModule } from './common/opensearch/opensearch.module';
 import { SearchModule } from './modules/search/search.module';
+import { KnowledgeAssistantModule } from './modules/knowledge-assistant/knowledge-assistant.module';
 import { TagModule } from './modules/tag/tag.module';
 import { UserModule } from './modules/user/user.module';
 
@@ -75,6 +76,7 @@ import { UserModule } from './modules/user/user.module';
     OpenSearchModule,
 
     SearchModule,
+    KnowledgeAssistantModule,
 
     TagModule,
 

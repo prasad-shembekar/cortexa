@@ -29,6 +29,16 @@ interface CreateManyArguments {
   }>;
 }
 
+interface EmbeddingOutboxCreateManyArguments {
+  data: Array<{
+    chunkId: string;
+    userId: string;
+    provider: string;
+    model: string;
+  }>;
+  skipDuplicates: boolean;
+}
+
 interface AttachmentUpdateArguments {
   where: { id: string };
   data: {
@@ -47,6 +57,7 @@ describe('DocumentProcessingProcessor', () => {
   const extractorExtract = jest.fn();
   const chunkDeleteMany = jest.fn();
   const chunkCreateMany = jest.fn();
+  const embeddingOutboxCreateMany = jest.fn();
   const transactionAttachmentUpdate = jest.fn();
   const prisma = {
     attachment: {
@@ -57,6 +68,13 @@ describe('DocumentProcessingProcessor', () => {
   };
   const storage = { download: storageDownload };
   const extractor = { extract: extractorExtract };
+  const embeddingProvider = {
+    providerName: 'test-provider',
+    model: 'test-model',
+    dimensions: 1536,
+    isConfigured: jest.fn(() => true),
+    embed: jest.fn(),
+  };
   const logger = {
     info: jest.fn(),
     error: jest.fn(),
@@ -79,6 +97,7 @@ describe('DocumentProcessingProcessor', () => {
       extractor as unknown as DocumentTextExtractor,
       new DocumentChunker(),
       logger,
+      embeddingProvider,
     );
   });
 
@@ -121,6 +140,7 @@ describe('DocumentProcessingProcessor', () => {
         deleteMany: chunkDeleteMany,
         createMany: chunkCreateMany,
       },
+      embeddingOutboxEvent: { createMany: embeddingOutboxCreateMany },
       attachment: {
         update: transactionAttachmentUpdate,
       },
@@ -128,6 +148,7 @@ describe('DocumentProcessingProcessor', () => {
     chunkDeleteMany.mockResolvedValue({ count: 0 });
     chunkCreateMany.mockResolvedValue({ count: 2 });
     transactionAttachmentUpdate.mockResolvedValue({});
+    embeddingOutboxCreateMany.mockResolvedValue({ count: 1 });
     attachmentFindFirst.mockResolvedValue({
       id: 'attachment-1',
       contentId: 'content-1',
@@ -167,6 +188,16 @@ describe('DocumentProcessingProcessor', () => {
     );
     expect(createManyArguments.data[0].startOffset).toEqual(expect.any(Number));
     expect(createManyArguments.data[0].endOffset).toEqual(expect.any(Number));
+    const embeddingOutboxCalls = embeddingOutboxCreateMany.mock
+      .calls as unknown as Array<[EmbeddingOutboxCreateManyArguments]>;
+    const embeddingOutboxArguments = embeddingOutboxCalls[0]?.[0];
+    expect(embeddingOutboxArguments?.skipDuplicates).toBe(true);
+    expect(embeddingOutboxArguments?.data[0]).toMatchObject({
+      chunkId: 'attachment-1-0',
+      userId: 'user-1',
+      provider: 'test-provider',
+      model: 'test-model',
+    });
 
     const attachmentUpdateCalls = transactionAttachmentUpdate.mock
       .calls as unknown as Array<[AttachmentUpdateArguments]>;

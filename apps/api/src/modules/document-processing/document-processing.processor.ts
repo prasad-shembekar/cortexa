@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { UnrecoverableError, type Job } from 'bullmq';
 import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
@@ -12,6 +12,10 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 
 import { DocumentChunker } from './document-chunker';
 import { DocumentTextExtractor } from './document-text-extractor';
+import {
+  EMBEDDING_PROVIDER,
+  type EmbeddingProvider,
+} from '../search/embedding-provider.interface';
 
 const MAX_EXTRACTED_CHARACTERS = 5_000_000;
 
@@ -29,6 +33,8 @@ export class DocumentProcessingProcessor extends WorkerHost {
     private readonly extractor: DocumentTextExtractor,
     private readonly chunker: DocumentChunker,
     private readonly logger: LoggerService,
+    @Inject(EMBEDDING_PROVIDER)
+    private readonly embeddingProvider: EmbeddingProvider,
   ) {
     super();
   }
@@ -106,6 +112,18 @@ export class DocumentProcessingProcessor extends WorkerHost {
               endOffset: chunk.endOffset,
               metadata: { extractionMethod: extracted.extractionMethod },
             })),
+          });
+        }
+
+        if (chunks.length > 0) {
+          await transaction.embeddingOutboxEvent.createMany({
+            data: chunks.map((chunk) => ({
+              chunkId: `${attachmentId}-${chunk.chunkIndex}`,
+              userId,
+              provider: this.embeddingProvider.providerName,
+              model: this.embeddingProvider.model,
+            })),
+            skipDuplicates: true,
           });
         }
 

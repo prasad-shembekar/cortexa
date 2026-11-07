@@ -73,17 +73,30 @@ export class DocumentTextExtractor {
   private extractDocx(buffer: Buffer): string {
     const xml = this.readDocxDocumentXml(buffer);
 
-    return xml
+    const text = xml
       .replace(/<w:tab\b[^>]*\/>/g, '\t')
       .replace(/<w:br\b[^>]*\/>/g, '\n')
       .replace(/<\/w:p>/g, '\n')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&apos;/g, "'")
-      .trim();
+      .replace(/<[^>]+>/g, '');
+
+    return this.decodeDocxXmlEntities(text).trim();
+  }
+
+  private decodeDocxXmlEntities(value: string): string {
+    // Decode once. Angle-bracket entities remain encoded so document text
+    // cannot be reinterpreted as markup by a downstream HTML consumer.
+    return value.replace(/&(?:amp|quot|apos);/g, (entity) => {
+      switch (entity) {
+        case '&amp;':
+          return '&';
+        case '&quot;':
+          return '"';
+        case '&apos;':
+          return "'";
+        default:
+          return entity;
+      }
+    });
   }
 
   private readDocxDocumentXml(buffer: Buffer): string {

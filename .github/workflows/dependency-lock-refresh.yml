@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - phase/6-production-security-reliability
+      - milestone/6-8-ai-knowledge-platform
 
 permissions:
   contents: write
