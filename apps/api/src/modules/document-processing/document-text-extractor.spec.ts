@@ -29,6 +29,18 @@ describe('DocumentTextExtractor', () => {
     expect(result.extractionMethod).toBe('plain-text');
   });
 
+  it('decodes DOCX entities once without turning encoded markup into tags', () => {
+    const decode = (
+      extractor as unknown as {
+        decodeDocxXmlEntities: (value: string) => string;
+      }
+    ).decodeDocxXmlEntities;
+
+    expect(decode.call(extractor, '&amp;lt;script&amp;gt; &quot;safe&quot;')).toBe(
+      '&lt;script&gt; "safe"',
+    );
+  });
+
   it('rejects empty documents', async () => {
     await expect(
       extractor.extract(Buffer.alloc(0), 'text/plain'),
