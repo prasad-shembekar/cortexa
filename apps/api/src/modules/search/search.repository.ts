@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { OpenSearchService } from '../../common/opensearch/opensearch.service';
-
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { EMBEDDING_PROVIDER, type EmbeddingProvider } from './embedding-provider.interface';
 import { SearchEntityType } from './dto/search.dto';
 
 export interface SearchResult {
@@ -16,6 +17,7 @@ export interface SearchResult {
   extension?: string;
   mimeType?: string;
   contentType?: string;
+  snippet?: string;
   createdAt: string;
   updatedAt: string;
   score: number;
@@ -31,6 +33,16 @@ export interface SearchResponse {
   };
 }
 
+export interface RetrievedChunk {
+  chunkId: string;
+  contentId: string;
+  attachmentId: string;
+  chunkIndex: number;
+  title: string;
+  text: string;
+  similarity: number;
+}
+
 type SearchDocument = Omit<SearchResult, 'score'>;
 
 interface OpenSearchHit {
@@ -40,11 +52,7 @@ interface OpenSearchHit {
 
 interface OpenSearchSearchResponse {
   hits: {
-    total:
-      | number
-      | {
-          value: number;
-        };
+    total: number | { value: number };
     hits: OpenSearchHit[];
   };
 }
@@ -53,11 +61,29 @@ interface OpenSearchTransportResponse {
   body: OpenSearchSearchResponse;
 }
 
+interface SemanticSearchRow {
+  entityId: string;
+  entityType: string;
+  userId: string;
+  contentId: string;
+  title: string;
+  description: string | null;
+  contentType: string;
+  snippet: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 @Injectable()
 export class SearchRepository {
   private readonly indexName = 'information-os';
 
-  constructor(private readonly openSearchService: OpenSearchService) {}
+  constructor(
+    private readonly openSearchService: OpenSearchService,
+    private readonly prisma: PrismaService,
+    @Inject(EMBEDDING_PROVIDER)
+    private readonly embeddingProvider: EmbeddingProvider,
+  ) {}
 
   async search(
     userId: string,
@@ -66,102 +92,172 @@ export class SearchRepository {
     limit: number,
     type?: SearchEntityType,
   ): Promise<SearchResponse> {
-    const client = this.openSearchService.getClient();
+    const candidateLimit = Math.min(Math.max(page * limit * 3, limit * 5), 100);
+    const lexical = await this.searchLexical(userId, query, candidateLimit, type);
+    let semantic: SearchResult[] = [];
 
-    const from = (page - 1) * limit;
-    const wildcardQuery = query.toLowerCase().replace(/([\\*?])/g, '\\$1');
-
-    const filters: object[] = [
-      {
-        term: {
-          userId,
-        },
-      },
-    ];
-
-    if (type) {
-      filters.push({
-        term: {
-          entityType: type,
-        },
-      });
+    if (
+      this.embeddingProvider.isConfigured() &&
+      (!type || type === SearchEntityType.CONTENT)
+    ) {
+      try {
+        const [vector] = await this.embeddingProvider.embed([query]);
+        if (vector) {
+          semantic = await this.searchSemantic(userId, vector, candidateLimit);
+        }
+      } catch (error) {
+        Logger.warn(
+          'Semantic retrieval unavailable; returning lexical search results',
+          error instanceof Error ? error.message : undefined,
+          SearchRepository.name,
+        );
+      }
     }
 
-    const rawResponse = await client.search({
-      index: this.indexName,
-      body: {
-        from,
-        size: limit,
-        track_total_hits: true,
-        query: {
-          bool: {
-            filter: filters,
-            must: [
-              {
-                bool: {
-                  should: [
-                    {
-                      multi_match: {
-                        query,
-                        fields: [
-                          'title^3',
-                          'name^3',
-                          'description',
-                          'contentType',
-                          'extension',
-                          'mimeType',
-                        ],
-                        fuzziness: 'AUTO',
-                      },
-                    },
-                    {
-                      match: {
-                        originalFileName: {
-                          query,
-                          fuzziness: 'AUTO',
-                        },
-                      },
-                    },
-                    {
-                      wildcard: {
-                        originalFileName: {
-                          value: `*${wildcardQuery}*`,
-                          case_insensitive: true,
-                        },
-                      },
-                    },
-                  ],
-                  minimum_should_match: 1,
-                },
-              },
-            ],
-          },
-        },
-      },
-    });
-
-    const response = rawResponse as unknown as OpenSearchTransportResponse;
-    const responseBody = response.body;
-
-    const totalHits = responseBody.hits.total;
-
-    const total = typeof totalHits === 'number' ? totalHits : totalHits.value;
-
-    const totalPages = Math.ceil(total / limit);
-
-    const data: SearchResult[] = responseBody.hits.hits.map((hit) => ({
-      ...hit._source,
-      score: hit._score ?? 0,
-    }));
+    const ranked = this.reciprocalRankFusion(lexical, semantic);
+    const start = (page - 1) * limit;
+    const data = ranked.slice(start, start + limit);
 
     return {
       data,
       meta: {
         page,
         limit,
-        total,
-        totalPages,
+        total: ranked.length,
+        totalPages: Math.ceil(ranked.length / limit),
       },
     };
+  }
+
+  async retrieveRelevantChunks(
+    userId: string,
+    query: string,
+    limit = 8,
+  ): Promise<RetrievedChunk[]> {
+    if (!this.embeddingProvider.isConfigured()) return [];
+
+    const [vector] = await this.embeddingProvider.embed([query]);
+    if (!vector) return [];
+
+    const vectorLiteral = '[' + vector.join(',') + ']';
+    return this.prisma.$queryRawUnsafe<RetrievedChunk[]>(
+      'SELECT chunk."id" AS "chunkId", content."id" AS "contentId", chunk."attachmentId" AS "attachmentId", chunk."chunkIndex" AS "chunkIndex", content."title" AS "title", chunk."text" AS "text", (1 - (embedding."embedding" <=> $1::vector))::float8 AS "similarity" FROM "ChunkEmbedding" AS embedding INNER JOIN "DocumentChunk" AS chunk ON chunk."id" = embedding."chunkId" INNER JOIN "Content" AS content ON content."id" = chunk."contentId" WHERE embedding."userId" = $2 AND embedding."provider" = $3 AND embedding."model" = $4 AND content."userId" = $2 AND content."deletedAt" IS NULL ORDER BY embedding."embedding" <=> $1::vector ASC LIMIT $5',
+      vectorLiteral,
+      userId,
+      this.embeddingProvider.providerName,
+      this.embeddingProvider.model,
+      Math.max(1, Math.min(limit, 12)),
+    );
+  }
+
+  private async searchLexical(
+    userId: string,
+    query: string,
+    candidateLimit: number,
+    type?: SearchEntityType,
+  ): Promise<SearchResult[]> {
+    const client = this.openSearchService.getClient();
+    const wildcardQuery = query.toLowerCase().replace(/([\\*?])/g, '\\$1');
+    const filters: object[] = [{ term: { userId } }];
+
+    if (type) filters.push({ term: { entityType: type } });
+
+    const rawResponse = await client.search({
+      index: this.indexName,
+      body: {
+        from: 0,
+        size: candidateLimit,
+        track_total_hits: true,
+        query: {
+          bool: {
+            filter: filters,
+            must: [{
+              bool: {
+                should: [
+                  {
+                    multi_match: {
+                      query,
+                      fields: ['title^3', 'name^3', 'description', 'contentType', 'extension', 'mimeType'],
+                      fuzziness: 'AUTO',
+                    },
+                  },
+                  { match: { originalFileName: { query, fuzziness: 'AUTO' } } },
+                  {
+                    wildcard: {
+                      originalFileName: {
+                        value: '*' + wildcardQuery + '*',
+                        case_insensitive: true,
+                      },
+                    },
+                  },
+                ],
+                minimum_should_match: 1,
+              },
+            }],
+          },
+        },
+      },
+    });
+
+    const response = rawResponse as unknown as OpenSearchTransportResponse;
+    return response.body.hits.hits.map((hit) => ({
+      ...hit._source,
+      score: hit._score ?? 0,
+    }));
+  }
+
+  private async searchSemantic(
+    userId: string,
+    vector: number[],
+    limit: number,
+  ): Promise<SearchResult[]> {
+    const vectorLiteral = '[' + vector.join(',') + ']';
+    const rows = await this.prisma.$queryRawUnsafe<SemanticSearchRow[]>(
+      'WITH ranked AS (SELECT content."id" AS "entityId", \\'CONTENT\\' AS "entityType", content."userId" AS "userId", content."id" AS "contentId", content."title" AS "title", content."description" AS "description", content."type"::text AS "contentType", chunk."text" AS "snippet", content."createdAt" AS "createdAt", content."updatedAt" AS "updatedAt", embedding."embedding" <=> $1::vector AS "distance", ROW_NUMBER() OVER (PARTITION BY content."id" ORDER BY embedding."embedding" <=> $1::vector ASC) AS "contentRank" FROM "ChunkEmbedding" AS embedding INNER JOIN "DocumentChunk" AS chunk ON chunk."id" = embedding."chunkId" INNER JOIN "Content" AS content ON content."id" = chunk."contentId" WHERE embedding."userId" = $2 AND embedding."provider" = $3 AND embedding."model" = $4 AND content."userId" = $2 AND content."deletedAt" IS NULL) SELECT "entityId", "entityType", "userId", "contentId", "title", "description", "contentType", "snippet", "createdAt", "updatedAt" FROM ranked WHERE "contentRank" = 1 ORDER BY "distance" ASC LIMIT $5',
+      vectorLiteral,
+      userId,
+      this.embeddingProvider.providerName,
+      this.embeddingProvider.model,
+      limit,
+    );
+
+    return rows.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      score: 0,
+    }));
+  }
+
+  private reciprocalRankFusion(
+    lexical: SearchResult[],
+    semantic: SearchResult[],
+  ): SearchResult[] {
+    const scores = new Map<string, { result: SearchResult; score: number }>();
+    const addRanked = (items: SearchResult[]) => {
+      items.forEach((result, index) => {
+        const key = result.entityType + ':' + result.entityId;
+        const existing = scores.get(key);
+        const contribution = 1 / (60 + index + 1);
+        if (existing) {
+          existing.score += contribution;
+          if (!existing.result.snippet && result.snippet) {
+            existing.result = { ...existing.result, snippet: result.snippet };
+          }
+        } else {
+          scores.set(key, { result, score: contribution });
+        }
+      });
+    };
+
+    addRanked(lexical);
+    addRanked(semantic);
+
+    return [...scores.values()]
+      .sort((left, right) => {
+        if (right.score !== left.score) return right.score - left.score;
+        return left.result.entityId.localeCompare(right.result.entityId);
+      })
+      .map(({ result, score }) => ({ ...result, score }));
   }
 }
