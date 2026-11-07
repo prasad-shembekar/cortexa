@@ -15,7 +15,7 @@ import {
   type EmbeddingProvider,
 } from './embedding-provider.interface';
 
-const BATCH_SIZE = 32;
+const BATCH_SIZE = 4;
 const MAX_ATTEMPTS = 12;
 const POLL_INTERVAL_MS = 1_000;
 const LOCK_TIMEOUT_MINUTES = 5;

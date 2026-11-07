@@ -1,4 +1,9 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 import { OpenSearchService } from '../../common/opensearch/opensearch.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -64,6 +69,11 @@ interface OpenSearchTransportResponse {
   body: OpenSearchSearchResponse;
 }
 
+interface LexicalSearchResult {
+  data: SearchResult[];
+  total: number;
+}
+
 interface SemanticSearchRow {
   entityId: string;
   entityType: string;
@@ -95,13 +105,14 @@ export class SearchRepository {
     limit: number,
     type?: SearchEntityType,
   ): Promise<SearchResponse> {
-    const candidateLimit = Math.min(Math.max(page * limit * 3, limit * 5), 100);
-    const lexical = await this.searchLexical(
+    const candidateLimit = Math.min(Math.max(page * limit * 3, limit * 5), 500);
+    const lexicalResult = await this.searchLexical(
       userId,
       query,
       candidateLimit,
       type,
     );
+    const lexical = lexicalResult.data;
     let semantic: SearchResult[] = [];
 
     if (
@@ -123,6 +134,13 @@ export class SearchRepository {
     }
 
     const ranked = this.reciprocalRankFusion(lexical, semantic);
+    const lexicalKeys = new Set(
+      lexical.map((result) => result.entityType + ':' + result.entityId),
+    );
+    const semanticOnlyCount = semantic.filter(
+      (result) => !lexicalKeys.has(result.entityType + ':' + result.entityId),
+    ).length;
+    const total = lexicalResult.total + semanticOnlyCount;
     const start = (page - 1) * limit;
     const data = ranked.slice(start, start + limit);
 
@@ -131,8 +149,8 @@ export class SearchRepository {
       meta: {
         page,
         limit,
-        total: ranked.length,
-        totalPages: Math.ceil(ranked.length / limit),
+        total,
+        totalPages: Math.ceil(total / limit),
       },
     };
   }
@@ -142,7 +160,11 @@ export class SearchRepository {
     query: string,
     limit = 8,
   ): Promise<RetrievedChunk[]> {
-    if (!this.embeddingProvider.isConfigured()) return [];
+    if (!this.embeddingProvider.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'Semantic retrieval is not configured.',
+      );
+    }
 
     const [vector] = await this.embeddingProvider.embed([query]);
     if (!vector) return [];
@@ -163,7 +185,7 @@ export class SearchRepository {
     query: string,
     candidateLimit: number,
     type?: SearchEntityType,
-  ): Promise<SearchResult[]> {
+  ): Promise<LexicalSearchResult> {
     const client = this.openSearchService.getClient();
     const wildcardQuery = query.toLowerCase().replace(/([\\*?])/g, '\\$1');
     const filters: object[] = [{ term: { userId } }];
@@ -221,10 +243,18 @@ export class SearchRepository {
     });
 
     const response = rawResponse as unknown as OpenSearchTransportResponse;
-    return response.body.hits.hits.map((hit) => ({
-      ...hit._source,
-      score: hit._score ?? 0,
-    }));
+    const total =
+      typeof response.body.hits.total === 'number'
+        ? response.body.hits.total
+        : response.body.hits.total.value;
+
+    return {
+      total,
+      data: response.body.hits.hits.map((hit) => ({
+        ...hit._source,
+        score: hit._score ?? 0,
+      })),
+    };
   }
 
   private async searchSemantic(

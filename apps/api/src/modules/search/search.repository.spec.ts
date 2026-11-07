@@ -79,18 +79,14 @@ describe('SearchRepository tenant isolation and hybrid ranking', () => {
     ]);
 
     const result = await repository.search('user-a', 'launch planning', 1, 10);
-    expect(embedMock).toHaveBeenCalledWith([
-      'launch planning',
-    ]);
+    expect(embedMock).toHaveBeenCalledWith(['launch planning']);
     expect(prisma.$queryRawUnsafe).toHaveBeenCalled();
     expect(result.data[0]?.snippet).toContain('launch timeline');
   });
 
   it('falls back to lexical results if embedding generation fails', async () => {
     (embeddingProvider.isConfigured as jest.Mock).mockReturnValue(true);
-    embedMock.mockRejectedValue(
-      new Error('provider down'),
-    );
+    embedMock.mockRejectedValue(new Error('provider down'));
     await expect(
       repository.search('user-a', 'notes', 1, 10),
     ).resolves.toMatchObject({

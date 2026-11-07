@@ -5,6 +5,16 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import type { EmbeddingProvider } from './embedding-provider.interface';
 import { EmbeddingOutboxWorker } from './embedding-outbox.worker';
 
+interface UpdateEventArguments {
+  where: { id: string };
+  data: {
+    status: EmbeddingOutboxStatus;
+    processedAt?: Date;
+    lockedAt: null;
+    lastError: string | null;
+  };
+}
+
 describe('EmbeddingOutboxWorker', () => {
   const findChunk = jest.fn();
   const updateEvent = jest.fn();
@@ -29,6 +39,7 @@ describe('EmbeddingOutboxWorker', () => {
   } as unknown as LoggerService;
 
   let worker: EmbeddingOutboxWorker;
+
   const processEvent = (event: {
     id: string;
     chunkId: string;
@@ -40,16 +51,8 @@ describe('EmbeddingOutboxWorker', () => {
         processEvent: (value: typeof event) => Promise<void>;
       }
     ).processEvent(event);
-  interface UpdateEventArguments {
-    where: { id: string };
-    data: {
-      status: EmbeddingOutboxStatus;
-      processedAt?: Date;
-      lockedAt: null;
-      lastError: string | null;
-    };
-  }
-  const getUpdateEventCalls = () =>
+
+  const updateEventCalls = () =>
     updateEvent.mock.calls as unknown as Array<[UpdateEventArguments]>;
 
   beforeEach(() => {
@@ -91,7 +94,7 @@ describe('EmbeddingOutboxWorker', () => {
       3,
       '[0.1,0.2,0.3]',
     );
-    expect(getUpdateEventCalls()[0]?.[0]).toMatchObject({
+    expect(updateEventCalls()[0]?.[0]).toMatchObject({
       where: { id: 'event-1' },
       data: {
         status: EmbeddingOutboxStatus.PROCESSED,
@@ -99,6 +102,7 @@ describe('EmbeddingOutboxWorker', () => {
         lastError: null,
       },
     });
+    expect(updateEventCalls()[0]?.[0].data.processedAt).toBeInstanceOf(Date);
   });
 
   it('marks stale events processed when the owned chunk no longer exists', async () => {
@@ -114,7 +118,7 @@ describe('EmbeddingOutboxWorker', () => {
 
     expect(embedMock).not.toHaveBeenCalled();
     expect(executeRaw).not.toHaveBeenCalled();
-    expect(getUpdateEventCalls()[0]?.[0]).toMatchObject({
+    expect(updateEventCalls()[0]?.[0]).toMatchObject({
       where: { id: 'event-2' },
       data: {
         status: EmbeddingOutboxStatus.PROCESSED,
@@ -126,9 +130,7 @@ describe('EmbeddingOutboxWorker', () => {
 
   it('moves repeatedly failing events to the dead-letter state', async () => {
     findChunk.mockResolvedValue({ id: 'chunk-1', text: 'A source paragraph.' });
-    embedMock.mockRejectedValue(
-      new Error('provider unavailable'),
-    );
+    embedMock.mockRejectedValue(new Error('provider unavailable'));
     updateEvent.mockResolvedValue({});
 
     await processEvent({
@@ -138,7 +140,7 @@ describe('EmbeddingOutboxWorker', () => {
       attempts: 12,
     });
 
-    expect(getUpdateEventCalls()[0]?.[0]).toMatchObject({
+    expect(updateEventCalls()[0]?.[0]).toMatchObject({
       where: { id: 'event-3' },
       data: {
         status: EmbeddingOutboxStatus.DEAD_LETTER,

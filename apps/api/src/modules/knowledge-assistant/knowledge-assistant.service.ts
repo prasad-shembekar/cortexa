@@ -37,6 +37,13 @@ export class KnowledgeAssistantService {
     answer: string;
     citations: AssistantCitation[];
   }> {
+    const apiKey = this.config.get<string>('AI_CHAT_API_KEY');
+    if (!apiKey) {
+      throw new ServiceUnavailableException(
+        'The knowledge assistant is not configured.',
+      );
+    }
+
     const sources = await this.searchRepository.retrieveRelevantChunks(
       userId,
       question,
@@ -50,13 +57,6 @@ export class KnowledgeAssistantService {
           'Upload and process relevant documents, then try again.',
         citations: [],
       };
-    }
-
-    const apiKey = this.config.get<string>('AI_CHAT_API_KEY');
-    if (!apiKey) {
-      throw new ServiceUnavailableException(
-        'The knowledge assistant is not configured.',
-      );
     }
 
     const endpoint = this.config.get<string>(
