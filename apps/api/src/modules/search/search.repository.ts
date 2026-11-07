@@ -2,7 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { OpenSearchService } from '../../common/opensearch/opensearch.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { EMBEDDING_PROVIDER, type EmbeddingProvider } from './embedding-provider.interface';
+import {
+  EMBEDDING_PROVIDER,
+  type EmbeddingProvider,
+} from './embedding-provider.interface';
 import { SearchEntityType } from './dto/search.dto';
 
 export interface SearchResult {
@@ -93,7 +96,12 @@ export class SearchRepository {
     type?: SearchEntityType,
   ): Promise<SearchResponse> {
     const candidateLimit = Math.min(Math.max(page * limit * 3, limit * 5), 100);
-    const lexical = await this.searchLexical(userId, query, candidateLimit, type);
+    const lexical = await this.searchLexical(
+      userId,
+      query,
+      candidateLimit,
+      type,
+    );
     let semantic: SearchResult[] = [];
 
     if (
@@ -171,29 +179,42 @@ export class SearchRepository {
         query: {
           bool: {
             filter: filters,
-            must: [{
-              bool: {
-                should: [
-                  {
-                    multi_match: {
-                      query,
-                      fields: ['title^3', 'name^3', 'description', 'contentType', 'extension', 'mimeType'],
-                      fuzziness: 'AUTO',
-                    },
-                  },
-                  { match: { originalFileName: { query, fuzziness: 'AUTO' } } },
-                  {
-                    wildcard: {
-                      originalFileName: {
-                        value: '*' + wildcardQuery + '*',
-                        case_insensitive: true,
+            must: [
+              {
+                bool: {
+                  should: [
+                    {
+                      multi_match: {
+                        query,
+                        fields: [
+                          'title^3',
+                          'name^3',
+                          'description',
+                          'contentType',
+                          'extension',
+                          'mimeType',
+                        ],
+                        fuzziness: 'AUTO',
                       },
                     },
-                  },
-                ],
-                minimum_should_match: 1,
+                    {
+                      match: {
+                        originalFileName: { query, fuzziness: 'AUTO' },
+                      },
+                    },
+                    {
+                      wildcard: {
+                        originalFileName: {
+                          value: '*' + wildcardQuery + '*',
+                          case_insensitive: true,
+                        },
+                      },
+                    },
+                  ],
+                  minimum_should_match: 1,
+                },
               },
-            }],
+            ],
           },
         },
       },

@@ -29,10 +29,7 @@ export class KnowledgeAssistantController {
     status: 200,
     description: 'Grounded answer and source citations',
   })
-  ask(
-    @CurrentUser() user: JwtPayload,
-    @Body() dto: AskAssistantDto,
-  ) {
+  ask(@CurrentUser() user: JwtPayload, @Body() dto: AskAssistantDto) {
     return this.assistant.ask(user.sub, dto.question);
   }
 }

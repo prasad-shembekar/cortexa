@@ -56,7 +56,9 @@ describe('KnowledgeAssistantService', () => {
         Promise.resolve({
           choices: [
             {
-              message: { content: 'The launch is scheduled for December. [S1]' },
+              message: {
+                content: 'The launch is scheduled for December. [S1]',
+              },
             },
           ],
         }),

@@ -188,10 +188,8 @@ describe('DocumentProcessingProcessor', () => {
     );
     expect(createManyArguments.data[0].startOffset).toEqual(expect.any(Number));
     expect(createManyArguments.data[0].endOffset).toEqual(expect.any(Number));
-    const embeddingOutboxCalls =
-      embeddingOutboxCreateMany.mock.calls as unknown as Array<
-        [EmbeddingOutboxCreateManyArguments]
-      >;
+    const embeddingOutboxCalls = embeddingOutboxCreateMany.mock
+      .calls as unknown as Array<[EmbeddingOutboxCreateManyArguments]>;
     const embeddingOutboxArguments = embeddingOutboxCalls[0]?.[0];
     expect(embeddingOutboxArguments?.skipDuplicates).toBe(true);
     expect(embeddingOutboxArguments?.data[0]).toMatchObject({

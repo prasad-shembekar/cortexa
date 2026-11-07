@@ -9,6 +9,7 @@ describe('EmbeddingOutboxWorker', () => {
   const findChunk = jest.fn();
   const updateEvent = jest.fn();
   const executeRaw = jest.fn();
+  const embedMock = jest.fn();
   const prisma = {
     documentChunk: { findFirst: findChunk },
     embeddingOutboxEvent: { update: updateEvent },
@@ -19,7 +20,7 @@ describe('EmbeddingOutboxWorker', () => {
     model: 'test-model',
     dimensions: 3,
     isConfigured: jest.fn(() => true),
-    embed: jest.fn(),
+    embed: embedMock,
   };
   const logger = {
     info: jest.fn(),
@@ -28,8 +29,28 @@ describe('EmbeddingOutboxWorker', () => {
   } as unknown as LoggerService;
 
   let worker: EmbeddingOutboxWorker;
-  const processEvent = (event: { id: string; chunkId: string; userId: string; attempts: number }) =>
-    (worker as unknown as { processEvent: (value: typeof event) => Promise<void> }).processEvent(event);
+  const processEvent = (event: {
+    id: string;
+    chunkId: string;
+    userId: string;
+    attempts: number;
+  }) =>
+    (
+      worker as unknown as {
+        processEvent: (value: typeof event) => Promise<void>;
+      }
+    ).processEvent(event);
+  interface UpdateEventArguments {
+    where: { id: string };
+    data: {
+      status: EmbeddingOutboxStatus;
+      processedAt?: Date;
+      lockedAt: null;
+      lastError: string | null;
+    };
+  }
+  const getUpdateEventCalls = () =>
+    updateEvent.mock.calls as unknown as Array<[UpdateEventArguments]>;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -42,7 +63,7 @@ describe('EmbeddingOutboxWorker', () => {
 
   it('creates a tenant-scoped embedding and marks the event processed', async () => {
     findChunk.mockResolvedValue({ id: 'chunk-1', text: 'A source paragraph.' });
-    (provider.embed as jest.Mock).mockResolvedValue([[0.1, 0.2, 0.3]]);
+    embedMock.mockResolvedValue([[0.1, 0.2, 0.3]]);
     executeRaw.mockResolvedValue(1);
     updateEvent.mockResolvedValue({});
 
@@ -70,7 +91,7 @@ describe('EmbeddingOutboxWorker', () => {
       3,
       '[0.1,0.2,0.3]',
     );
-    expect(updateEvent.mock.calls[0]?.[0]).toMatchObject({
+    expect(getUpdateEventCalls()[0]?.[0]).toMatchObject({
       where: { id: 'event-1' },
       data: {
         status: EmbeddingOutboxStatus.PROCESSED,
@@ -91,9 +112,9 @@ describe('EmbeddingOutboxWorker', () => {
       attempts: 1,
     });
 
-    expect((provider.embed as jest.Mock)).not.toHaveBeenCalled();
+    expect(embedMock).not.toHaveBeenCalled();
     expect(executeRaw).not.toHaveBeenCalled();
-    expect(updateEvent.mock.calls[0]?.[0]).toMatchObject({
+    expect(getUpdateEventCalls()[0]?.[0]).toMatchObject({
       where: { id: 'event-2' },
       data: {
         status: EmbeddingOutboxStatus.PROCESSED,
@@ -105,7 +126,7 @@ describe('EmbeddingOutboxWorker', () => {
 
   it('moves repeatedly failing events to the dead-letter state', async () => {
     findChunk.mockResolvedValue({ id: 'chunk-1', text: 'A source paragraph.' });
-    (provider.embed as jest.Mock).mockRejectedValue(
+    embedMock.mockRejectedValue(
       new Error('provider unavailable'),
     );
     updateEvent.mockResolvedValue({});
@@ -117,7 +138,7 @@ describe('EmbeddingOutboxWorker', () => {
       attempts: 12,
     });
 
-    expect(updateEvent.mock.calls[0]?.[0]).toMatchObject({
+    expect(getUpdateEventCalls()[0]?.[0]).toMatchObject({
       where: { id: 'event-3' },
       data: {
         status: EmbeddingOutboxStatus.DEAD_LETTER,

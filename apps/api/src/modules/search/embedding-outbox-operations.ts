@@ -15,7 +15,13 @@ function readOption(name: string): string | undefined {
 function requiredOption(name: string, maxLength: number): string {
   const value = readOption(name)?.trim();
   if (!value || value.length > maxLength) {
-    throw new Error('A non-empty --' + name + ' (max ' + maxLength + ' characters) is required');
+    throw new Error(
+      'A non-empty --' +
+        name +
+        ' (max ' +
+        maxLength +
+        ' characters) is required',
+    );
   }
   return value;
 }
@@ -62,14 +68,20 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
     });
   });
 
-  process.stdout.write('Requeued one dead-letter embedding event: ' + eventId + '\n');
+  process.stdout.write(
+    'Requeued one dead-letter embedding event: ' + eventId + '\n',
+  );
   process.stdout.write('Replay audit metadata was persisted.\n');
 }
 
 async function pruneProcessed(prisma: PrismaClient): Promise<void> {
   const dryRun = process.argv.includes('--dry-run');
-  const processedBefore = new Date(Date.now() - PROCESSED_RETENTION_DAYS * 86_400_000);
-  const auditsBefore = new Date(Date.now() - REPLAY_AUDIT_RETENTION_DAYS * 86_400_000);
+  const processedBefore = new Date(
+    Date.now() - PROCESSED_RETENTION_DAYS * 86_400_000,
+  );
+  const auditsBefore = new Date(
+    Date.now() - REPLAY_AUDIT_RETENTION_DAYS * 86_400_000,
+  );
 
   if (dryRun) {
     const [processed, audits] = await Promise.all([
@@ -84,7 +96,10 @@ async function pruneProcessed(prisma: PrismaClient): Promise<void> {
       }),
     ]);
     process.stdout.write(
-      'Dry run: ' + processed + ' processed events and ' + audits +
+      'Dry run: ' +
+        processed +
+        ' processed events and ' +
+        audits +
         ' replay audit records are eligible for retention cleanup.\n',
     );
     return;
@@ -128,7 +143,10 @@ async function pruneProcessed(prisma: PrismaClient): Promise<void> {
 
   process.stdout.write(
     'Retention cleanup complete. Processed events deleted: ' +
-      processedDeleted + '; replay audit records deleted: ' + auditsDeleted + '.\n',
+      processedDeleted +
+      '; replay audit records deleted: ' +
+      auditsDeleted +
+      '.\n',
   );
 }
 
@@ -136,7 +154,8 @@ async function main(): Promise<void> {
   const command = process.argv[2];
   if (!['replay', 'prune'].includes(command ?? '')) {
     throw new Error(
-      'Usage: embedding-outbox:replay --event-id <id> --actor <operator> --reason <reason> | embedding-outbox:prune [--dry-run]',
+      'Usage: embedding-outbox:replay --event-id <id> --actor <operator> ' +
+        '--reason <reason> | embedding-outbox:prune [--dry-run]',
     );
   }
   if (!process.env.DATABASE_URL) {
@@ -158,7 +177,8 @@ async function main(): Promise<void> {
 void main().catch((error: unknown) => {
   process.stderr.write(
     'Embedding outbox operation failed: ' +
-      (error instanceof Error ? error.message : 'unknown error') + '\n',
+      (error instanceof Error ? error.message : 'unknown error') +
+      '\n',
   );
   process.exitCode = 1;
 });
