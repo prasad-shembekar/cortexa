@@ -29,6 +29,16 @@ interface CreateManyArguments {
   }>;
 }
 
+interface EmbeddingOutboxCreateManyArguments {
+  data: Array<{
+    chunkId: string;
+    userId: string;
+    provider: string;
+    model: string;
+  }>;
+  skipDuplicates: boolean;
+}
+
 interface AttachmentUpdateArguments {
   where: { id: string };
   data: {
@@ -178,16 +188,17 @@ describe('DocumentProcessingProcessor', () => {
     );
     expect(createManyArguments.data[0].startOffset).toEqual(expect.any(Number));
     expect(createManyArguments.data[0].endOffset).toEqual(expect.any(Number));
-    expect(embeddingOutboxCreateMany).toHaveBeenCalledWith({
-      data: expect.arrayContaining([
-        expect.objectContaining({
-          chunkId: 'attachment-1-0',
-          userId: 'user-1',
-          provider: 'test-provider',
-          model: 'test-model',
-        }),
-      ]),
-      skipDuplicates: true,
+    const embeddingOutboxCalls =
+      embeddingOutboxCreateMany.mock.calls as unknown as Array<
+        [EmbeddingOutboxCreateManyArguments]
+      >;
+    const embeddingOutboxArguments = embeddingOutboxCalls[0]?.[0];
+    expect(embeddingOutboxArguments?.skipDuplicates).toBe(true);
+    expect(embeddingOutboxArguments?.data[0]).toMatchObject({
+      chunkId: 'attachment-1-0',
+      userId: 'user-1',
+      provider: 'test-provider',
+      model: 'test-model',
     });
 
     const attachmentUpdateCalls = transactionAttachmentUpdate.mock

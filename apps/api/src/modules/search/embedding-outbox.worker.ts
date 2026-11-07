@@ -1,11 +1,19 @@
 import { randomUUID } from 'node:crypto';
 
-import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { EmbeddingOutboxStatus } from '@prisma/client';
 
 import { LoggerService } from '../../common/logger/logger.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { EMBEDDING_PROVIDER, type EmbeddingProvider } from './embedding-provider.interface';
+import {
+  EMBEDDING_PROVIDER,
+  type EmbeddingProvider,
+} from './embedding-provider.interface';
 
 const BATCH_SIZE = 32;
 const MAX_ATTEMPTS = 12;
@@ -68,7 +76,9 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
       this.logger.error('Embedding outbox polling failed', { error });
     } finally {
       this.polling = false;
-      this.schedule(this.embeddingProvider.isConfigured() ? POLL_INTERVAL_MS : 30_000);
+      this.schedule(
+        this.embeddingProvider.isConfigured() ? POLL_INTERVAL_MS : 30_000,
+      );
     }
   }
 
@@ -132,7 +142,8 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
         },
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown embedding error';
+      const message =
+        error instanceof Error ? error.message : 'Unknown embedding error';
       const terminal = event.attempts >= MAX_ATTEMPTS;
       const backoff = Math.min(
         1_000 * 2 ** Math.max(event.attempts - 1, 0),
@@ -141,7 +152,9 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
       await this.prisma.embeddingOutboxEvent.update({
         where: { id: event.id },
         data: {
-          status: terminal ? EmbeddingOutboxStatus.DEAD_LETTER : EmbeddingOutboxStatus.PENDING,
+          status: terminal
+            ? EmbeddingOutboxStatus.DEAD_LETTER
+            : EmbeddingOutboxStatus.PENDING,
           availableAt: new Date(Date.now() + backoff),
           lockedAt: null,
           lastError: message.slice(0, 2_000),

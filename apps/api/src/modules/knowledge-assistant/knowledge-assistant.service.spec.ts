@@ -30,7 +30,9 @@ describe('KnowledgeAssistantService', () => {
   it('returns a no-evidence response without calling the model', async () => {
     searchRepository.retrieveRelevantChunks.mockResolvedValue([]);
     await expect(service.ask('user-a', 'What was decided?')).resolves.toEqual({
-      answer: 'I could not find relevant information in your indexed documents. Upload and process relevant documents, then try again.',
+      answer:
+        'I could not find relevant information in your indexed documents. ' +
+        'Upload and process relevant documents, then try again.',
       citations: [],
     });
   });
@@ -50,10 +52,15 @@ describe('KnowledgeAssistantService', () => {
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        choices: [{ message: { content: 'The launch is scheduled for December. [S1]' } }],
-      }),
-    }) as jest.Mock;
+      json: () =>
+        Promise.resolve({
+          choices: [
+            {
+              message: { content: 'The launch is scheduled for December. [S1]' },
+            },
+          ],
+        }),
+    });
 
     try {
       const result = await service.ask('user-a', 'When is the launch?');

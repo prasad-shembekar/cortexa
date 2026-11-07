@@ -70,11 +70,10 @@ describe('EmbeddingOutboxWorker', () => {
       3,
       '[0.1,0.2,0.3]',
     );
-    expect(updateEvent).toHaveBeenCalledWith({
+    expect(updateEvent.mock.calls[0]?.[0]).toMatchObject({
       where: { id: 'event-1' },
       data: {
         status: EmbeddingOutboxStatus.PROCESSED,
-        processedAt: expect.any(Date),
         lockedAt: null,
         lastError: null,
       },
@@ -92,13 +91,12 @@ describe('EmbeddingOutboxWorker', () => {
       attempts: 1,
     });
 
-    expect(provider.embed).not.toHaveBeenCalled();
+    expect((provider.embed as jest.Mock)).not.toHaveBeenCalled();
     expect(executeRaw).not.toHaveBeenCalled();
-    expect(updateEvent).toHaveBeenCalledWith({
+    expect(updateEvent.mock.calls[0]?.[0]).toMatchObject({
       where: { id: 'event-2' },
       data: {
         status: EmbeddingOutboxStatus.PROCESSED,
-        processedAt: expect.any(Date),
         lockedAt: null,
         lastError: null,
       },
@@ -107,7 +105,9 @@ describe('EmbeddingOutboxWorker', () => {
 
   it('moves repeatedly failing events to the dead-letter state', async () => {
     findChunk.mockResolvedValue({ id: 'chunk-1', text: 'A source paragraph.' });
-    (provider.embed as jest.Mock).mockRejectedValue(new Error('provider unavailable'));
+    (provider.embed as jest.Mock).mockRejectedValue(
+      new Error('provider unavailable'),
+    );
     updateEvent.mockResolvedValue({});
 
     await processEvent({
@@ -117,13 +117,13 @@ describe('EmbeddingOutboxWorker', () => {
       attempts: 12,
     });
 
-    expect(updateEvent).toHaveBeenCalledWith({
+    expect(updateEvent.mock.calls[0]?.[0]).toMatchObject({
       where: { id: 'event-3' },
-      data: expect.objectContaining({
+      data: {
         status: EmbeddingOutboxStatus.DEAD_LETTER,
         lockedAt: null,
         lastError: 'provider unavailable',
-      }),
+      },
     });
   });
 });

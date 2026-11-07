@@ -12,7 +12,10 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 
 import { DocumentChunker } from './document-chunker';
 import { DocumentTextExtractor } from './document-text-extractor';
-import { EMBEDDING_PROVIDER, type EmbeddingProvider } from '../search/embedding-provider.interface';
+import {
+  EMBEDDING_PROVIDER,
+  type EmbeddingProvider,
+} from '../search/embedding-provider.interface';
 
 const MAX_EXTRACTED_CHARACTERS = 5_000_000;
 

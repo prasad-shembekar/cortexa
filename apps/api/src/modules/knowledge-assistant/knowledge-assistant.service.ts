@@ -30,7 +30,10 @@ export class KnowledgeAssistantService {
     private readonly config: ConfigService,
   ) {}
 
-  async ask(userId: string, question: string): Promise<{
+  async ask(
+    userId: string,
+    question: string,
+  ): Promise<{
     answer: string;
     citations: AssistantCitation[];
   }> {
@@ -42,7 +45,9 @@ export class KnowledgeAssistantService {
 
     if (sources.length === 0) {
       return {
-        answer: 'I could not find relevant information in your indexed documents. Upload and process relevant documents, then try again.',
+        answer:
+          'I could not find relevant information in your indexed documents. ' +
+          'Upload and process relevant documents, then try again.',
         citations: [],
       };
     }
@@ -112,7 +117,9 @@ export class KnowledgeAssistantService {
 
     if (!response.ok) {
       throw new ServiceUnavailableException(
-        'The knowledge assistant provider returned HTTP ' + response.status + '.',
+        'The knowledge assistant provider returned HTTP ' +
+          response.status +
+          '.',
       );
     }
 
@@ -125,7 +132,8 @@ export class KnowledgeAssistantService {
       );
     }
 
-    const content = (payload as ChatCompletionResponse)?.choices?.[0]?.message?.content;
+    const content = (payload as ChatCompletionResponse)?.choices?.[0]?.message
+      ?.content;
     if (typeof content !== 'string' || !content.trim()) {
       throw new ServiceUnavailableException(
         'The knowledge assistant provider returned an empty answer.',

@@ -25,8 +25,14 @@ export class KnowledgeAssistantController {
   @ApiOperation({
     summary: 'Ask a question grounded in the authenticated user knowledge base',
   })
-  @ApiResponse({ status: 200, description: 'Grounded answer and source citations' })
-  ask(@CurrentUser() user: JwtPayload, @Body() dto: AskAssistantDto) {
+  @ApiResponse({
+    status: 200,
+    description: 'Grounded answer and source citations',
+  })
+  ask(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: AskAssistantDto,
+  ) {
     return this.assistant.ask(user.sub, dto.question);
   }
 }

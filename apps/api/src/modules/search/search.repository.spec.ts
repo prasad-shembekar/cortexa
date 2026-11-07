@@ -4,9 +4,10 @@ import type { EmbeddingProvider } from './embedding-provider.interface';
 import { SearchRepository } from './search.repository';
 
 describe('SearchRepository tenant isolation and hybrid ranking', () => {
-  const searchMock = jest.fn((_request: { index: string; body: unknown }) => ({
-    body: { hits: { total: { value: 0 }, hits: [] } },
-  }));
+  const searchMock = jest.fn((request: { index: string; body: unknown }) => {
+    void request;
+    return { body: { hits: { total: { value: 0 }, hits: [] } } };
+  });
   const client = { search: searchMock };
   const openSearchService = { getClient: jest.fn(() => client) };
   const prisma = { $queryRawUnsafe: jest.fn().mockResolvedValue([]) };
@@ -42,7 +43,11 @@ describe('SearchRepository tenant isolation and hybrid ranking', () => {
   it('escapes wildcard operators supplied in the search phrase', async () => {
     await repository.search('user-a', 'report*?', 1, 10);
     const request = searchMock.mock.calls[0]?.[0] as {
-      body: { query: { bool: { must: Array<{ bool: { should: unknown[] } }> } } };
+      body: {
+        query: {
+          bool: { must: Array<{ bool: { should: unknown[] } }> };
+        };
+      };
     };
     expect(request.body.query.bool.must[0].bool.should).toContainEqual({
       wildcard: {
@@ -73,15 +78,21 @@ describe('SearchRepository tenant isolation and hybrid ranking', () => {
     ]);
 
     const result = await repository.search('user-a', 'launch planning', 1, 10);
-    expect(embeddingProvider.embed).toHaveBeenCalledWith(['launch planning']);
+    expect((embeddingProvider.embed as jest.Mock)).toHaveBeenCalledWith([
+      'launch planning',
+    ]);
     expect(prisma.$queryRawUnsafe).toHaveBeenCalled();
     expect(result.data[0]?.snippet).toContain('launch timeline');
   });
 
   it('falls back to lexical results if embedding generation fails', async () => {
     (embeddingProvider.isConfigured as jest.Mock).mockReturnValue(true);
-    (embeddingProvider.embed as jest.Mock).mockRejectedValue(new Error('provider down'));
-    await expect(repository.search('user-a', 'notes', 1, 10)).resolves.toMatchObject({
+    (embeddingProvider.embed as jest.Mock).mockRejectedValue(
+      new Error('provider down'),
+    );
+    await expect(
+      repository.search('user-a', 'notes', 1, 10),
+    ).resolves.toMatchObject({
       meta: { page: 1, limit: 10 },
     });
   });
