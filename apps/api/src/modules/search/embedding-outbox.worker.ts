@@ -59,6 +59,7 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
     if (this.stopping || this.polling) return;
     this.polling = true;
     try {
+      if (!this.embeddingProvider.isConfigured()) return;
       const events = await this.claimBatch();
       for (const event of events) {
         await this.processEvent(event);
@@ -67,7 +68,7 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
       this.logger.error('Embedding outbox polling failed', { error });
     } finally {
       this.polling = false;
-      this.schedule();
+      this.schedule(this.embeddingProvider.isConfigured() ? POLL_INTERVAL_MS : 30_000);
     }
   }
 
