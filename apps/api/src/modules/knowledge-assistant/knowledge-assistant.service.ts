@@ -90,6 +90,7 @@ export class KnowledgeAssistantService {
         body: JSON.stringify({
           model,
           temperature: 0.1,
+          max_tokens: 1_200,
           messages: [
             { role: 'system', content: systemPrompt },
             {

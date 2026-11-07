@@ -28,6 +28,8 @@ describe('EmbeddingOutboxWorker', () => {
   } as unknown as LoggerService;
 
   let worker: EmbeddingOutboxWorker;
+  const processEvent = (event: { id: string; chunkId: string; userId: string; attempts: number }) =>
+    (worker as unknown as { processEvent: (value: typeof event) => Promise<void> }).processEvent(event);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -44,7 +46,7 @@ describe('EmbeddingOutboxWorker', () => {
     executeRaw.mockResolvedValue(1);
     updateEvent.mockResolvedValue({});
 
-    await worker['processEvent']({
+    await processEvent({
       id: 'event-1',
       chunkId: 'chunk-1',
       userId: 'user-a',
@@ -83,7 +85,7 @@ describe('EmbeddingOutboxWorker', () => {
     findChunk.mockResolvedValue(null);
     updateEvent.mockResolvedValue({});
 
-    await worker['processEvent']({
+    await processEvent({
       id: 'event-2',
       chunkId: 'deleted-chunk',
       userId: 'user-a',
@@ -108,7 +110,7 @@ describe('EmbeddingOutboxWorker', () => {
     (provider.embed as jest.Mock).mockRejectedValue(new Error('provider unavailable'));
     updateEvent.mockResolvedValue({});
 
-    await worker['processEvent']({
+    await processEvent({
       id: 'event-3',
       chunkId: 'chunk-1',
       userId: 'user-a',
