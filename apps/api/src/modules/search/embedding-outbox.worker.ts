@@ -74,7 +74,7 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
   private claimBatch(): Promise<ClaimedEmbeddingEvent[]> {
     return this.prisma.$transaction((transaction) =>
       transaction.$queryRawUnsafe<ClaimedEmbeddingEvent[]>(
-        'WITH candidates AS (SELECT candidate."id" FROM "EmbeddingOutboxEvent" AS candidate WHERE ((candidate."status" = $PENDING$ AND candidate."availableAt" <= NOW()) OR (candidate."status" = $PROCESSING$ AND candidate."lockedAt" < NOW() - ($1 * INTERVAL $1 minute$))) ORDER BY candidate."createdAt" ASC, candidate."id" ASC FOR UPDATE OF candidate SKIP LOCKED LIMIT $2) UPDATE "EmbeddingOutboxEvent" AS event SET "status" = $PROCESSING$, "lockedAt" = NOW(), "attempts" = event."attempts" + 1, "updatedAt" = NOW() FROM candidates WHERE event."id" = candidates."id" RETURNING event."id", event."chunkId", event."userId", event."attempts"',
+        'WITH candidates AS (SELECT candidate."id" FROM "EmbeddingOutboxEvent" AS candidate WHERE ((candidate."status" = \'PENDING\' AND candidate."availableAt" <= NOW()) OR (candidate."status" = \'PROCESSING\' AND candidate."lockedAt" < NOW() - ($1 * INTERVAL \'1 minute\'))) ORDER BY candidate."createdAt" ASC, candidate."id" ASC FOR UPDATE OF candidate SKIP LOCKED LIMIT $2) UPDATE "EmbeddingOutboxEvent" AS event SET "status" = \'PROCESSING\', "lockedAt" = NOW(), "attempts" = event."attempts" + 1, "updatedAt" = NOW() FROM candidates WHERE event."id" = candidates."id" RETURNING event."id", event."chunkId", event."userId", event."attempts"',
         LOCK_TIMEOUT_MINUTES,
         BATCH_SIZE,
       ),

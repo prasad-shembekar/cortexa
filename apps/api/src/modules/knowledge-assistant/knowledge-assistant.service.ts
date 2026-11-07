@@ -131,7 +131,13 @@ export class KnowledgeAssistantService {
       );
     }
 
-    const answer = content.trim().slice(0, MAX_ANSWER_CHARACTERS);
+    const allowed = new Set(numberedSources.map((source) => source.reference));
+    const answer = content
+      .trim()
+      .replace(/\[S(\d+)\]/g, (match, number: string) =>
+        allowed.has('S' + number) ? match : '',
+      )
+      .slice(0, MAX_ANSWER_CHARACTERS);
     return { answer, citations: this.buildCitations(sources) };
   }
 

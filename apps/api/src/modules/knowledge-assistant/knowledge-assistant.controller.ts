@@ -1,4 +1,5 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -20,6 +21,7 @@ export class KnowledgeAssistantController {
   constructor(private readonly assistant: KnowledgeAssistantService) {}
 
   @Post('ask')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Ask a question grounded in the authenticated user knowledge base',
   })
