@@ -12,6 +12,11 @@ import {
   getOrganizationMembers,
   getOrganizations,
   inviteOrganizationMember,
+  getOrganizationInvitations,
+  revokeOrganizationInvitation,
+  updateOrganizationMemberRole,
+  removeOrganizationMember,
+  type OrganizationInvitation,
   type Organization,
   type OrganizationMember,
 } from "@/lib/api/organizations";
@@ -19,6 +24,7 @@ import {
 export default function OrganizationsPage() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [members, setMembers] = useState<OrganizationMember[]>([]);
+  const [invitations, setInvitations] = useState<OrganizationInvitation[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [organizationName, setOrganizationName] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
@@ -51,10 +57,15 @@ export default function OrganizationsPage() {
 
   const loadMembers = useCallback(async (organizationId: string) => {
     try {
-      const response = await getOrganizationMembers(organizationId);
-      setMembers(response.data ?? []);
+      const [memberResponse, invitationResponse] = await Promise.all([
+        getOrganizationMembers(organizationId),
+        getOrganizationInvitations(organizationId),
+      ]);
+      setMembers(memberResponse.data ?? []);
+      setInvitations(invitationResponse.data ?? []);
     } catch (loadError) {
       setMembers([]);
+      setInvitations([]);
       setError(loadError instanceof Error ? loadError.message : "Unable to load members.");
     }
   }, []);
@@ -118,6 +129,40 @@ export default function OrganizationsPage() {
       setError(saveError instanceof Error ? saveError.message : "Unable to create invitation.");
     } finally {
       setIsSaving(false);
+    }
+  }
+
+
+  async function handleRoleChange(memberId: string, role: "ADMIN" | "MEMBER") {
+    if (!selectedId) return;
+    try {
+      await updateOrganizationMemberRole(selectedId, memberId, role);
+      await loadMembers(selectedId);
+      setNotice("Member role updated.");
+    } catch (roleError) {
+      setError(roleError instanceof Error ? roleError.message : "Unable to update member role.");
+    }
+  }
+
+  async function handleRemoveMember(memberId: string) {
+    if (!selectedId || !window.confirm("Remove this member from the organization?")) return;
+    try {
+      await removeOrganizationMember(selectedId, memberId);
+      await loadMembers(selectedId);
+      setNotice("Member removed.");
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Unable to remove member.");
+    }
+  }
+
+  async function handleRevokeInvitation(invitationId: string) {
+    if (!selectedId) return;
+    try {
+      await revokeOrganizationInvitation(selectedId, invitationId);
+      await loadMembers(selectedId);
+      setNotice("Invitation revoked.");
+    } catch (revokeError) {
+      setError(revokeError instanceof Error ? revokeError.message : "Unable to revoke invitation.");
     }
   }
 
@@ -217,7 +262,18 @@ export default function OrganizationsPage() {
                         <p className="truncate text-sm font-medium text-[var(--text-primary)]">{member.user.displayName}</p>
                         <p className="truncate text-xs text-[var(--text-muted)]">{member.user.email}</p>
                       </div>
-                      <span className="shrink-0 text-xs text-[var(--text-muted)]">{member.role}</span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {selected.members[0]?.role === "OWNER" && member.role !== "OWNER" && (
+                          <select aria-label={`Role for ${member.user.email}`} value={member.role} onChange={(event) => void handleRoleChange(member.id, event.target.value as "ADMIN" | "MEMBER")} className="h-8 rounded-md border border-[var(--border)] bg-[var(--background)] px-2 text-[10px]">
+                            <option value="MEMBER">Member</option>
+                            <option value="ADMIN">Admin</option>
+                          </select>
+                        )}
+                        <span className="text-xs text-[var(--text-muted)]">{member.role}</span>
+                        {selected.members[0]?.role === "OWNER" && member.role !== "OWNER" && (
+                          <button type="button" onClick={() => void handleRemoveMember(member.id)} className="rounded-md px-2 py-1 text-[10px] text-[var(--danger)] hover:bg-[var(--surface-subtle)]">Remove</button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -245,6 +301,24 @@ export default function OrganizationsPage() {
                       </div>
                     )}
                   </form>
+                )}
+                {invitations.length > 0 && (
+                  <div className="mt-5 border-t border-[var(--border)] pt-4">
+                    <h3 className="mb-2 text-xs font-semibold text-[var(--text-primary)]">Pending invitations</h3>
+                    <div className="space-y-2">
+                      {invitations.map((invitation) => (
+                        <div key={invitation.id} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] px-3 py-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs text-[var(--text-primary)]">{invitation.email}</p>
+                            <p className="text-[10px] text-[var(--text-muted)]">{invitation.role} · expires {new Date(invitation.expiresAt).toLocaleDateString()}</p>
+                          </div>
+                          {selected.members[0]?.role !== "MEMBER" && (
+                            <button type="button" onClick={() => void handleRevokeInvitation(invitation.id)} className="shrink-0 text-[10px] text-[var(--danger)]">Revoke</button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </section>
             </div>
