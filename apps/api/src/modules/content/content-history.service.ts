@@ -193,10 +193,10 @@ export class ContentHistoryService {
     return this.contentRepository.update(userId, contentId, {
       title: value.title,
       description:
-        typeof value.description === 'string' ? value.description : undefined,
+        typeof value.description === 'string' ? value.description : null,
       type: value.type as ContentType,
       visibility: value.visibility as Visibility,
-      folderId: typeof value.folderId === 'string' ? value.folderId : undefined,
+      folderId: typeof value.folderId === 'string' ? value.folderId : null,
     });
   }
 
