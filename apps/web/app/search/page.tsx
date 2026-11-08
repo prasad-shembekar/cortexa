@@ -3,7 +3,8 @@
 import { ArrowUpRight, FileText, Folder, Paperclip, Search as SearchIcon, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { AppShell } from "@/components/layout/app-shell";
