@@ -1,0 +1,54 @@
+version: 2.1
+
+jobs:
+  quality:
+    docker:
+      - image: cimg/node:22.13.1
+    working_directory: ~/information-os
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Activate pinned pnpm
+          command: |
+            corepack enable
+            corepack prepare pnpm@10.34.4 --activate
+            node --version
+            pnpm --version
+      - restore_cache:
+          keys:
+            - pnpm-store-v1-{{ checksum "pnpm-lock.yaml" }}
+            - pnpm-store-v1-
+      - run:
+          name: Install locked dependencies
+          command: pnpm install --frozen-lockfile
+      - save_cache:
+          key: pnpm-store-v1-{{ checksum "pnpm-lock.yaml" }}
+          paths:
+            - ~/.local/share/pnpm/store
+      - run:
+          name: Generate Prisma client
+          command: pnpm --filter api prisma:generate
+      - run:
+          name: Validate Prisma schema
+          command: pnpm --filter api exec prisma validate --schema prisma/schema.prisma
+      - run:
+          name: Lint
+          command: pnpm lint
+      - run:
+          name: Typecheck
+          command: pnpm typecheck
+      - run:
+          name: API unit tests
+          command: pnpm --filter api exec jest --coverage --runInBand
+      - run:
+          name: API HTTP end-to-end tests
+          command: pnpm --filter api exec jest --config ./test/jest-e2e.json --runInBand
+      - run:
+          name: Build all applications
+          command: pnpm build
+
+workflows:
+  information-os:
+    jobs:
+      - quality
