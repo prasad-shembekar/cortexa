@@ -167,8 +167,13 @@ export default function OrganizationsPage() {
   }
 
   async function copyInvitationToken() {
-    await navigator.clipboard.writeText(invitationToken);
-    setNotice("Invitation token copied.");
+    try {
+      const invitationUrl = `${window.location.origin}/invitations/accept?token=${encodeURIComponent(invitationToken)}`;
+      await navigator.clipboard.writeText(invitationUrl);
+      setNotice("Invitation link copied.");
+    } catch {
+      setError("Unable to copy the invitation link. Check clipboard permissions.");
+    }
   }
 
   return (
@@ -292,7 +297,7 @@ export default function OrganizationsPage() {
                     </div>
                     {invitationToken && (
                       <div className="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3">
-                        <p className="mb-2 text-xs text-[var(--text-secondary)]">Copy this one-time invitation token and deliver it securely. It expires in seven days.</p>
+                        <p className="mb-2 text-xs text-[var(--text-secondary)]">Copy this one-time invitation link and deliver it securely. It expires in seven days.</p>
                         <div className="flex items-center gap-2">
                           <code className="min-w-0 flex-1 break-all text-xs">{invitationToken}</code>
                           <button type="button" onClick={() => void copyInvitationToken()} aria-label="Copy invitation token" className="rounded-md border border-[var(--border)] p-2"><Copy size={15} /></button>
