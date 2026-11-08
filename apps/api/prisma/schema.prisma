@@ -29,6 +29,7 @@ model User {
   contents      Content[]
   refreshTokens RefreshToken[]
   tags          Tag[]
+  personalWorkspaces Workspace[] @relation("PersonalWorkspaceOwner")
   organizationMemberships OrganizationMember[]
   sentOrganizationInvitations OrganizationInvitation[] @relation("InvitationSender")
   contentComments ContentComment[]
@@ -44,6 +45,9 @@ model Folder {
 
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  workspaceId String?
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
   parentFolderId String?
   parentFolder Folder? @relation("FolderHierarchy", fields: [parentFolderId], references: [id])
@@ -75,6 +79,7 @@ model Folder {
   @@unique([userId, parentFolderId, name])
 
   @@index([userId])
+  @@index([workspaceId])
   @@index([parentFolderId])
   @@index([deletedAt])
   @@index([isArchived])
@@ -86,6 +91,9 @@ model Content {
 
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  workspaceId String?
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
   folderId String?
   folder Folder? @relation(fields: [folderId], references: [id])
@@ -122,6 +130,7 @@ model Content {
   versions ContentVersion[]
 
   @@index([userId])
+  @@index([workspaceId])
   @@index([folderId])
   @@index([type])
   @@index([visibility])
@@ -259,6 +268,9 @@ model Tag {
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  workspaceId String?
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
   name String
 
   color String?
@@ -272,6 +284,7 @@ model Tag {
   @@unique([userId, name])
 
   @@index([userId])
+  @@index([workspaceId])
 }
 
 model ContentTag {
@@ -519,17 +532,24 @@ model OrganizationMember {
 }
 
 model Workspace {
-  id             String       @id
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id             String        @id
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownerUserId    String?
+  ownerUser      User?         @relation("PersonalWorkspaceOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
   name           String
   slug           String
-  isDefault      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  isDefault      Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  contents       Content[]
+  folders        Folder[]
+  tags           Tag[]
 
   @@unique([organizationId, slug])
+  @@unique([ownerUserId, slug])
   @@index([organizationId, isDefault])
+  @@index([ownerUserId, isDefault])
 }
 
 model OrganizationInvitation {
