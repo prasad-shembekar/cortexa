@@ -144,10 +144,13 @@ export class OrganizationService {
     organizationId: string,
     dto: CreateInvitationDto,
   ) {
-    await this.requireRole(userId, organizationId, [
+    const actor = await this.requireRole(userId, organizationId, [
       OrganizationRole.OWNER,
       OrganizationRole.ADMIN,
     ]);
+    if (dto.role === 'ADMIN' && actor.role !== OrganizationRole.OWNER) {
+      throw new ForbiddenException('Only an owner can invite an administrator');
+    }
 
     const email = dto.email.trim().toLowerCase();
     const existingUser = await this.prisma.user.findUnique({
