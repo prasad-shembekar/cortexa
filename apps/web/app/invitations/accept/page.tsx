@@ -14,7 +14,7 @@ export default function AcceptInvitationPage() {
 
   useEffect(() => {
     let active = true;
-    const token = new URLSearchParams(window.location.search).get("token");
+    const token = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
 
     if (!token) {
       setStatus("error");
