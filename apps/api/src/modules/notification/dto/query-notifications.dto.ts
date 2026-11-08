@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export class QueryNotificationsDto {
@@ -16,7 +16,7 @@ export class QueryNotificationsDto {
   limit = 20;
 
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(({ value }: { value: unknown }) => value === true || value === 'true')
   @IsBoolean()
   unreadOnly = false;
 }
