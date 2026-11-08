@@ -1,11 +1,15 @@
 version: 2.1
 
-jobs:
-  quality:
+executors:
+  node:
     docker:
       - image: cimg/node:22.13.1
     working_directory: ~/information-os
     resource_class: large
+
+jobs:
+  quality:
+    executor: node
     steps:
       - checkout
       - run:
@@ -39,7 +43,7 @@ jobs:
           name: Typecheck
           command: pnpm typecheck
       - run:
-          name: API unit tests
+          name: API unit tests and coverage
           command: pnpm --filter api exec jest --coverage --runInBand
       - run:
           name: API HTTP end-to-end tests
@@ -48,7 +52,185 @@ jobs:
           name: Build all applications
           command: pnpm build
 
+  postgres-integration:
+    docker:
+      - image: cimg/node:22.13.1
+      - image: pgvector/pgvector:pg17
+        environment:
+          POSTGRES_USER: information_os
+          POSTGRES_PASSWORD: integration_password
+          POSTGRES_DB: information_os_test
+      - image: opensearchproject/opensearch:3
+        environment:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: "true"
+          OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    working_directory: ~/information-os
+    resource_class: large
+    environment:
+      DATABASE_URL: postgresql://information_os:integration_password@localhost:5432/information_os_test
+      OPENSEARCH_NODE: http://localhost:9200
+      NODE_ENV: test
+    steps:
+      - checkout
+      - run:
+          name: Activate pinned pnpm
+          command: |
+            corepack enable
+            corepack prepare pnpm@10.34.4 --activate
+      - restore_cache:
+          keys:
+            - pnpm-store-v1-{{ checksum "pnpm-lock.yaml" }}
+            - pnpm-store-v1-
+      - run:
+          name: Install locked dependencies
+          command: pnpm install --frozen-lockfile
+      - run:
+          name: Install PostgreSQL client
+          command: sudo apt-get update && sudo apt-get install --yes postgresql-client
+      - run:
+          name: Wait for PostgreSQL and OpenSearch
+          command: |
+            for attempt in $(seq 1 60); do
+              if pg_isready -h localhost -U information_os -d information_os_test; then break; fi
+              sleep 2
+            done
+            for attempt in $(seq 1 60); do
+              if curl --fail --silent http://localhost:9200/_cluster/health >/dev/null; then break; fi
+              sleep 2
+            done
+            pg_isready -h localhost -U information_os -d information_os_test
+            curl --fail --silent http://localhost:9200/_cluster/health
+      - run:
+          name: Apply checked-in PostgreSQL migrations
+          command: |
+            set -euo pipefail
+            for migration in apps/api/prisma/migrations/*/migration.sql; do
+              echo "Applying ${migration}"
+              psql "${DATABASE_URL}" --set ON_ERROR_STOP=1 --file "${migration}"
+            done
+      - run:
+          name: Generate Prisma client
+          command: pnpm --filter api prisma:generate
+      - run:
+          name: Run repository integration tests
+          command: pnpm --filter api test:integration
+
+  browser-smoke:
+    executor: node
+    steps:
+      - checkout
+      - run:
+          name: Activate pinned pnpm and install workspace
+          command: |
+            corepack enable
+            corepack prepare pnpm@10.34.4 --activate
+            pnpm install --frozen-lockfile
+      - run:
+          name: Install pinned Playwright and Chromium
+          command: |
+            npm install --prefix /tmp/information-os-browser --no-save --package-lock=false playwright@1.56.1
+            /tmp/information-os-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run:
+          name: Start web application
+          command: |
+            pnpm --filter web exec next dev --turbopack --hostname 127.0.0.1 > /tmp/information-os-web.log 2>&1 &
+            echo $! > /tmp/information-os-web.pid
+          background: true
+      - run:
+          name: Wait for web application
+          command: |
+            for attempt in $(seq 1 60); do
+              if curl --fail --silent http://127.0.0.1:3000/login >/dev/null; then exit 0; fi
+              sleep 2
+            done
+            cat /tmp/information-os-web.log
+            exit 1
+      - run:
+          name: Run browser smoke journeys
+          environment:
+            PLAYWRIGHT_MODULE_PATH: /tmp/information-os-browser/node_modules/playwright/index.mjs
+            WEB_BASE_URL: http://127.0.0.1:3000
+          command: node apps/web/e2e/smoke.mjs
+      - store_artifacts:
+          path: /tmp/information-os-web.log
+          destination: browser-smoke-web-log
+
+  accessibility:
+    executor: node
+    steps:
+      - checkout
+      - run:
+          name: Activate pinned pnpm and install workspace
+          command: |
+            corepack enable
+            corepack prepare pnpm@10.34.4 --activate
+            pnpm install --frozen-lockfile
+      - run:
+          name: Install pinned Playwright, axe and Chromium
+          command: |
+            npm install --prefix /tmp/information-os-a11y --no-save --package-lock=false playwright@1.56.1 @axe-core/playwright@4.10.2
+            /tmp/information-os-a11y/node_modules/.bin/playwright install --with-deps chromium
+      - run:
+          name: Start web application
+          command: |
+            pnpm --filter web exec next dev --turbopack --hostname 127.0.0.1 > /tmp/information-os-a11y-web.log 2>&1 &
+            echo $! > /tmp/information-os-a11y-web.pid
+          background: true
+      - run:
+          name: Wait for web application
+          command: |
+            for attempt in $(seq 1 60); do
+              if curl --fail --silent http://127.0.0.1:3000/login >/dev/null; then exit 0; fi
+              sleep 2
+            done
+            cat /tmp/information-os-a11y-web.log
+            exit 1
+      - run:
+          name: Run axe accessibility checks
+          environment:
+            PLAYWRIGHT_MODULE_PATH: /tmp/information-os-a11y/node_modules/playwright/index.mjs
+            AXE_PLAYWRIGHT_MODULE_PATH: /tmp/information-os-a11y/node_modules/@axe-core/playwright/dist/index.js
+            WEB_BASE_URL: http://127.0.0.1:3000
+          command: node apps/web/e2e/accessibility.mjs
+      - store_artifacts:
+          path: /tmp/information-os-a11y-web.log
+          destination: accessibility-web-log
+
+  security-audit:
+    executor: node
+    steps:
+      - checkout
+      - run:
+          name: Activate pinned pnpm
+          command: |
+            corepack enable
+            corepack prepare pnpm@10.34.4 --activate
+      - run:
+          name: Install locked dependencies
+          command: pnpm install --frozen-lockfile
+      - run:
+          name: High and critical dependency vulnerability audit
+          command: pnpm audit --audit-level high
+
 workflows:
   information-os:
+    when:
+      not:
+        equal: [scheduled, << pipeline.trigger_source >>]
     jobs:
       - quality
+      - postgres-integration
+      - browser-smoke
+      - accessibility
+      - security-audit
+
+  weekly-security:
+    triggers:
+      - schedule:
+          cron: "23 5 * * 1"
+          filters:
+            branches:
+              only: main
+    jobs:
+      - security-audit
