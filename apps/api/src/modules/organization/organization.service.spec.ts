@@ -9,6 +9,10 @@ describe('OrganizationService authorization', () => {
   const prisma = {
     organizationMember: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      count: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
     },
     workspace: {
       create: jest.fn(),
@@ -20,7 +24,13 @@ describe('OrganizationService authorization', () => {
     organizationInvitation: {
       create: jest.fn(),
       findUnique: jest.fn(),
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
     },
+    auditLog: { create: jest.fn() },
+    $transaction: jest.fn(),
+  });
+  
   };
 
   let service: OrganizationService;
@@ -104,6 +114,38 @@ describe('OrganizationService authorization', () => {
     await expect(
       service.acceptInvitation('user-a', 'a'.repeat(64)),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+
+  it('prevents removal of the last organization owner', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'owner-membership',
+      role: 'OWNER',
+    });
+    prisma.organizationMember.findFirst.mockResolvedValue({
+      id: 'owner-membership',
+      role: 'OWNER',
+    });
+    prisma.organizationMember.count.mockResolvedValue(1);
+
+    await expect(
+      service.removeMember('owner-user', 'org-a', 'owner-membership'),
+    ).rejects.toThrow('An organization must retain at least one owner');
+
+    expect(prisma.organizationMember.delete).not.toHaveBeenCalled();
+  });
+
+  it('does not allow an administrator to promote another member to admin', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'admin-membership',
+      role: 'ADMIN',
+    });
+
+    await expect(
+      service.updateMemberRole('admin-user', 'org-a', 'member-a', 'ADMIN'),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(prisma.organizationMember.update).not.toHaveBeenCalled();
   });
 
   it('allows an organization owner to create a workspace', async () => {
