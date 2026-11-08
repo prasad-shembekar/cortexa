@@ -96,3 +96,51 @@ export function acceptOrganizationInvitation(
     requiresAuth: true,
   });
 }
+
+export interface OrganizationInvitation {
+  id: string;
+  email: string;
+  role: OrganizationRole;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export function getOrganizationInvitations(
+  organizationId: string,
+): Promise<ApiEnvelope<OrganizationInvitation[]>> {
+  return apiRequest(
+    `/organizations/${encodeURIComponent(organizationId)}/invitations`,
+    { method: "GET", requiresAuth: true },
+  );
+}
+
+export function revokeOrganizationInvitation(
+  organizationId: string,
+  invitationId: string,
+): Promise<ApiEnvelope<{ id: string; revoked: boolean }>> {
+  return apiRequest(
+    `/organizations/${encodeURIComponent(organizationId)}/invitations/${encodeURIComponent(invitationId)}`,
+    { method: "DELETE", requiresAuth: true },
+  );
+}
+
+export function updateOrganizationMemberRole(
+  organizationId: string,
+  memberId: string,
+  role: "ADMIN" | "MEMBER",
+): Promise<ApiEnvelope<OrganizationMember>> {
+  return apiRequest(
+    `/organizations/${encodeURIComponent(organizationId)}/members/${encodeURIComponent(memberId)}`,
+    { method: "PATCH", body: JSON.stringify({ role }), requiresAuth: true },
+  );
+}
+
+export function removeOrganizationMember(
+  organizationId: string,
+  memberId: string,
+): Promise<ApiEnvelope<{ id: string; removed: boolean }>> {
+  return apiRequest(
+    `/organizations/${encodeURIComponent(organizationId)}/members/${encodeURIComponent(memberId)}`,
+    { method: "DELETE", requiresAuth: true },
+  );
+}
