@@ -50,6 +50,17 @@ export class OrganizationService {
         },
       });
 
+      await tx.auditLog.create({
+        data: {
+          id: randomUUID(),
+          actorId: userId,
+          organizationId,
+          action: 'ORGANIZATION_CREATED',
+          resourceType: 'ORGANIZATION',
+          resourceId: organizationId,
+        },
+      });
+
       return { ...organization, workspaces: [workspace] };
     });
   }
@@ -81,13 +92,26 @@ export class OrganizationService {
     ]);
 
     const id = randomUUID();
-    return this.prisma.workspace.create({
-      data: {
-        id,
-        organizationId,
-        name: dto.name.trim(),
-        slug: `${this.slugify(dto.name)}-${id.slice(0, 8)}`,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const workspace = await tx.workspace.create({
+        data: {
+          id,
+          organizationId,
+          name: dto.name.trim(),
+          slug: `${this.slugify(dto.name)}-${id.slice(0, 8)}`,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          id: randomUUID(),
+          actorId: userId,
+          organizationId,
+          action: 'WORKSPACE_CREATED',
+          resourceType: 'WORKSPACE',
+          resourceId: id,
+        },
+      });
+      return workspace;
     });
   }
 
@@ -145,23 +169,37 @@ export class OrganizationService {
     const rawToken = randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
-    const invitation = await this.prisma.organizationInvitation.create({
-      data: {
-        id: randomUUID(),
-        organizationId,
-        email,
-        role: dto.role as OrganizationRole,
-        tokenHash,
-        expiresAt,
-        invitedById: userId,
-      },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        expiresAt: true,
-        createdAt: true,
-      },
+    const invitation = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.organizationInvitation.create({
+        data: {
+          id: randomUUID(),
+          organizationId,
+          email,
+          role: dto.role as OrganizationRole,
+          tokenHash,
+          expiresAt,
+          invitedById: userId,
+        },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          expiresAt: true,
+          createdAt: true,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          id: randomUUID(),
+          actorId: userId,
+          organizationId,
+          action: 'ORGANIZATION_INVITATION_CREATED',
+          resourceType: 'ORGANIZATION_INVITATION',
+          resourceId: created.id,
+          metadata: { email, role: dto.role },
+        },
+      });
+      return created;
     });
 
     // The raw token is returned once to the authorized inviter so it can be
@@ -216,6 +254,29 @@ export class OrganizationService {
           organizationId: invitation.organizationId,
           userId,
           role: invitation.role,
+        },
+      });
+
+      await tx.notification.create({
+        data: {
+          id: randomUUID(),
+          userId: invitation.invitedById,
+          type: 'ORGANIZATION_INVITATION_ACCEPTED',
+          title: 'Your organization invitation was accepted',
+          body: user.email,
+          resourceType: 'ORGANIZATION',
+          resourceId: invitation.organizationId,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          id: randomUUID(),
+          actorId: userId,
+          organizationId: invitation.organizationId,
+          action: 'ORGANIZATION_INVITATION_ACCEPTED',
+          resourceType: 'ORGANIZATION_MEMBER',
+          resourceId: userId,
         },
       });
 
