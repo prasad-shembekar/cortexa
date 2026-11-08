@@ -38,7 +38,9 @@ try {
 
   for (const route of ['/search', '/assistant']) {
     await page.goto(`${baseUrl}${route}`);
-    await page.waitForURL('**/login');
+    await page.waitForURL((url) =>
+      url.pathname === '/login' && url.searchParams.get('redirect') === route,
+    );
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
   }
 
