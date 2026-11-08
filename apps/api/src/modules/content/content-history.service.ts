@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { ContentType, Visibility } from '@prisma/client';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { ContentRepository } from './content.repository';
@@ -182,7 +183,9 @@ export class ContentHistoryService {
     if (
       typeof value.title !== 'string' ||
       typeof value.type !== 'string' ||
-      typeof value.visibility !== 'string'
+      typeof value.visibility !== 'string' ||
+      !Object.values(ContentType).includes(value.type as ContentType) ||
+      !Object.values(Visibility).includes(value.visibility as Visibility)
     ) {
       throw new BadRequestException('The stored content version is incomplete');
     }
@@ -191,9 +194,9 @@ export class ContentHistoryService {
       title: value.title,
       description:
         typeof value.description === 'string' ? value.description : undefined,
-      type: value.type as never,
-      visibility: value.visibility as never,
-      folderId: typeof value.folderId === 'string' ? value.folderId : null,
+      type: value.type as ContentType,
+      visibility: value.visibility as Visibility,
+      folderId: typeof value.folderId === 'string' ? value.folderId : undefined,
     });
   }
 
