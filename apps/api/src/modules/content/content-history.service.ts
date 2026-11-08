@@ -45,7 +45,7 @@ export class ContentHistoryService {
     contentId: string,
     dto: CreateCommentDto,
   ) {
-    const content = await this.requireOwnedContent(userId, contentId);
+    await this.requireOwnedContent(userId, contentId);
     if (dto.parentCommentId) {
       const parent = await this.prisma.contentComment.findFirst({
         where: {
