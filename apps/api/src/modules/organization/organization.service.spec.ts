@@ -28,9 +28,10 @@ describe('OrganizationService authorization', () => {
       updateMany: jest.fn(),
     },
     auditLog: { create: jest.fn() },
-    $transaction: jest.fn(),
-  });
-  
+    $transaction: jest.fn(
+      async (callback: (tx: unknown) => Promise<unknown>) =>
+        callback(prisma as unknown),
+    ),
   };
 
   let service: OrganizationService;
@@ -62,7 +63,6 @@ describe('OrganizationService authorization', () => {
 
     expect(prisma.workspace.create).not.toHaveBeenCalled();
   });
-
 
   it('stores only a hash of a newly issued invitation token', async () => {
     prisma.organizationMember.findUnique.mockResolvedValue({
@@ -115,7 +115,6 @@ describe('OrganizationService authorization', () => {
       service.acceptInvitation('user-a', 'a'.repeat(64)),
     ).rejects.toThrow(ForbiddenException);
   });
-
 
   it('prevents removal of the last organization owner', async () => {
     prisma.organizationMember.findUnique.mockResolvedValue({
