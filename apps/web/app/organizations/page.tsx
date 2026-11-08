@@ -291,7 +291,7 @@ export default function OrganizationsPage() {
                       <label className="sr-only" htmlFor="invite-role">Organization role</label>
                       <select id="invite-role" value={inviteRole} onChange={(event) => setInviteRole(event.target.value as "ADMIN" | "MEMBER")} className="h-10 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm">
                         <option value="MEMBER">Member</option>
-                        <option value="ADMIN">Admin</option>
+                        {selected.members[0]?.role === "OWNER" && <option value="ADMIN">Admin</option>}
                       </select>
                       <button disabled={isSaving} className="h-10 rounded-lg bg-[var(--foreground)] px-4 text-sm font-medium text-[var(--background)] disabled:opacity-50">Invite</button>
                     </div>
