@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+
+import { AuthGuard } from "@/components/auth/auth-guard";
+import { AppShell } from "@/components/layout/app-shell";
 import Link from "next/link";
 
 import { acceptOrganizationInvitation } from "@/lib/api/organizations";
@@ -37,7 +40,9 @@ export default function AcceptInvitationPage() {
   }, []);
 
   return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-lg items-center px-5 py-12">
+    <AuthGuard>
+      <AppShell>
+        <main className="mx-auto flex min-h-[70vh] w-full max-w-lg items-center px-5 py-12">
       <section className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7 text-center">
         <div className="mx-auto mb-4 h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
         <h1 className="text-xl font-semibold text-[var(--text-primary)]">Organization invitation</h1>
@@ -48,6 +53,8 @@ export default function AcceptInvitationPage() {
           </Link>
         )}
       </section>
-    </main>
+        </main>
+      </AppShell>
+    </AuthGuard>
   );
 }
