@@ -153,7 +153,7 @@ export class ContentRepository extends BaseRepository {
       });
       await this.enqueue(transaction, id, userId);
       return content;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async remove(userId: string, id: string): Promise<Content> {
