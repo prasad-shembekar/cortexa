@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { OrganizationRole } from '@prisma/client';
+import { OrganizationRole, Prisma } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -166,6 +166,19 @@ export class OrganizationService {
       throw new ConflictException('This user is already an organization member');
     }
 
+    const pendingInvitation = await this.prisma.organizationInvitation.findFirst({
+      where: {
+        organizationId,
+        email,
+        status: 'PENDING',
+        expiresAt: { gt: new Date() },
+      },
+      select: { id: true },
+    });
+    if (pendingInvitation) {
+      throw new ConflictException('A pending invitation already exists for this email');
+    }
+
     const rawToken = randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
@@ -235,6 +248,18 @@ export class OrganizationService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      const existingMembership = await tx.organizationMember.findUnique({
+        where: {
+          organizationId_userId: {
+            organizationId: invitation.organizationId,
+            userId,
+          },
+        },
+      });
+      if (existingMembership) {
+        throw new ConflictException('You are already an organization member');
+      }
+
       const consumed = await tx.organizationInvitation.updateMany({
         where: {
           id: invitation.id,
@@ -349,95 +374,132 @@ export class OrganizationService {
     memberId: string,
     role: 'ADMIN' | 'MEMBER',
   ) {
-    const actor = await this.requireRole(actorId, organizationId, [
-      OrganizationRole.OWNER,
-      OrganizationRole.ADMIN,
-    ]);
-    if (role === 'ADMIN' && actor.role !== OrganizationRole.OWNER) {
-      throw new ForbiddenException('Only an owner can grant administrator access');
-    }
+    return this.prisma.$transaction(
+      async (tx) => {
+        const actor = await tx.organizationMember.findUnique({
+          where: {
+            organizationId_userId: { organizationId, userId: actorId },
+          },
+        });
+        if (
+          !actor ||
+          ![OrganizationRole.OWNER, OrganizationRole.ADMIN].includes(actor.role)
+        ) {
+          throw new ForbiddenException('Insufficient organization permissions');
+        }
+        if (role === 'ADMIN' && actor.role !== OrganizationRole.OWNER) {
+          throw new ForbiddenException(
+            'Only an owner can grant administrator access',
+          );
+        }
 
-    const target = await this.prisma.organizationMember.findFirst({
-      where: { id: memberId, organizationId },
-    });
-    if (!target) throw new NotFoundException('Organization member not found');
-    if (target.role === OrganizationRole.OWNER) {
-      throw new ConflictException('Owner role cannot be changed through this endpoint');
-    }
-    if (
-      actor.role === OrganizationRole.ADMIN &&
-      target.role === OrganizationRole.ADMIN
-    ) {
-      throw new ForbiddenException('Administrators cannot change another administrator');
-    }
+        const target = await tx.organizationMember.findFirst({
+          where: { id: memberId, organizationId },
+        });
+        if (!target) {
+          throw new NotFoundException('Organization member not found');
+        }
+        if (target.role === OrganizationRole.OWNER) {
+          throw new ConflictException(
+            'Owner role cannot be changed through this endpoint',
+          );
+        }
+        if (
+          actor.role === OrganizationRole.ADMIN &&
+          target.role === OrganizationRole.ADMIN
+        ) {
+          throw new ForbiddenException(
+            'Administrators cannot change another administrator',
+          );
+        }
 
-    const updated = await this.prisma.organizationMember.update({
-      where: { id: memberId },
-      data: { role },
-      select: {
-        id: true,
-        role: true,
-        user: { select: { id: true, email: true, displayName: true } },
+        const updated = await tx.organizationMember.update({
+          where: { id: memberId },
+          data: { role },
+          select: {
+            id: true,
+            role: true,
+            user: { select: { id: true, email: true, displayName: true } },
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            id: randomUUID(),
+            actorId,
+            organizationId,
+            action: 'ORGANIZATION_MEMBER_ROLE_UPDATED',
+            resourceType: 'ORGANIZATION_MEMBER',
+            resourceId: memberId,
+            metadata: { role },
+          },
+        });
+        return updated;
       },
-    });
-    await this.prisma.auditLog.create({
-      data: {
-        id: randomUUID(),
-        actorId,
-        organizationId,
-        action: 'ORGANIZATION_MEMBER_ROLE_UPDATED',
-        resourceType: 'ORGANIZATION_MEMBER',
-        resourceId: memberId,
-        metadata: { role },
-      },
-    });
-    return updated;
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   }
 
   async removeMember(actorId: string, organizationId: string, memberId: string) {
-    const actor = await this.requireRole(actorId, organizationId, [
-      OrganizationRole.OWNER,
-      OrganizationRole.ADMIN,
-    ]);
-    const target = await this.prisma.organizationMember.findFirst({
-      where: { id: memberId, organizationId },
-    });
-    if (!target) throw new NotFoundException('Organization member not found');
-    if (
-      target.role === OrganizationRole.OWNER &&
-      actor.role !== OrganizationRole.OWNER
-    ) {
-      throw new ForbiddenException('Only an owner can remove an owner');
-    }
-    if (
-      target.role === OrganizationRole.ADMIN &&
-      actor.role !== OrganizationRole.OWNER
-    ) {
-      throw new ForbiddenException('Only an owner can remove an administrator');
-    }
-    if (target.role === OrganizationRole.OWNER) {
-      const ownerCount = await this.prisma.organizationMember.count({
-        where: { organizationId, role: OrganizationRole.OWNER },
-      });
-      if (ownerCount <= 1) {
-        throw new ConflictException('An organization must retain at least one owner');
-      }
-    }
+    return this.prisma.$transaction(
+      async (tx) => {
+        const actor = await tx.organizationMember.findUnique({
+          where: {
+            organizationId_userId: { organizationId, userId: actorId },
+          },
+        });
+        if (
+          !actor ||
+          ![OrganizationRole.OWNER, OrganizationRole.ADMIN].includes(actor.role)
+        ) {
+          throw new ForbiddenException('Insufficient organization permissions');
+        }
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.organizationMember.delete({ where: { id: memberId } });
-      await tx.auditLog.create({
-        data: {
-          id: randomUUID(),
-          actorId,
-          organizationId,
-          action: 'ORGANIZATION_MEMBER_REMOVED',
-          resourceType: 'ORGANIZATION_MEMBER',
-          resourceId: memberId,
-        },
-      });
-    });
-    return { id: memberId, removed: true };
+        const target = await tx.organizationMember.findFirst({
+          where: { id: memberId, organizationId },
+        });
+        if (!target) {
+          throw new NotFoundException('Organization member not found');
+        }
+        if (
+          target.role === OrganizationRole.OWNER &&
+          actor.role !== OrganizationRole.OWNER
+        ) {
+          throw new ForbiddenException('Only an owner can remove an owner');
+        }
+        if (
+          target.role === OrganizationRole.ADMIN &&
+          actor.role !== OrganizationRole.OWNER
+        ) {
+          throw new ForbiddenException(
+            'Only an owner can remove an administrator',
+          );
+        }
+        if (target.role === OrganizationRole.OWNER) {
+          const ownerCount = await tx.organizationMember.count({
+            where: { organizationId, role: OrganizationRole.OWNER },
+          });
+          if (ownerCount <= 1) {
+            throw new ConflictException(
+              'An organization must retain at least one owner',
+            );
+          }
+        }
+
+        await tx.organizationMember.delete({ where: { id: memberId } });
+        await tx.auditLog.create({
+          data: {
+            id: randomUUID(),
+            actorId,
+            organizationId,
+            action: 'ORGANIZATION_MEMBER_REMOVED',
+            resourceType: 'ORGANIZATION_MEMBER',
+            resourceId: memberId,
+          },
+        });
+        return { id: memberId, removed: true };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   }
 
   private async requireMember(userId: string, organizationId: string) {
