@@ -29,6 +29,7 @@ import { KnowledgeAssistantModule } from './modules/knowledge-assistant/knowledg
 import { TagModule } from './modules/tag/tag.module';
 import { UserModule } from './modules/user/user.module';
 import { OrganizationModule } from './modules/organization/organization.module';
+import { NotificationModule } from './modules/notification/notification.module';
 
 @Module({
   imports: [
@@ -84,6 +85,8 @@ import { OrganizationModule } from './modules/organization/organization.module';
     UserModule,
 
     OrganizationModule,
+
+    NotificationModule,
   ],
   providers: [
     {
