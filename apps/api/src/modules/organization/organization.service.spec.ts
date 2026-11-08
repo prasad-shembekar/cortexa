@@ -14,6 +14,13 @@ describe('OrganizationService authorization', () => {
       create: jest.fn(),
       findMany: jest.fn(),
     },
+    user: {
+      findUnique: jest.fn(),
+    },
+    organizationInvitation: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+    },
   };
 
   let service: OrganizationService;
@@ -44,6 +51,59 @@ describe('OrganizationService authorization', () => {
     ).rejects.toThrow(ForbiddenException);
 
     expect(prisma.workspace.create).not.toHaveBeenCalled();
+  });
+
+
+  it('stores only a hash of a newly issued invitation token', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'membership-a',
+      role: 'OWNER',
+    });
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.organizationInvitation.create.mockImplementation(async ({ data }) => ({
+      id: data.id,
+      email: data.email,
+      role: data.role,
+      expiresAt: data.expiresAt,
+      createdAt: new Date(),
+      tokenHash: data.tokenHash,
+    }));
+
+    const result = await service.invite('user-a', 'org-a', {
+      email: 'New.Member@Example.com',
+      role: 'MEMBER',
+    });
+
+    expect(result.email).toBe('new.member@example.com');
+    expect(result.invitationToken).toHaveLength(64);
+    expect(prisma.organizationInvitation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          email: 'new.member@example.com',
+          tokenHash: expect.not.stringMatching(result.invitationToken),
+        }),
+      }),
+    );
+  });
+
+  it('binds invitation acceptance to the invited email address', async () => {
+    prisma.organizationInvitation.findUnique.mockResolvedValue({
+      id: 'invite-a',
+      organizationId: 'org-a',
+      email: 'invited@example.com',
+      role: 'MEMBER',
+      status: 'PENDING',
+      expiresAt: new Date(Date.now() + 60_000),
+      organization: { id: 'org-a', name: 'Example' },
+    });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-a',
+      email: 'different@example.com',
+    });
+
+    await expect(
+      service.acceptInvitation('user-a', 'a'.repeat(64)),
+    ).rejects.toThrow(ForbiddenException);
   });
 
   it('allows an organization owner to create a workspace', async () => {
