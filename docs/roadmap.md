@@ -430,121 +430,100 @@ SearchService
 
 ## Sprint 10 — Frontend Application
 
-**Status:** 🔄 Current
+**Status:** ✅ Implemented on main
 
-The current frontend is still at the Next.js starter stage.
+### Implemented
 
-### Current State
+- Application shell and responsive sidebar
+- Authentication UI and guarded routes
+- Dashboard and information library
+- Content create, update, favorite, archive and restore flows
+- Folder management and hierarchy navigation
+- Content detail and block editor
+- Attachment upload, deletion and processing status
+- Trash and restore experience
+- Tag management UI
+- Loading, empty and error states
+- Accessibility smoke coverage
 
-```text
-apps/web
-
-app/
-├── globals.css
-├── layout.tsx
-├── page.tsx
-└── page.module.css
-```
-
-### Objective
-
-Replace the starter application with the actual Information OS product interface.
-
-### Planned Areas
-
-- Application shell
-- Sidebar
-- Header
-- Authentication UI
-- Dashboard
-- Content management
-- Folder management
-- Search
-- Attachments
-- Settings
-- Loading states
-- Empty states
-- Error states
-- Responsive behavior
-- Accessibility
-
-### Frontend Architecture Goals
+### Frontend Architecture
 
 - Next.js App Router
-- React
-- TypeScript
-- Server Components where appropriate
-- Client Components only where required
-- API-first communication
-- Reusable UI components
-- Consistent design system
-- Accessible interfaces
-- Responsive layouts
+- React and TypeScript
+- API-first communication through a shared API client
+- Reusable feature components
+- Responsive layouts and accessible controls
 
 ---
 
-# 14. MVP Integration & Hardening
+# 14. AI Knowledge Experience & Full-Stack Integration
 
-## Sprint 11 — Full Stack Integration
+## Sprint 11 — AI Knowledge Experience
+
+**Status:** 🔄 Current milestone
+
+### Backend capabilities already available
+
+- Authenticated unified search API
+- OpenSearch lexical retrieval
+- pgvector semantic retrieval
+- Reciprocal-rank fusion for hybrid search
+- Lexical fallback when semantic retrieval is unavailable
+- Authenticated RAG knowledge assistant
+- Tenant/user-scoped retrieval
+- Bounded provider requests and response sizes
+- Source citation metadata
+- Document extraction and chunk indexing pipeline
+
+### This milestone delivers
+
+- Dedicated global search experience using the unified search API
+- Search across content, folders and attachments
+- Entity-type filtering and pagination
+- Search result deep links to the corresponding content
+- Dedicated knowledge assistant experience
+- Question submission with loading, empty and error states
+- Grounded answers with source excerpts and citation links
+- Sidebar navigation to Search and Knowledge Assistant
+- Full-stack verification of authenticated API flows
+- Updated product roadmap and architecture documentation
+
+### Acceptance criteria
+
+- Search requests use the authenticated shared API client
+- Search results remain scoped to the authenticated user by backend authorization
+- Assistant answers display returned citations and do not fabricate source links
+- Missing AI provider configuration is presented as a recoverable UI error
+- Search and assistant pages are responsive and keyboard accessible
+- Typecheck, lint, build, browser smoke and accessibility checks pass
+
+---
+
+## Sprint 12 — MVP Integration Verification
 
 **Status:** ⬜ Planned
 
-### Planned
-
-Integrate the frontend with:
-
-```text
-Next.js
-   ↓
-NestJS REST API
-   ↓
-PostgreSQL
-```
-
-and:
-
-```text
-Search UI
-   ↓
-NestJS Search API
-   ↓
-OpenSearch
-```
-
-and:
-
-```text
-Attachment UI
-   ↓
-NestJS Attachment API
-   ↓
-Cloudflare R2
-```
-
 ### Verification
 
-- Authentication
+- Authentication and refresh-session behavior
 - Content CRUD
-- Folder CRUD
-- Folder hierarchy
-- Attachments
-- Search
-- Pagination
-- Filtering
+- Folder CRUD and hierarchy
+- Attachment upload and processing
+- Unified hybrid search
+- Knowledge assistant and citations
+- Pagination and filtering
 - Favorites
 - Archive / restore
-- Move
-- Duplicate
+- Move and duplicate
 - User isolation
-- Error handling
-- Loading states
-- Empty states
+- Error, loading and empty states
+- Browser-level end-to-end journeys
 
 ---
 
 # 15. Production Readiness
 
-## Sprint 12 — Deployment
+## Sprint 13 — Deployment
 
 **Status:** ⬜ Planned
 
@@ -565,7 +544,7 @@ Cloudflare R2
 
 # 16. Production Hardening
 
-## Sprint 13 — Production Hardening
+## Sprint 14 — Production Hardening
 
 **Status:** ⬜ Planned
 
@@ -591,7 +570,7 @@ Cloudflare R2
 
 # 17. MVP Release
 
-## Sprint 14 — MVP Release
+## Sprint 15 — MVP Release
 
 **Status:** ⬜ Planned
 
@@ -648,73 +627,54 @@ Reliable persistence
 
 ## 18.1 Advanced Search
 
-### Deferred
+### Implemented
 
-- Semantic search
-- Vector search
-- Hybrid search
-- Query understanding
-- Advanced relevance ranking
+- Semantic search foundation
+- Vector retrieval with pgvector
+- Hybrid lexical and semantic search
+- Reciprocal-rank fusion
+- User-scoped retrieval
+- Lexical fallback
+- Unified authenticated search API
+
+### Remaining
+
 - Search suggestions
 - Search history
 - Search analytics
 - Faceted search
-- Advanced filters
-
-### Current MVP
-
-```text
-Keyword Search
-+
-Fuzzy Search
-+
-Filename Search
-+
-Entity Filtering
-+
-Pagination
-```
+- Advanced relevance tuning
 
 ---
 
 # 19. AI & Knowledge Intelligence
 
-## Deferred
+### Implemented
+
+- Embedding provider abstraction
+- Transactional embedding outbox and worker
+- Retry, dead-letter and replay handling
+- Semantic retrieval
+- RAG knowledge assistant API
+- Source citation metadata
+- Prompt-injection defensive instructions for retrieved content
+- Bounded provider calls and output validation
+
+### Current milestone
+
+- Search experience in the web application
+- Knowledge assistant interface
+- Citation display and source navigation
+
+### Future
 
 - AI summaries
-- AI-powered content understanding
-- AI categorization
+- AI-powered categorization
 - Automatic tagging
-- AI recommendations
-- AI chat with knowledge
-- RAG
-- Embeddings
 - Knowledge graph
-- Knowledge extraction
 - AI memory
-- AI research assistant
-- AI coding assistant
-- AI personal memory assistant
-- AI agents
-- Workflow automation
-
-### Future Direction
-
-```text
-Information
-    ↓
-Understanding
-    ↓
-Embeddings
-    ↓
-Knowledge Graph
-    ↓
-Retrieval
-    ↓
-RAG
-    ↓
-AI Agents
-```
+- Research assistant workflows
+- AI agents and workflow automation
 
 ---
 
