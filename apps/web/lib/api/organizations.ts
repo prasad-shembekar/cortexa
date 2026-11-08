@@ -1,0 +1,98 @@
+import { apiRequest } from "@/lib/api/client";
+
+export type OrganizationRole = "OWNER" | "ADMIN" | "MEMBER";
+
+export interface OrganizationWorkspace {
+  id: string;
+  organizationId: string;
+  name: string;
+  slug: string;
+  isDefault: boolean;
+}
+
+export interface OrganizationMember {
+  id: string;
+  role: OrganizationRole;
+  createdAt: string;
+  user: {
+    id: string;
+    email: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  members: Array<{ role: OrganizationRole }>;
+  workspaces: OrganizationWorkspace[];
+}
+
+interface ApiEnvelope<T> {
+  data: T;
+}
+
+export function getOrganizations(): Promise<ApiEnvelope<Organization[]>> {
+  return apiRequest("/organizations", { method: "GET", requiresAuth: true });
+}
+
+export function createOrganization(name: string): Promise<ApiEnvelope<Organization>> {
+  return apiRequest("/organizations", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+    requiresAuth: true,
+  });
+}
+
+export function createWorkspace(
+  organizationId: string,
+  name: string,
+): Promise<ApiEnvelope<OrganizationWorkspace>> {
+  return apiRequest(`/organizations/${encodeURIComponent(organizationId)}/workspaces`, {
+    method: "POST",
+    body: JSON.stringify({ name }),
+    requiresAuth: true,
+  });
+}
+
+export function getOrganizationMembers(
+  organizationId: string,
+): Promise<ApiEnvelope<OrganizationMember[]>> {
+  return apiRequest(
+    `/organizations/${encodeURIComponent(organizationId)}/members`,
+    { method: "GET", requiresAuth: true },
+  );
+}
+
+export function inviteOrganizationMember(
+  organizationId: string,
+  email: string,
+  role: Exclude<OrganizationRole, "OWNER">,
+): Promise<ApiEnvelope<{
+  id: string;
+  email: string;
+  role: OrganizationRole;
+  expiresAt: string;
+  invitationToken: string;
+}>> {
+  return apiRequest(
+    `/organizations/${encodeURIComponent(organizationId)}/invitations`,
+    {
+      method: "POST",
+      body: JSON.stringify({ email, role }),
+      requiresAuth: true,
+    },
+  );
+}
+
+export function acceptOrganizationInvitation(
+  token: string,
+): Promise<ApiEnvelope<{ organizationId: string; organizationName: string; role: OrganizationRole }>> {
+  return apiRequest("/organizations/invitations/accept", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+    requiresAuth: true,
+  });
+}
