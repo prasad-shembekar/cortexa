@@ -24,6 +24,7 @@ describe('OrganizationService authorization', () => {
     organizationInvitation: {
       create: jest.fn(),
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       findMany: jest.fn(),
       updateMany: jest.fn(),
     },
