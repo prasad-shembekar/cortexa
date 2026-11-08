@@ -129,8 +129,6 @@ export class ContentRepository extends BaseRepository {
             type: existing.type,
             visibility: existing.visibility,
             folderId: existing.folderId,
-            favorite: existing.favorite,
-            archivedAt: existing.archivedAt?.toISOString() ?? null,
           },
         },
       });
