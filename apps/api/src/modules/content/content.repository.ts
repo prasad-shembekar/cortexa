@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import {
   Content,
   Prisma,
@@ -106,7 +107,31 @@ export class ContentRepository extends BaseRepository {
     dto: UpdateContentDto,
   ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
-      await this.assertContentOwnership(transaction, userId, id);
+      const previous = await transaction.content.findFirst({
+        where: { id, userId, deletedAt: null },
+      });
+      this.throwIfNotFound(previous, `Content '${id}' not found`);
+
+      const versionNumber =
+        (await transaction.contentVersion.count({ where: { contentId: id } })) + 1;
+      await transaction.contentVersion.create({
+        data: {
+          id: randomUUID(),
+          contentId: id,
+          versionNumber,
+          createdById: userId,
+          snapshot: {
+            title: previous.title,
+            description: previous.description,
+            type: previous.type,
+            visibility: previous.visibility,
+            folderId: previous.folderId,
+            favorite: previous.favorite,
+            archivedAt: previous.archivedAt?.toISOString() ?? null,
+          },
+        },
+      });
+
       if (dto.folderId) {
         const folder = await transaction.folder.findFirst({
           where: { id: dto.folderId, userId, deletedAt: null },
