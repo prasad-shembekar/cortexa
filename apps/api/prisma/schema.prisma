@@ -46,8 +46,8 @@ model Folder {
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  workspaceId String?
-  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
   parentFolderId String?
   parentFolder Folder? @relation("FolderHierarchy", fields: [parentFolderId], references: [id])
@@ -536,7 +536,7 @@ model Workspace {
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   ownerUserId    String?
-  ownerUser      User?         @relation("PersonalWorkspaceOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerUser      User?          @relation("PersonalWorkspaceOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
   name           String
   slug           String
   isDefault      Boolean       @default(false)
