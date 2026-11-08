@@ -62,8 +62,8 @@ The existence of these foundations does not mean every production operating path
 - [x] Invitation acceptance flow.
 - [x] Organization management UI.
 - [x] Initial authorization tests and ADR.
-- [ ] Member role management and removal with last-owner protection.
-- [ ] Invitation revocation and pending-invitation management.
+- [x] Member role management and removal with last-owner protection.
+- [x] Invitation revocation and pending-invitation management.
 - [ ] Workspace selection and active-workspace context.
 - [ ] Explicit workspace ownership for content, folders and tags.
 - [ ] Tenant authorization for content, folders, blocks, tags, attachments, search, chunks and embeddings.
