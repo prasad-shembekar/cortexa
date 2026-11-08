@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  Bot,
   ChevronDown,
   Clock3,
   FileText,
@@ -139,7 +140,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setSelectedView("all");
-        navigate("/information?focus=search");
+        navigate("/search");
       }
     }
 
@@ -227,6 +228,14 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <SidebarItem icon={<Star size={17} strokeWidth={1.7} />} label="Favorites" active={isInformationPath && selectedView === "favorites"} onClick={() => navigateToView("favorites")} />
               <SidebarItem icon={<Archive size={17} strokeWidth={1.7} />} label="Archive" active={isInformationPath && selectedView === "archive"} onClick={() => navigateToView("archive")} />
               <SidebarItem icon={<Trash2 size={17} strokeWidth={1.7} />} label="Trash" active={pathname === "/trash"} onClick={() => navigateToView("trash")} />
+            </div>
+          </div>
+
+          <div className="mt-9">
+            <div className="mb-2 px-3 text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--text-muted)]">Intelligence</div>
+            <div className="space-y-0.5">
+              <SidebarItem icon={<Search size={17} strokeWidth={1.7} />} label="Search everything" active={pathname === "/search"} onClick={() => navigate("/search")} />
+              <SidebarItem icon={<Bot size={17} strokeWidth={1.7} />} label="Knowledge assistant" active={pathname === "/assistant"} onClick={() => navigate("/assistant")} />
             </div>
           </div>
 

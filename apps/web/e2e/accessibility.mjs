@@ -16,10 +16,18 @@ try {
   const routes = [
     { path: '/login', heading: 'Sign in' },
     { path: '/register', heading: 'Create your account' },
+    { path: '/search', heading: 'Sign in', expectedRedirect: '/search' },
+    { path: '/assistant', heading: 'Sign in', expectedRedirect: '/assistant' },
   ];
 
   for (const route of routes) {
     await page.goto(`${baseUrl}${route.path}`);
+    if (route.expectedRedirect) {
+      await page.waitForURL((url) =>
+        url.pathname === '/login' &&
+        url.searchParams.get('redirect') === route.expectedRedirect,
+      );
+    }
     await page.getByRole('heading', { name: route.heading }).waitFor();
 
     const results = await new AxeBuilder({ page })

@@ -35,7 +35,16 @@ try {
 
   await page.getByRole('link', { name: 'Sign in' }).click();
   await page.waitForURL('**/login');
-  console.log('Browser smoke journeys passed: login form, register navigation, required fields and password constraint.');
+
+  for (const route of ['/search', '/assistant']) {
+    await page.goto(`${baseUrl}${route}`);
+    await page.waitForURL((url) =>
+      url.pathname === '/login' && url.searchParams.get('redirect') === route,
+    );
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+  }
+
+  console.log('Browser smoke journeys passed: authentication forms, registration navigation, and protected AI/search routes.');
 } finally {
   await browser.close();
 }
