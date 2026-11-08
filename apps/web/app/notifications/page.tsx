@@ -1,5 +1,8 @@
 "use client";
 
+import { AuthGuard } from "@/components/auth/auth-guard";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { Bell, CheckCheck, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -56,7 +59,9 @@ export default function NotificationsPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8">
+    <AuthGuard>
+      <AppShell>
+        <main className="mx-auto w-full max-w-4xl px-5 py-8 sm:px-8">
       <header className="mb-8 flex items-start justify-between gap-4">
         <div>
           <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)]"><Bell size={18} /></div>
@@ -90,6 +95,8 @@ export default function NotificationsPage() {
           </article>
         ))}
       </section>
-    </main>
+        </main>
+      </AppShell>
+    </AuthGuard>
   );
 }
