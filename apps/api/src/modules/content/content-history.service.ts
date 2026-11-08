@@ -52,6 +52,7 @@ export class ContentHistoryService {
           id: dto.parentCommentId,
           contentId,
           deletedAt: null,
+          parentCommentId: null,
         },
         select: { id: true },
       });
@@ -73,20 +74,6 @@ export class ContentHistoryService {
           },
         },
       });
-
-      if (content.userId !== userId) {
-        await tx.notification.create({
-          data: {
-            id: randomUUID(),
-            userId: content.userId,
-            type: 'CONTENT_COMMENT',
-            title: 'New comment on your information',
-            body: dto.body.trim().slice(0, 240),
-            resourceType: 'CONTENT',
-            resourceId: contentId,
-          },
-        });
-      }
 
       await tx.auditLog.create({
         data: {
