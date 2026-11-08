@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  Bell,
   Bot,
   Building2,
   ChevronDown,
@@ -237,6 +238,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             <div className="space-y-0.5">
               <SidebarItem icon={<Search size={17} strokeWidth={1.7} />} label="Search everything" active={pathname === "/search"} onClick={() => navigate("/search")} />
               <SidebarItem icon={<Bot size={17} strokeWidth={1.7} />} label="Knowledge assistant" active={pathname === "/assistant"} onClick={() => navigate("/assistant")} />
+              <SidebarItem icon={<Bell size={17} strokeWidth={1.7} />} label="Notifications" active={pathname === "/notifications"} onClick={() => navigate("/notifications")} />
             </div>
           </div>
 
