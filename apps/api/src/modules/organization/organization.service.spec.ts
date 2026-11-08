@@ -97,6 +97,23 @@ describe('OrganizationService authorization', () => {
     );
   });
 
+
+  it('does not allow administrators to invite another administrator', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'admin-membership',
+      role: 'ADMIN',
+    });
+
+    await expect(
+      service.invite('admin-user', 'org-a', {
+        email: 'new.admin@example.com',
+        role: 'ADMIN',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(prisma.organizationInvitation.create).not.toHaveBeenCalled();
+  });
+
   it('binds invitation acceptance to the invited email address', async () => {
     prisma.organizationInvitation.findUnique.mockResolvedValue({
       id: 'invite-a',
