@@ -12,6 +12,10 @@ describe('ContentRepository folder ownership', () => {
       findFirst: jest.fn(),
       update: jest.fn(),
     },
+    contentVersion: {
+      count: jest.fn().mockResolvedValue(0),
+      create: jest.fn(),
+    },
     folder: {
       findFirst: jest.fn(),
     },
