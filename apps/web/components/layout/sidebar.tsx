@@ -3,6 +3,7 @@
 import {
   Archive,
   Bot,
+  Building2,
   ChevronDown,
   Clock3,
   FileText,
@@ -245,6 +246,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <button type="button" onClick={() => setIsFolderDialogOpen(true)} aria-label="Create folder" className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
                 <Plus size={15} strokeWidth={1.7} />
               </button>
+            </div>
+            <div className="mb-2">
+              <SidebarItem icon={<Building2 size={17} strokeWidth={1.7} />} label="Manage organizations" active={pathname === "/organizations"} onClick={() => navigate("/organizations")} />
             </div>
 
             <button
