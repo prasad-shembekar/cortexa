@@ -168,7 +168,7 @@ export default function OrganizationsPage() {
 
   async function copyInvitationToken() {
     try {
-      const invitationUrl = `${window.location.origin}/invitations/accept?token=${encodeURIComponent(invitationToken)}`;
+      const invitationUrl = `${window.location.origin}/invitations/accept#token=${encodeURIComponent(invitationToken)}`;
       await navigator.clipboard.writeText(invitationUrl);
       setNotice("Invitation link copied.");
     } catch {
