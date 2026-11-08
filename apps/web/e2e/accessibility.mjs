@@ -16,16 +16,19 @@ try {
   const routes = [
     { path: '/login', heading: 'Sign in' },
     { path: '/register', heading: 'Create your account' },
-    { path: '/search', heading: 'Sign in', expectedPath: '/login' },
-    { path: '/assistant', heading: 'Sign in', expectedPath: '/login' },
+    { path: '/search', heading: 'Sign in', expectedRedirect: '/search' },
+    { path: '/assistant', heading: 'Sign in', expectedRedirect: '/assistant' },
   ];
 
   for (const route of routes) {
     await page.goto(`${baseUrl}${route.path}`);
-    await page.getByRole('heading', { name: route.heading }).waitFor();
-    if (route.expectedPath && !page.url().endsWith(route.expectedPath)) {
-      throw new Error(`Protected route ${route.path} did not redirect to ${route.expectedPath}`);
+    if (route.expectedRedirect) {
+      await page.waitForURL((url) =>
+        url.pathname === '/login' &&
+        url.searchParams.get('redirect') === route.expectedRedirect,
+      );
     }
+    await page.getByRole('heading', { name: route.heading }).waitFor();
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
