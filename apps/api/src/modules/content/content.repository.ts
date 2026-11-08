@@ -110,7 +110,10 @@ export class ContentRepository extends BaseRepository {
       const previous = await transaction.content.findFirst({
         where: { id, userId, deletedAt: null },
       });
-      this.throwIfNotFound(previous, `Content '${id}' not found`);
+      const existing = this.throwIfNotFound(
+        previous,
+        `Content '${id}' not found`,
+      );
 
       const versionNumber =
         (await transaction.contentVersion.count({ where: { contentId: id } })) + 1;
@@ -121,13 +124,13 @@ export class ContentRepository extends BaseRepository {
           versionNumber,
           createdById: userId,
           snapshot: {
-            title: previous.title,
-            description: previous.description,
-            type: previous.type,
-            visibility: previous.visibility,
-            folderId: previous.folderId,
-            favorite: previous.favorite,
-            archivedAt: previous.archivedAt?.toISOString() ?? null,
+            title: existing.title,
+            description: existing.description,
+            type: existing.type,
+            visibility: existing.visibility,
+            folderId: existing.folderId,
+            favorite: existing.favorite,
+            archivedAt: existing.archivedAt?.toISOString() ?? null,
           },
         },
       });
