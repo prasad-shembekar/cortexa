@@ -40,10 +40,10 @@ jobs:
           command: pnpm typecheck
       - run:
           name: API unit tests
-          command: pnpm --filter api test:cov -- --runInBand
+          command: pnpm --filter api exec jest --coverage --runInBand
       - run:
           name: API HTTP end-to-end tests
-          command: pnpm --filter api test:e2e -- --runInBand
+          command: pnpm --filter api exec jest --config ./test/jest-e2e.json --runInBand
       - run:
           name: Build all applications
           command: pnpm build
