@@ -1,8 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -19,6 +21,7 @@ import { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
+import { UpdateOrganizationMemberRoleDto } from './dto/update-member-role.dto';
 import { OrganizationService } from './organization.service';
 
 @ApiTags('Organizations')
@@ -76,6 +79,56 @@ export class OrganizationController {
     @Body() dto: CreateInvitationDto,
   ) {
     return this.organizations.invite(user.sub, organizationId, dto);
+  }
+
+
+  @Get(':organizationId/invitations')
+  @ApiOperation({ summary: 'List pending organization invitations' })
+  listInvitations(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+  ) {
+    return this.organizations.listInvitations(user.sub, organizationId);
+  }
+
+  @Delete(':organizationId/invitations/:invitationId')
+  @ApiOperation({ summary: 'Revoke a pending organization invitation' })
+  revokeInvitation(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+    @Param('invitationId') invitationId: string,
+  ) {
+    return this.organizations.revokeInvitation(
+      user.sub,
+      organizationId,
+      invitationId,
+    );
+  }
+
+  @Patch(':organizationId/members/:memberId')
+  @ApiOperation({ summary: 'Update an organization member role' })
+  updateMemberRole(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+    @Param('memberId') memberId: string,
+    @Body() dto: UpdateOrganizationMemberRoleDto,
+  ) {
+    return this.organizations.updateMemberRole(
+      user.sub,
+      organizationId,
+      memberId,
+      dto.role,
+    );
+  }
+
+  @Delete(':organizationId/members/:memberId')
+  @ApiOperation({ summary: 'Remove a member from an organization' })
+  removeMember(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+    @Param('memberId') memberId: string,
+  ) {
+    return this.organizations.removeMember(user.sub, organizationId, memberId);
   }
 
   @Post('invitations/accept')
