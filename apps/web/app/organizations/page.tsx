@@ -1,5 +1,8 @@
 "use client";
 
+import { AuthGuard } from "@/components/auth/auth-guard";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { Building2, Check, Copy, LoaderCircle, Plus, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -124,7 +127,9 @@ export default function OrganizationsPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8">
+    <AuthGuard>
+      <AppShell>
+        <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8">
       <header className="mb-8">
         <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)]">
           <Building2 size={20} aria-hidden="true" />
@@ -246,6 +251,8 @@ export default function OrganizationsPage() {
           )}
         </div>
       )}
-    </main>
+        </main>
+      </AppShell>
+    </AuthGuard>
   );
 }
