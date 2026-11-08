@@ -19,6 +19,7 @@ import { ContentEditDialog } from "@/components/content/content-edit-dialog";
 import { BlockEditor } from "@/components/content/block-editor";
 import { ContentTagManager } from "@/components/content/content-tag-manager";
 import { DocumentExtractionPreview } from "@/components/content/document-extraction-preview";
+import { ContentHistoryPanel } from "@/components/content/content-history-panel";
 import { AppShell } from "@/components/layout/app-shell";
 import {
   getContentById,
@@ -347,6 +348,14 @@ export default function ContentDetailPage() {
 
           <BlockEditor contentId={content.id} />
           <ContentTagManager contentId={content.id} />
+          <ContentHistoryPanel
+            contentId={content.id}
+            onRestored={() => {
+              void getContentById(content.id).then(setContent).catch((loadError) => {
+                console.error("Failed to reload restored content", loadError);
+              });
+            }}
+          />
 
           <section className="mt-12 pb-16">
             <div className="flex items-end justify-between border-b border-[var(--border)] pb-3">

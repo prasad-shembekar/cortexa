@@ -1,4 +1,20 @@
-import { PartialType } from '@nestjs/swagger';
+import { ApiPropertyOptional, OmitType } from '@nestjs/swagger';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
+
 import { CreateContentDto } from './create-content.dto';
 
-export class UpdateContentDto extends PartialType(CreateContentDto) {}
+export class UpdateContentDto extends OmitType(
+  CreateContentDto,
+  ['description', 'folderId'] as const,
+) {
+  @ApiPropertyOptional({ nullable: true, maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  description?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  folderId?: string | null;
+}

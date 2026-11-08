@@ -2,7 +2,9 @@
 
 import {
   Archive,
+  Bell,
   Bot,
+  Building2,
   ChevronDown,
   Clock3,
   FileText,
@@ -236,6 +238,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             <div className="space-y-0.5">
               <SidebarItem icon={<Search size={17} strokeWidth={1.7} />} label="Search everything" active={pathname === "/search"} onClick={() => navigate("/search")} />
               <SidebarItem icon={<Bot size={17} strokeWidth={1.7} />} label="Knowledge assistant" active={pathname === "/assistant"} onClick={() => navigate("/assistant")} />
+              <SidebarItem icon={<Bell size={17} strokeWidth={1.7} />} label="Notifications" active={pathname === "/notifications"} onClick={() => navigate("/notifications")} />
             </div>
           </div>
 
@@ -245,6 +248,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <button type="button" onClick={() => setIsFolderDialogOpen(true)} aria-label="Create folder" className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
                 <Plus size={15} strokeWidth={1.7} />
               </button>
+            </div>
+            <div className="mb-2">
+              <SidebarItem icon={<Building2 size={17} strokeWidth={1.7} />} label="Manage organizations" active={pathname === "/organizations"} onClick={() => navigate("/organizations")} />
             </div>
 
             <button

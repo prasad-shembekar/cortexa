@@ -28,6 +28,8 @@ import { SearchModule } from './modules/search/search.module';
 import { KnowledgeAssistantModule } from './modules/knowledge-assistant/knowledge-assistant.module';
 import { TagModule } from './modules/tag/tag.module';
 import { UserModule } from './modules/user/user.module';
+import { OrganizationModule } from './modules/organization/organization.module';
+import { NotificationModule } from './modules/notification/notification.module';
 
 @Module({
   imports: [
@@ -81,6 +83,10 @@ import { UserModule } from './modules/user/user.module';
     TagModule,
 
     UserModule,
+
+    OrganizationModule,
+
+    NotificationModule,
   ],
   providers: [
     {

@@ -29,6 +29,12 @@ model User {
   contents      Content[]
   refreshTokens RefreshToken[]
   tags          Tag[]
+  organizationMemberships OrganizationMember[]
+  sentOrganizationInvitations OrganizationInvitation[] @relation("InvitationSender")
+  contentComments ContentComment[]
+  contentVersions ContentVersion[]
+  notifications Notification[]
+  auditLogs AuditLog[]
 
   @@index([deletedAt])
 }
@@ -112,6 +118,8 @@ model Content {
   documentChunks DocumentChunk[]
 
   tags ContentTag[]
+  comments ContentComment[]
+  versions ContentVersion[]
 
   @@index([userId])
   @@index([folderId])
@@ -468,4 +476,145 @@ model EmbeddingOutboxReplayAudit {
 
   @@index([eventId, createdAt])
   @@index([createdAt])
+}
+
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum OrganizationInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
+model Organization {
+  id          String   @id
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  members     OrganizationMember[]
+  workspaces  Workspace[]
+  invitations OrganizationInvitation[]
+
+  @@index([createdAt])
+}
+
+model OrganizationMember {
+  id             String           @id
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           OrganizationRole @default(MEMBER)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([organizationId, userId])
+  @@index([userId, role])
+}
+
+model Workspace {
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  slug           String
+  isDefault      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, isDefault])
+}
+
+model OrganizationInvitation {
+  id             String                       @id
+  organizationId String
+  organization   Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  role           OrganizationRole             @default(MEMBER)
+  tokenHash      String                       @unique
+  status         OrganizationInvitationStatus @default(PENDING)
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  invitedById    String
+  invitedBy      User                         @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Cascade)
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+
+  @@index([organizationId, email, status])
+  @@index([expiresAt, status])
+}
+
+
+model ContentComment {
+  id              String         @id
+  contentId       String
+  content         Content        @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  authorId        String
+  author          User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentCommentId String?
+  parentComment   ContentComment? @relation("CommentReplies", fields: [parentCommentId], references: [id], onDelete: Cascade)
+  replies         ContentComment[] @relation("CommentReplies")
+  body            String
+  editedAt        DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([contentId, createdAt])
+  @@index([authorId, createdAt])
+  @@index([parentCommentId])
+}
+
+model ContentVersion {
+  id            String   @id
+  contentId     String
+  content       Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  snapshot      Json
+  createdById   String
+  createdBy     User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+
+  @@unique([contentId, versionNumber])
+  @@index([contentId, createdAt])
+}
+
+model Notification {
+  id         String   @id
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       String
+  title      String
+  body       String?
+  resourceType String?
+  resourceId String?
+  readAt     DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+model AuditLog {
+  id           String   @id
+  actorId      String
+  actor        User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  organizationId String?
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([resourceType, resourceId, createdAt])
 }

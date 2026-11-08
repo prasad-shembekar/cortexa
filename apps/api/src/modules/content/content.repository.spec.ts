@@ -12,6 +12,10 @@ describe('ContentRepository folder ownership', () => {
       findFirst: jest.fn(),
       update: jest.fn(),
     },
+    contentVersion: {
+      count: jest.fn().mockResolvedValue(0),
+      create: jest.fn(),
+    },
     folder: {
       findFirst: jest.fn(),
     },
@@ -116,6 +120,43 @@ describe('ContentRepository folder ownership', () => {
     ).rejects.toThrow(NotFoundException);
 
     expect(prisma.content.update).not.toHaveBeenCalled();
+  });
+
+
+  it('captures the previous content state before updating it', async () => {
+    transaction.content.findFirst.mockResolvedValue({
+      id: 'content-a',
+      userId: 'user-a',
+      title: 'Before',
+      description: 'Original description',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+      folderId: null,
+      favorite: false,
+      archivedAt: null,
+      deletedAt: null,
+    });
+    transaction.content.update.mockResolvedValue({
+      id: 'content-a',
+      userId: 'user-a',
+      title: 'After',
+    });
+
+    await repository.update('user-a', 'content-a', { title: 'After' });
+
+    expect(transaction.contentVersion.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          contentId: 'content-a',
+          versionNumber: 1,
+          createdById: 'user-a',
+          snapshot: expect.objectContaining({
+            title: 'Before',
+            description: 'Original description',
+          }),
+        }),
+      }),
+    );
   });
 
   it('rejects updating content to reference a deleted or foreign folder', async () => {

@@ -1,0 +1,192 @@
+import {
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { OrganizationService } from './organization.service';
+
+describe('OrganizationService authorization', () => {
+  const prisma = {
+    organizationMember: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      count: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    workspace: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+    },
+    user: {
+      findUnique: jest.fn(),
+    },
+    organizationInvitation: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    auditLog: { create: jest.fn() },
+    $transaction: jest.fn(
+      async (callback: (tx: unknown) => Promise<unknown>) =>
+        callback(prisma as unknown),
+    ),
+  };
+
+  let service: OrganizationService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new OrganizationService(prisma as unknown as PrismaService);
+  });
+
+  it('does not disclose an organization to a non-member', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.listWorkspaces('user-a', 'org-b'),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(prisma.workspace.findMany).not.toHaveBeenCalled();
+  });
+
+  it('prevents a regular member from creating workspaces', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'membership-a',
+      role: 'MEMBER',
+    });
+
+    await expect(
+      service.createWorkspace('user-a', 'org-a', { name: 'Research' }),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(prisma.workspace.create).not.toHaveBeenCalled();
+  });
+
+  it('stores only a hash of a newly issued invitation token', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'membership-a',
+      role: 'OWNER',
+    });
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.organizationInvitation.create.mockImplementation(async ({ data }) => ({
+      id: data.id,
+      email: data.email,
+      role: data.role,
+      expiresAt: data.expiresAt,
+      createdAt: new Date(),
+      tokenHash: data.tokenHash,
+    }));
+
+    const result = await service.invite('user-a', 'org-a', {
+      email: 'New.Member@Example.com',
+      role: 'MEMBER',
+    });
+
+    expect(result.email).toBe('new.member@example.com');
+    expect(result.invitationToken).toHaveLength(64);
+    expect(prisma.organizationInvitation.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          email: 'new.member@example.com',
+          tokenHash: expect.not.stringMatching(result.invitationToken),
+        }),
+      }),
+    );
+  });
+
+
+  it('does not allow administrators to invite another administrator', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'admin-membership',
+      role: 'ADMIN',
+    });
+
+    await expect(
+      service.invite('admin-user', 'org-a', {
+        email: 'new.admin@example.com',
+        role: 'ADMIN',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(prisma.organizationInvitation.create).not.toHaveBeenCalled();
+  });
+
+  it('binds invitation acceptance to the invited email address', async () => {
+    prisma.organizationInvitation.findUnique.mockResolvedValue({
+      id: 'invite-a',
+      organizationId: 'org-a',
+      email: 'invited@example.com',
+      role: 'MEMBER',
+      status: 'PENDING',
+      expiresAt: new Date(Date.now() + 60_000),
+      organization: { id: 'org-a', name: 'Example' },
+    });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-a',
+      email: 'different@example.com',
+    });
+
+    await expect(
+      service.acceptInvitation('user-a', 'a'.repeat(64)),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('prevents removal of the last organization owner', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'owner-membership',
+      role: 'OWNER',
+    });
+    prisma.organizationMember.findFirst.mockResolvedValue({
+      id: 'owner-membership',
+      role: 'OWNER',
+    });
+    prisma.organizationMember.count.mockResolvedValue(1);
+
+    await expect(
+      service.removeMember('owner-user', 'org-a', 'owner-membership'),
+    ).rejects.toThrow('An organization must retain at least one owner');
+
+    expect(prisma.organizationMember.delete).not.toHaveBeenCalled();
+  });
+
+  it('does not allow an administrator to promote another member to admin', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'admin-membership',
+      role: 'ADMIN',
+    });
+
+    await expect(
+      service.updateMemberRole('admin-user', 'org-a', 'member-a', 'ADMIN'),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(prisma.organizationMember.update).not.toHaveBeenCalled();
+  });
+
+  it('allows an organization owner to create a workspace', async () => {
+    prisma.organizationMember.findUnique.mockResolvedValue({
+      id: 'membership-a',
+      role: 'OWNER',
+    });
+    prisma.workspace.create.mockResolvedValue({
+      id: 'workspace-a',
+      organizationId: 'org-a',
+      name: 'Research',
+    });
+
+    await expect(
+      service.createWorkspace('user-a', 'org-a', { name: 'Research' }),
+    ).resolves.toMatchObject({ name: 'Research' });
+
+    expect(prisma.workspace.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          organizationId: 'org-a',
+          name: 'Research',
+        }),
+      }),
+    );
+  });
+});

@@ -1,35 +1,38 @@
 # Information OS
 
-> An AI-native personal knowledge management platform for capturing, organizing, searching, and connecting information.
+> An AI-native knowledge operating system for capturing, organizing, understanding, connecting, searching and acting on information.
 
-Information OS is a pnpm monorepo with a Next.js web application and a NestJS API. Its long-term product flow is **Capture → Normalize → Understand → Connect → Retrieve → Reason → Act**. The current engineering focus is making the core knowledge-management foundation secure, reliable, and testable before expanding AI ingestion and retrieval.
+Information OS is a pnpm monorepo with a Next.js web application and a NestJS modular-monolith API. Its product lifecycle is **Capture → Organize → Process → Understand → Connect → Retrieve → Collaborate → Automate**.
 
-## Repository status
+## Product status
 
-This repository is under active development. The presence of an integration or dependency does not imply that every production workflow is complete. In particular, background processing, semantic retrieval, and the full AI/RAG pipeline remain planned work.
+The project is being developed as a complete SaaS product, not as an MVP-only application. It is **not yet production-deployed or production-ready**. The current branch adds organization/workspace foundations, content history and notifications; full tenant-scoped resource access, billing, integrations and production deployment remain in progress.
 
-### Implemented foundations
+## Implemented foundations
 
-- Next.js web application and NestJS API in a pnpm workspace.
-- PostgreSQL persistence through Prisma.
-- Authentication with JWT access tokens and refresh-token persistence.
-- Content and folder management APIs.
-- Attachment upload/storage integration with asynchronous document extraction and processing status.
-- OpenSearch-backed lexical search.
-- Redis and BullMQ background document-processing worker.
-- API validation, Swagger documentation, structured logging, health endpoints, and metrics.
-- GitHub Actions quality workflow for install, lint, typecheck, unit tests, and build.
+- Next.js App Router web application and NestJS API.
+- PostgreSQL persistence through Prisma with checked-in SQL migrations.
+- JWT authentication and refresh-token persistence.
+- Content, blocks, folders, tags and attachment APIs.
+- Cloudflare R2 / S3-compatible object storage adapter.
+- Document extraction, chunking and asynchronous processing foundations.
+- OpenSearch lexical indexing and search outbox.
+- Embedding provider abstraction, pgvector storage/retrieval and hybrid search.
+- Authenticated RAG knowledge assistant with source citations and prompt-injection defenses.
+- Search and Knowledge Assistant frontend experiences.
+- CI quality checks, PostgreSQL integration, browser smoke and accessibility checks.
+- CodeQL analysis and dependency audit workflows.
 
-### Known engineering follow-ups
+## SaaS work in progress
 
-- Validate the Prisma schema in CI and publish API test coverage as part of the quality workflow.
-- Evaluate safer browser session/token storage and associated CSRF/XSS controls.
-- Introduce durable asynchronous indexing (for example, an outbox and idempotent worker) so database writes do not depend on synchronous search indexing.
-- Implement and verify real queue processors, retries, and operational controls.
-- Expand integration, end-to-end, frontend, and authorization regression coverage; current CI reports API unit-test coverage but does not yet run frontend component or E2E suites.
-- Add document extraction, chunking, embeddings, hybrid retrieval, and grounded RAG in later product phases.
+- Organizations, workspaces, membership roles and invitations.
+- Content version snapshots and restore.
+- Owner-scoped comments/discussion and notification inbox.
+- Explicit workspace ownership and tenant authorization across all resources.
+- Team collaboration, billing, entitlements, usage metering and integrations.
+- Document previews, OCR provider integration, knowledge graph, AI memory and agents.
 
-See [the engineering audit](docs/engineering-audit.md) for the evidence-based baseline and prioritized follow-ups.
+Organization membership does not grant access to another user's existing personal content. Shared content must remain disabled until workspace scoping is enforced across APIs, files, search, vectors and background jobs.
 
 ## Architecture
 
@@ -37,55 +40,58 @@ See [the engineering audit](docs/engineering-audit.md) for the evidence-based ba
 Next.js Web
     │
     ▼
-NestJS Controllers
+NestJS Modular Monolith
     │
-    ▼
-Application Services
-    │
-    ├── Prisma ───────── PostgreSQL
-    ├── Search Service ─ OpenSearch
-    ├── Object Storage ─ Cloudflare R2 / S3-compatible storage
-    └── Queue Infrastructure ─ Redis / BullMQ
+    ├── PostgreSQL / Prisma  ── Transactional source of truth
+    ├── OpenSearch           ── Lexical search index
+    ├── pgvector             ── Semantic retrieval
+    ├── Cloudflare R2        ── Object storage
+    └── Redis / BullMQ       ── Background processing
+                                  │
+                                  ▼
+                           Document / Embedding workers
+
+AI knowledge layer: embeddings, hybrid retrieval, RAG and citations.
+Planned expansion: knowledge graph, AI memory, agents and automation.
 ```
 
-The initial architecture is a modular monolith. New infrastructure should be introduced only when a concrete product or reliability requirement justifies it.
-
-## Tech stack
+## Technology stack
 
 | Area | Technology |
-| --- | --- |
+|---|---|
 | Web | Next.js, React, TypeScript, Tailwind CSS |
-| API | NestJS, TypeScript |
+| API | NestJS, TypeScript, REST |
 | Data | PostgreSQL, Prisma |
 | Search | OpenSearch |
+| Vector retrieval | pgvector |
 | Object storage | Cloudflare R2 / S3-compatible API |
 | Jobs | Redis, BullMQ |
 | Workspace | pnpm |
-| Quality | ESLint, Prettier, Jest, TypeScript |
-| CI | GitHub Actions |
+| Quality | ESLint, Prettier, Jest, TypeScript, Playwright, axe |
+| CI / Security | GitHub Actions, CodeQL, dependency audit |
 
 ## Repository layout
 
 ```text
 information-os/
 ├── apps/
-│   ├── api/       # NestJS API and worker entry point
+│   ├── api/       # NestJS API, workers, Prisma schema and migrations
 │   └── web/       # Next.js application
-├── docs/          # Engineering and product documentation
 ├── docker/        # Local infrastructure definitions
-├── .github/       # CI and contribution templates
+├── docs/          # Product, architecture, ADRs and runbooks
+├── .github/       # CI and security workflows
 ├── package.json
 └── pnpm-workspace.yaml
 ```
 
-## Getting started
+## Local development
 
 ### Requirements
 
-- Node.js 22 or newer
+- Node.js 22+
 - pnpm 10.34.4
-- Docker (for local infrastructure, if using the supplied Compose setup)
-- Configured environment variables for the services you intend to run
+- Docker
+- Configured service credentials for the integrations you intend to run
 
 ### Install
 
@@ -95,61 +101,48 @@ pnpm install
 
 ### Configure environment
 
-Use the example environment files in the repository as the source of required variable names. Supply your own local credentials and service endpoints; never commit real secrets.
+Use the checked-in example environment files for variable names. Supply local credentials for PostgreSQL, Redis, OpenSearch, R2 and AI providers as needed. Never commit real secrets.
 
-### Run applications
+### Start local infrastructure
 
 ```bash
-pnpm dev:api
-pnpm dev:web
+docker compose --env-file .env -f docker/docker-compose.yml up -d
 ```
 
-The API and web app have separate development commands. Check their app configuration for the configured ports and URLs rather than assuming a shared port.
-
-### Run quality checks
-
-Generate the Prisma client before running API checks when required:
+### Generate Prisma client and run applications
 
 ```bash
 pnpm --filter api prisma:generate
+pnpm dev:api
+pnpm dev:web
+pnpm dev:worker
+```
+
+### Run quality checks
+
+```bash
 pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
-```
-
-Formatting can be checked with:
-
-```bash
-pnpm format:check
-```
-
-The API also defines an E2E test command:
-
-```bash
 pnpm --filter api test:e2e
+pnpm --filter api test:integration
 ```
 
-E2E tests may require configured external dependencies and environment variables; the standard CI workflow currently runs the unit-test command, not the E2E suite.
+Integration and E2E suites require their external dependencies and test environment variables.
 
 ## Engineering workflow
 
-- Read [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
-- Keep changes focused on one complete phase or coherent engineering outcome.
-- Add or update regression tests for behavior changes, especially authorization boundaries.
-- Do not commit secrets, generated credentials, or local environment files.
-- Open a pull request against `main`; do not push directly to `main`.
-- A phase is ready for review only when its scope is complete, the diff is reviewed, and required CI checks pass.
+- Read [CONTRIBUTING.md](CONTRIBUTING.md).
+- Use feature branches and open PRs against `main`.
+- Deliver cohesive, complete feature groups rather than placeholder endpoints.
+- Add regression tests, especially for authorization and tenant boundaries.
+- Keep API contracts, ADRs and [the product roadmap](docs/roadmap.md) current.
+- A passing CI run is necessary but does not prove production deployment readiness.
 
-## Product direction
+## Delivery plan
 
-1. Secure and complete core knowledge-management workflows.
-2. Build reliable ingestion and background processing.
-3. Add semantic and hybrid discovery.
-4. Deliver grounded RAG with source citations and permission-aware retrieval.
-5. Harden deployment, observability, recovery, and operations.
-6. Expand collaboration, integrations, and agentic actions after the foundation is reliable.
+1. **PR #36 — Complete SaaS Platform:** organizations, tenant-aware workspaces, collaboration, document intelligence, AI knowledge features, notifications, billing and platform capabilities.
+2. **Next PR — Production Deployment & Enterprise Readiness:** cloud deployment, security, backups, observability, recovery, performance and release verification.
 
-## License
-
-This repository is currently marked private and unlicensed. Do not assume permission to redistribute or reuse its code.
+See [docs/roadmap.md](docs/roadmap.md) for the complete scope and acceptance criteria.
