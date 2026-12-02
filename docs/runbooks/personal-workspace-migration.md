@@ -64,7 +64,7 @@ WHERE w."ownerUserId" IS NOT NULL AND w."ownerUserId" <> c."userId";
 ```
 
 6. Run API unit and integration tests, then exercise registration, content create/read/update/delete, folder hierarchy, tag assignment, block operations and content history.
-7. Confirm attempts to use another user's personal workspace and cross-workspace relationships fail.
+7. Confirm attempts to use another user's personal workspace, cross-workspace relationships, and cross-content block parent relationships fail.
 8. Verify search and document workers remain disabled for organization-shared data until the follow-on workspace-context work is released.
 
 ## Rollback and recovery
