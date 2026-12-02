@@ -30,14 +30,17 @@ export class ContentRepository extends BaseRepository {
         where: { ownerUserId: userId, slug: 'personal' },
         select: { id: true },
       });
-      this.throwIfNotFound(workspace, 'Personal workspace not found');
+      const personalWorkspace = this.throwIfNotFound(
+        workspace,
+        'Personal workspace not found',
+      );
 
       if (dto.folderId) {
         const folder = await transaction.folder.findFirst({
           where: {
             id: dto.folderId,
             userId,
-            workspaceId: workspace.id,
+            workspaceId: personalWorkspace.id,
             deletedAt: null,
           },
           select: { id: true },
@@ -49,7 +52,7 @@ export class ContentRepository extends BaseRepository {
         data: {
           id,
           userId,
-          workspaceId: workspace.id,
+          workspaceId: personalWorkspace.id,
           title: dto.title,
           description: dto.description,
           type: dto.type,
