@@ -92,8 +92,8 @@ model Content {
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  workspaceId String?
-  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
   folderId String?
   folder Folder? @relation(fields: [folderId], references: [id])
