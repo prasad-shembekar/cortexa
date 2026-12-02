@@ -108,8 +108,11 @@ export class TagRepository extends BaseRepository {
     contentId: string,
     tagId: string,
   ): Promise<ContentTag> {
-    await this.findContentByIdForUser(userId, contentId);
-    await this.findByIdForUser(userId, tagId);
+    const content = await this.findContentByIdForUser(userId, contentId);
+    const tag = await this.findByIdForUser(userId, tagId);
+    if (content.workspaceId !== tag.workspaceId) {
+      throw new ConflictException('Content and tag must belong to the same workspace');
+    }
 
     return this.prisma.contentTag.upsert({
       where: {
@@ -125,8 +128,11 @@ export class TagRepository extends BaseRepository {
     contentId: string,
     tagId: string,
   ): Promise<{ count: number }> {
-    await this.findContentByIdForUser(userId, contentId);
-    await this.findByIdForUser(userId, tagId);
+    const content = await this.findContentByIdForUser(userId, contentId);
+    const tag = await this.findByIdForUser(userId, tagId);
+    if (content.workspaceId !== tag.workspaceId) {
+      throw new ConflictException('Content and tag must belong to the same workspace');
+    }
 
     return this.prisma.contentTag.deleteMany({
       where: { contentId, tagId },
