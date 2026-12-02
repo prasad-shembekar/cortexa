@@ -19,12 +19,15 @@ export class TagRepository extends BaseRepository {
           where: { ownerUserId: userId, slug: 'personal' },
           select: { id: true },
         });
-        this.throwIfNotFound(workspace, 'Personal workspace not found');
+        const personalWorkspace = this.throwIfNotFound(
+          workspace,
+          'Personal workspace not found',
+        );
         return transaction.tag.create({
           data: {
             id,
             userId,
-            workspaceId: workspace.id,
+            workspaceId: personalWorkspace.id,
             name: dto.name.trim(),
             color: dto.color,
           },
