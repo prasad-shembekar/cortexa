@@ -234,14 +234,15 @@ BEGIN
     RAISE EXCEPTION 'Parent block must belong to the same content';
   END IF;
 
-  IF TG_OP = 'UPDATE'
-    AND NEW."contentId" IS DISTINCT FROM OLD."contentId"
-    AND EXISTS (
-      SELECT 1 FROM "ContentBlock"
-      WHERE "parentBlockId" = OLD."id"
-        AND "contentId" <> NEW."contentId"
-    ) THEN
-    RAISE EXCEPTION 'Cannot move a block while its children belong to another content';
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW."contentId" IS DISTINCT FROM OLD."contentId"
+      AND EXISTS (
+        SELECT 1 FROM "ContentBlock"
+        WHERE "parentBlockId" = OLD."id"
+          AND "contentId" <> NEW."contentId"
+      ) THEN
+      RAISE EXCEPTION 'Cannot move a block while its children belong to another content';
+    END IF;
   END IF;
 
   RETURN NEW;
