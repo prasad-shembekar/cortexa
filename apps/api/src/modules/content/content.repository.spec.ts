@@ -49,6 +49,14 @@ describe('ContentRepository folder ownership', () => {
       }),
     ).resolves.toBe(content);
 
+    expect(transaction.content.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        id: 'content-a',
+        userId: 'user-a',
+        workspaceId: 'workspace-a',
+      }),
+    });
+
     expect(prisma.searchOutboxEvent.create).toHaveBeenCalledWith({
       data: {
         entityType: 'CONTENT',
