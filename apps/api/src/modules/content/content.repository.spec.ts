@@ -74,7 +74,7 @@ describe('ContentRepository folder ownership', () => {
     ).resolves.toBe(restored);
 
     expect(transaction.content.findFirst).toHaveBeenCalledWith({
-      where: { id: 'content-a', userId: 'user-a', deletedAt: { not: null } },
+      where: { id: 'content-a', userId: 'user-a', workspace: { ownerUserId: 'user-a', slug: 'personal' }, deletedAt: { not: null } },
     });
     expect(transaction.content.update).toHaveBeenCalledWith({
       where: { id: 'content-a' },
@@ -103,7 +103,7 @@ describe('ContentRepository folder ownership', () => {
     ).rejects.toThrow(NotFoundException);
 
     expect(prisma.folder.findFirst).toHaveBeenCalledWith({
-      where: { id: 'folder-b', userId: 'user-a', deletedAt: null },
+      where: { id: 'folder-b', userId: 'user-a', workspaceId: 'workspace-a', deletedAt: null },
       select: { id: true },
     });
     expect(prisma.content.create).not.toHaveBeenCalled();
