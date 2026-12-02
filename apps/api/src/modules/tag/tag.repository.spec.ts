@@ -36,7 +36,11 @@ describe('TagRepository ownership', () => {
     );
 
     expect(prisma.tag.findFirst).toHaveBeenCalledWith({
-      where: { id: 'tag-b', userId: 'user-a', workspace: { ownerUserId: 'user-a', slug: 'personal' } },
+      where: {
+        id: 'tag-b',
+        userId: 'user-a',
+        workspace: { ownerUserId: 'user-a', slug: 'personal' },
+      },
     });
   });
 
@@ -63,8 +67,14 @@ describe('TagRepository ownership', () => {
   });
 
   it('rejects assigning a tag from a different workspace', async () => {
-    prisma.content.findFirst.mockResolvedValue({ id: 'content-a', workspaceId: 'workspace-a' });
-    prisma.tag.findFirst.mockResolvedValue({ id: 'tag-a', workspaceId: 'workspace-b' });
+    prisma.content.findFirst.mockResolvedValue({
+      id: 'content-a',
+      workspaceId: 'workspace-a',
+    });
+    prisma.tag.findFirst.mockResolvedValue({
+      id: 'tag-a',
+      workspaceId: 'workspace-b',
+    });
 
     await expect(
       repository.assignToContent('user-a', 'content-a', 'tag-a'),
