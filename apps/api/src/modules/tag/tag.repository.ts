@@ -89,12 +89,12 @@ export class TagRepository extends BaseRepository {
   }
 
   async findForContent(userId: string, contentId: string): Promise<Tag[]> {
-    await this.findContentByIdForUser(userId, contentId);
+    const content = await this.findContentByIdForUser(userId, contentId);
 
     const assignments = await this.prisma.contentTag.findMany({
       where: {
         contentId,
-        tag: { userId },
+        tag: { userId, workspaceId: content.workspaceId },
       },
       select: { tag: true },
       orderBy: { tag: { name: 'asc' } },
