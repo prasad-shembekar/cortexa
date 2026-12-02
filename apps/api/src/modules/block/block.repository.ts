@@ -70,6 +70,7 @@ export class BlockRepository extends BaseRepository {
         id: blockId,
         content: {
           userId,
+          workspace: { ownerUserId: userId, slug: 'personal' },
         },
       },
     });
@@ -105,6 +106,7 @@ export class BlockRepository extends BaseRepository {
         contentId,
         content: {
           userId,
+          workspace: { ownerUserId: userId, slug: 'personal' },
         },
       },
       orderBy: {
@@ -316,6 +318,7 @@ export class BlockRepository extends BaseRepository {
       where: {
         id: contentId,
         userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
       },
     });
 
