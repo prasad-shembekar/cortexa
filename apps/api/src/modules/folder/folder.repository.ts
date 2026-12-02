@@ -136,8 +136,13 @@ export class FolderRepository extends BaseRepository {
   ): Promise<Folder> {
     return this.prisma.$transaction(async (transaction) => {
       await this.findOwnedFolder(transaction, userId, id);
+      const existing = await this.findOwnedFolder(transaction, userId, id);
       if (dto.parentFolderId) {
-        await this.findOwnedFolder(transaction, userId, dto.parentFolderId);
+        const parent = await transaction.folder.findFirst({
+          where: { id: dto.parentFolderId, userId, workspaceId: existing.workspaceId, deletedAt: null },
+          select: { id: true },
+        });
+        this.throwIfNotFound(parent, `Folder '${dto.parentFolderId}' not found`);
         await this.assertParentDoesNotCreateCycle(
           transaction,
           userId,
@@ -205,7 +210,7 @@ export class FolderRepository extends BaseRepository {
 
       const parentLookup = this.readParentFolder(
         await transaction.folder.findUnique({
-          where: { id: currentFolderId, userId, deletedAt: null },
+          where: { id: currentFolderId, userId, workspaceId: (await this.findOwnedFolder(transaction, userId, folderId)).workspaceId, deletedAt: null },
           select: { parentFolderId: true },
         }),
       );
