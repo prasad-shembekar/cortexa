@@ -1,6 +1,8 @@
 name: Temporary API lint formatting
 
 on:
+  push:
+    branches: [saas/tenant-isolation]
   pull_request:
     branches: [main]
 
