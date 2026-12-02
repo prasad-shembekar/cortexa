@@ -102,6 +102,8 @@ export class FolderRepository extends BaseRepository {
           where: {
             id: existingDeleted.parentFolderId,
             userId,
+            workspaceId: existingDeleted.workspaceId,
+            workspace: { ownerUserId: userId, slug: 'personal' },
             deletedAt: null,
           },
           select: { id: true },
