@@ -138,64 +138,64 @@ export class ContentRepository extends BaseRepository {
   ): Promise<Content> {
     return this.prisma.$transaction(
       async (transaction) => {
-      const previous = await transaction.content.findFirst({
-        where: {
-          id,
-          userId,
-          workspace: { ownerUserId: userId, slug: 'personal' },
-          deletedAt: null,
-        },
-      });
-      const existing = this.throwIfNotFound(
-        previous,
-        `Content '${id}' not found`,
-      );
-
-      const versionNumber =
-        (await transaction.contentVersion.count({
-          where: { contentId: id },
-        })) + 1;
-      await transaction.contentVersion.create({
-        data: {
-          id: randomUUID(),
-          contentId: id,
-          versionNumber,
-          createdById: userId,
-          snapshot: {
-            title: existing.title,
-            description: existing.description,
-            type: existing.type,
-            visibility: existing.visibility,
-            folderId: existing.folderId,
-          },
-        },
-      });
-
-      if (dto.folderId) {
-        const folder = await transaction.folder.findFirst({
+        const previous = await transaction.content.findFirst({
           where: {
-            id: dto.folderId,
+            id,
             userId,
-            workspaceId: existing.workspaceId,
+            workspace: { ownerUserId: userId, slug: 'personal' },
             deletedAt: null,
           },
-          select: { id: true },
         });
-        this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
-      }
+        const existing = this.throwIfNotFound(
+          previous,
+          `Content '${id}' not found`,
+        );
 
-      const content = await transaction.content.update({
-        where: { id },
-        data: {
-          title: dto.title,
-          description: dto.description,
-          type: dto.type,
-          visibility: dto.visibility,
-          folderId: dto.folderId,
-        },
-      });
-      await this.enqueue(transaction, id, userId);
-      return content;
+        const versionNumber =
+          (await transaction.contentVersion.count({
+            where: { contentId: id },
+          })) + 1;
+        await transaction.contentVersion.create({
+          data: {
+            id: randomUUID(),
+            contentId: id,
+            versionNumber,
+            createdById: userId,
+            snapshot: {
+              title: existing.title,
+              description: existing.description,
+              type: existing.type,
+              visibility: existing.visibility,
+              folderId: existing.folderId,
+            },
+          },
+        });
+
+        if (dto.folderId) {
+          const folder = await transaction.folder.findFirst({
+            where: {
+              id: dto.folderId,
+              userId,
+              workspaceId: existing.workspaceId,
+              deletedAt: null,
+            },
+            select: { id: true },
+          });
+          this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
+        }
+
+        const content = await transaction.content.update({
+          where: { id },
+          data: {
+            title: dto.title,
+            description: dto.description,
+            type: dto.type,
+            visibility: dto.visibility,
+            folderId: dto.folderId,
+          },
+        });
+        await this.enqueue(transaction, id, userId);
+        return content;
       },
       {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
