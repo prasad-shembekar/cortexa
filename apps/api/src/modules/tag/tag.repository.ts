@@ -51,7 +51,11 @@ export class TagRepository extends BaseRepository {
 
   async findByIdForUser(userId: string, id: string): Promise<Tag> {
     const tag = await this.prisma.tag.findFirst({
-      where: { id, userId, workspace: { ownerUserId: userId, slug: 'personal' } },
+      where: {
+        id,
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+      },
     });
 
     return this.throwIfNotFound(tag, `Tag '${id}' not found`);
@@ -111,7 +115,9 @@ export class TagRepository extends BaseRepository {
     const content = await this.findContentByIdForUser(userId, contentId);
     const tag = await this.findByIdForUser(userId, tagId);
     if (content.workspaceId !== tag.workspaceId) {
-      throw new ConflictException('Content and tag must belong to the same workspace');
+      throw new ConflictException(
+        'Content and tag must belong to the same workspace',
+      );
     }
 
     return this.prisma.contentTag.upsert({
@@ -147,6 +153,7 @@ export class TagRepository extends BaseRepository {
       where: {
         id: contentId,
         userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
         deletedAt: null,
       },
     });
