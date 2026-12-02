@@ -62,6 +62,17 @@ describe('TagRepository ownership', () => {
     expect(prisma.contentTag.upsert).not.toHaveBeenCalled();
   });
 
+  it('rejects assigning a tag from a different workspace', async () => {
+    prisma.content.findFirst.mockResolvedValue({ id: 'content-a', workspaceId: 'workspace-a' });
+    prisma.tag.findFirst.mockResolvedValue({ id: 'tag-a', workspaceId: 'workspace-b' });
+
+    await expect(
+      repository.assignToContent('user-a', 'content-a', 'tag-a'),
+    ).rejects.toThrow('Content and tag must belong to the same workspace');
+
+    expect(prisma.contentTag.upsert).not.toHaveBeenCalled();
+  });
+
   it('uses the composite key to make tag assignment idempotent', async () => {
     prisma.content.findFirst.mockResolvedValue({ id: 'content-a' });
     prisma.tag.findFirst.mockResolvedValue({ id: 'tag-a' });
