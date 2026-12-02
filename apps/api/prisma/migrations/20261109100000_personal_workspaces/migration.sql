@@ -86,3 +86,131 @@ END $$;
 ALTER TABLE "Content" ALTER COLUMN "workspaceId" SET NOT NULL;
 ALTER TABLE "Folder" ALTER COLUMN "workspaceId" SET NOT NULL;
 ALTER TABLE "Tag" ALTER COLUMN "workspaceId" SET NOT NULL;
+
+-- Validate legacy relationships before enforcing same-workspace references.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM "Content" content
+    JOIN "Folder" folder ON folder."id" = content."folderId"
+    WHERE content."workspaceId" <> folder."workspaceId"
+  ) THEN
+    RAISE EXCEPTION 'Content references a folder in a different workspace';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM "Folder" child
+    JOIN "Folder" parent ON parent."id" = child."parentFolderId"
+    WHERE child."workspaceId" <> parent."workspaceId"
+  ) THEN
+    RAISE EXCEPTION 'Folder hierarchy crosses workspace boundaries';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM "ContentTag" assignment
+    JOIN "Content" content ON content."id" = assignment."contentId"
+    JOIN "Tag" tag ON tag."id" = assignment."tagId"
+    WHERE content."workspaceId" <> tag."workspaceId"
+  ) THEN
+    RAISE EXCEPTION 'Content tag assignment crosses workspace boundaries';
+  END IF;
+END $$;
+
+-- Enforce that a personal workspace can only contain records owned by its user.
+-- Organization workspaces require the writing user to be an active member.
+CREATE OR REPLACE FUNCTION "enforce_workspace_membership"()
+RETURNS trigger AS $$
+DECLARE
+  workspace_owner TEXT;
+  workspace_organization TEXT;
+BEGIN
+  SELECT "ownerUserId", "organizationId"
+    INTO workspace_owner, workspace_organization
+    FROM "Workspace"
+    WHERE "id" = NEW."workspaceId";
+
+  IF workspace_owner IS NOT NULL THEN
+    IF workspace_owner <> NEW."userId" THEN
+      RAISE EXCEPTION 'User does not own the target personal workspace';
+    END IF;
+  ELSIF NOT EXISTS (
+    SELECT 1 FROM "OrganizationMember"
+    WHERE "organizationId" = workspace_organization
+      AND "userId" = NEW."userId"
+  ) THEN
+    RAISE EXCEPTION 'User is not a member of the target organization workspace';
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "Content_workspace_membership_guard"
+BEFORE INSERT OR UPDATE OF "workspaceId", "userId" ON "Content"
+FOR EACH ROW EXECUTE FUNCTION "enforce_workspace_membership"();
+
+CREATE TRIGGER "Folder_workspace_membership_guard"
+BEFORE INSERT OR UPDATE OF "workspaceId", "userId" ON "Folder"
+FOR EACH ROW EXECUTE FUNCTION "enforce_workspace_membership"();
+
+CREATE TRIGGER "Tag_workspace_membership_guard"
+BEFORE INSERT OR UPDATE OF "workspaceId", "userId" ON "Tag"
+FOR EACH ROW EXECUTE FUNCTION "enforce_workspace_membership"();
+
+-- A folder parent, content folder and content/tag pair must share one workspace.
+CREATE OR REPLACE FUNCTION "enforce_content_folder_workspace"()
+RETURNS trigger AS $$
+BEGIN
+  IF NEW."folderId" IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM "Folder"
+    WHERE "id" = NEW."folderId" AND "workspaceId" = NEW."workspaceId"
+  ) THEN
+    RAISE EXCEPTION 'Content folder must belong to the same workspace';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "Content_folder_workspace_guard"
+BEFORE INSERT OR UPDATE OF "folderId", "workspaceId" ON "Content"
+FOR EACH ROW EXECUTE FUNCTION "enforce_content_folder_workspace"();
+
+CREATE OR REPLACE FUNCTION "enforce_folder_parent_workspace"()
+RETURNS trigger AS $$
+BEGIN
+  IF NEW."parentFolderId" IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM "Folder"
+    WHERE "id" = NEW."parentFolderId" AND "workspaceId" = NEW."workspaceId"
+  ) THEN
+    RAISE EXCEPTION 'Parent folder must belong to the same workspace';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "Folder_parent_workspace_guard"
+BEFORE INSERT OR UPDATE OF "parentFolderId", "workspaceId" ON "Folder"
+FOR EACH ROW EXECUTE FUNCTION "enforce_folder_parent_workspace"();
+
+CREATE OR REPLACE FUNCTION "enforce_content_tag_workspace"()
+RETURNS trigger AS $$
+DECLARE
+  content_workspace TEXT;
+  tag_workspace TEXT;
+BEGIN
+  SELECT "workspaceId" INTO content_workspace FROM "Content"
+    WHERE "id" = NEW."contentId";
+  SELECT "workspaceId" INTO tag_workspace FROM "Tag"
+    WHERE "id" = NEW."tagId";
+
+  IF content_workspace IS NULL OR tag_workspace IS NULL
+    OR content_workspace <> tag_workspace THEN
+    RAISE EXCEPTION 'Content and tag must belong to the same workspace';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "ContentTag_workspace_guard"
+BEFORE INSERT OR UPDATE OF "contentId", "tagId" ON "ContentTag"
+FOR EACH ROW EXECUTE FUNCTION "enforce_content_tag_workspace"();
