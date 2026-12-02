@@ -146,6 +146,7 @@ export class FolderRepository extends BaseRepository {
         await this.assertParentDoesNotCreateCycle(
           transaction,
           userId,
+          existing.workspaceId,
           id,
           dto.parentFolderId,
         );
@@ -189,6 +190,7 @@ export class FolderRepository extends BaseRepository {
   private async assertParentDoesNotCreateCycle(
     transaction: Prisma.TransactionClient,
     userId: string,
+    workspaceId: string,
     folderId: string,
     parentFolderId: string,
   ): Promise<void> {
@@ -210,7 +212,7 @@ export class FolderRepository extends BaseRepository {
 
       const parentLookup = this.readParentFolder(
         await transaction.folder.findUnique({
-          where: { id: currentFolderId, userId, workspaceId: (await this.findOwnedFolder(transaction, userId, folderId)).workspaceId, deletedAt: null },
+          where: { id: currentFolderId, userId, workspaceId, deletedAt: null },
           select: { parentFolderId: true },
         }),
       );
