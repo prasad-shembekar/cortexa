@@ -34,8 +34,18 @@ export class AuthRepository extends BaseRepository {
     displayName: string;
     passwordHash: string;
   }): Promise<User> {
-    return this.prisma.user.create({
-      data,
+    return this.prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.create({ data });
+      await transaction.workspace.create({
+        data: {
+          id: `personal-${data.id}`,
+          ownerUserId: user.id,
+          name: 'Personal',
+          slug: 'personal',
+          isDefault: true,
+        },
+      });
+      return user;
     });
   }
 
