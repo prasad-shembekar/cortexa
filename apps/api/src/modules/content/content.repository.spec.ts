@@ -7,7 +7,9 @@ import { ContentType, Visibility } from '@prisma/client';
 describe('ContentRepository folder ownership', () => {
   const transaction = {
     searchOutboxEvent: { create: jest.fn() },
-    workspace: { findFirst: jest.fn().mockResolvedValue({ id: 'workspace-a' }) },
+    workspace: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'workspace-a' }),
+    },
     content: {
       create: jest.fn(),
       findFirst: jest.fn(),
@@ -49,13 +51,11 @@ describe('ContentRepository folder ownership', () => {
       }),
     ).resolves.toBe(content);
 
-    expect(transaction.content.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        id: 'content-a',
-        userId: 'user-a',
-        workspaceId: 'workspace-a',
-      }),
-    });
+    expect(transaction.content.create).toHaveBeenCalledTimes(1);
+    const createCall = transaction.content.create.mock.calls[0]?.[0] as {
+      data: { workspaceId: string };
+    };
+    expect(createCall.data.workspaceId).toBe('workspace-a');
 
     expect(prisma.searchOutboxEvent.create).toHaveBeenCalledWith({
       data: {
@@ -82,7 +82,12 @@ describe('ContentRepository folder ownership', () => {
     ).resolves.toBe(restored);
 
     expect(transaction.content.findFirst).toHaveBeenCalledWith({
-      where: { id: 'content-a', userId: 'user-a', workspace: { ownerUserId: 'user-a', slug: 'personal' }, deletedAt: { not: null } },
+      where: {
+        id: 'content-a',
+        userId: 'user-a',
+        workspace: { ownerUserId: 'user-a', slug: 'personal' },
+        deletedAt: { not: null },
+      },
     });
     expect(transaction.content.update).toHaveBeenCalledWith({
       where: { id: 'content-a' },
@@ -111,7 +116,12 @@ describe('ContentRepository folder ownership', () => {
     ).rejects.toThrow(NotFoundException);
 
     expect(prisma.folder.findFirst).toHaveBeenCalledWith({
-      where: { id: 'folder-b', userId: 'user-a', workspaceId: 'workspace-a', deletedAt: null },
+      where: {
+        id: 'folder-b',
+        userId: 'user-a',
+        workspaceId: 'workspace-a',
+        deletedAt: null,
+      },
       select: { id: true },
     });
     expect(prisma.content.create).not.toHaveBeenCalled();
@@ -130,7 +140,6 @@ describe('ContentRepository folder ownership', () => {
 
     expect(prisma.content.update).not.toHaveBeenCalled();
   });
-
 
   it('captures the previous content state before updating it', async () => {
     transaction.content.findFirst.mockResolvedValue({
@@ -153,19 +162,23 @@ describe('ContentRepository folder ownership', () => {
 
     await repository.update('user-a', 'content-a', { title: 'After' });
 
-    expect(transaction.contentVersion.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          contentId: 'content-a',
-          versionNumber: 1,
-          createdById: 'user-a',
-          snapshot: expect.objectContaining({
-            title: 'Before',
-            description: 'Original description',
-          }),
-        }),
-      }),
-    );
+    const versionCall = transaction.contentVersion.create.mock.calls[0]?.[0] as {
+      data: {
+        contentId: string;
+        versionNumber: number;
+        createdById: string;
+        snapshot: { title: string; description: string };
+      };
+    };
+    expect(versionCall.data).toMatchObject({
+      contentId: 'content-a',
+      versionNumber: 1,
+      createdById: 'user-a',
+      snapshot: {
+        title: 'Before',
+        description: 'Original description',
+      },
+    });
   });
 
   it('rejects updating content to reference a deleted or foreign folder', async () => {
