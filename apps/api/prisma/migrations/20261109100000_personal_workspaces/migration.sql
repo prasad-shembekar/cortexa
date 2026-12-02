@@ -17,6 +17,9 @@ ALTER TABLE "Folder"
 ALTER TABLE "Tag"
   ADD COLUMN "workspaceId" TEXT;
 
+-- Required by the idempotent personal-workspace backfill below.
+CREATE UNIQUE INDEX "Workspace_ownerUserId_slug_key" ON "Workspace"("ownerUserId", "slug");
+
 INSERT INTO "Workspace" (
   "id", "organizationId", "ownerUserId", "name", "slug", "isDefault", "createdAt", "updatedAt"
 )
@@ -69,7 +72,6 @@ ALTER TABLE "Tag"
   ADD CONSTRAINT "Tag_workspaceId_fkey"
     FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-CREATE UNIQUE INDEX "Workspace_ownerUserId_slug_key" ON "Workspace"("ownerUserId", "slug");
 CREATE INDEX "Workspace_ownerUserId_isDefault_idx" ON "Workspace"("ownerUserId", "isDefault");
 CREATE INDEX "Content_workspaceId_idx" ON "Content"("workspaceId");
 CREATE INDEX "Folder_workspaceId_idx" ON "Folder"("workspaceId");
