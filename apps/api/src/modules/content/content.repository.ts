@@ -139,11 +139,11 @@ export class ContentRepository extends BaseRepository {
     return this.prisma.$transaction(async (transaction) => {
       const previous = await transaction.content.findFirst({
         where: {
-        id,
-        userId,
-        workspace: { ownerUserId: userId, slug: 'personal' },
-        deletedAt: null,
-      },
+          id,
+          userId,
+          workspace: { ownerUserId: userId, slug: 'personal' },
+          deletedAt: null,
+        },
       });
       const existing = this.throwIfNotFound(
         previous,
@@ -207,12 +207,7 @@ export class ContentRepository extends BaseRepository {
         where: { id },
         data: { deletedAt: new Date() },
       });
-      await this.enqueue(
-        transaction,
-        id,
-        userId,
-        SearchOutboxOperation.DELETE,
-      );
+      await this.enqueue(transaction, id, userId, SearchOutboxOperation.DELETE);
       return content;
     });
   }
