@@ -137,7 +137,9 @@ export class TagRepository extends BaseRepository {
     const content = await this.findContentByIdForUser(userId, contentId);
     const tag = await this.findByIdForUser(userId, tagId);
     if (content.workspaceId !== tag.workspaceId) {
-      throw new ConflictException('Content and tag must belong to the same workspace');
+      throw new ConflictException(
+        'Content and tag must belong to the same workspace',
+      );
     }
 
     return this.prisma.contentTag.deleteMany({
