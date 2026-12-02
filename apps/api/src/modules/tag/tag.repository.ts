@@ -44,14 +44,14 @@ export class TagRepository extends BaseRepository {
 
   async findManyForUser(userId: string): Promise<Tag[]> {
     return this.prisma.tag.findMany({
-      where: { userId },
+      where: { userId, workspace: { ownerUserId: userId, slug: 'personal' } },
       orderBy: { name: 'asc' },
     });
   }
 
   async findByIdForUser(userId: string, id: string): Promise<Tag> {
     const tag = await this.prisma.tag.findFirst({
-      where: { id, userId },
+      where: { id, userId, workspace: { ownerUserId: userId, slug: 'personal' } },
     });
 
     return this.throwIfNotFound(tag, `Tag '${id}' not found`);
