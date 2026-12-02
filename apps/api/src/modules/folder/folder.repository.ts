@@ -135,7 +135,6 @@ export class FolderRepository extends BaseRepository {
     dto: UpdateFolderDto,
   ): Promise<Folder> {
     return this.prisma.$transaction(async (transaction) => {
-      await this.findOwnedFolder(transaction, userId, id);
       const existing = await this.findOwnedFolder(transaction, userId, id);
       if (dto.parentFolderId) {
         const parent = await transaction.folder.findFirst({
