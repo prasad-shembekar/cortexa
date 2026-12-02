@@ -140,6 +140,7 @@ describe('FolderRepository ownership', () => {
       prisma.folder.create.mockResolvedValue({
         id: 'child-a',
         userId: 'user-a',
+        workspaceId: 'workspace-a',
         parentFolderId: 'parent-a',
         name: 'Child',
       });
@@ -153,6 +154,7 @@ describe('FolderRepository ownership', () => {
         data: {
           id: 'child-a',
           userId: 'user-a',
+          workspaceId: 'workspace-a',
           parentFolderId: 'parent-a',
           name: 'Child',
           description: undefined,
