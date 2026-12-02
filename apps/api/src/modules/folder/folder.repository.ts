@@ -174,7 +174,10 @@ export class FolderRepository extends BaseRepository {
           },
           select: { id: true },
         });
-        this.throwIfNotFound(parent, `Folder '${dto.parentFolderId}' not found`);
+        this.throwIfNotFound(
+          parent,
+          `Folder '${dto.parentFolderId}' not found`,
+        );
         await this.assertParentDoesNotCreateCycle(
           transaction,
           userId,
@@ -277,12 +280,7 @@ export class FolderRepository extends BaseRepository {
         where: { id },
         data: { deletedAt: new Date() },
       });
-      await this.enqueue(
-        transaction,
-        id,
-        userId,
-        SearchOutboxOperation.DELETE,
-      );
+      await this.enqueue(transaction, id, userId, SearchOutboxOperation.DELETE);
       return folder;
     });
   }
