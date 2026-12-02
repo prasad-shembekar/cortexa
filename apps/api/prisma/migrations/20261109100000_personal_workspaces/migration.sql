@@ -59,13 +59,13 @@ ALTER TABLE "Workspace"
 
 ALTER TABLE "Content"
   ADD CONSTRAINT "Content_workspaceId_fkey"
-    FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+    FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "Folder"
   ADD CONSTRAINT "Folder_workspaceId_fkey"
-    FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+    FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "Tag"
   ADD CONSTRAINT "Tag_workspaceId_fkey"
-    FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+    FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 CREATE UNIQUE INDEX "Workspace_ownerUserId_slug_key" ON "Workspace"("ownerUserId", "slug");
 CREATE INDEX "Workspace_ownerUserId_isDefault_idx" ON "Workspace"("ownerUserId", "isDefault");
