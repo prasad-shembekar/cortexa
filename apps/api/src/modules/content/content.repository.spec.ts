@@ -52,9 +52,10 @@ describe('ContentRepository folder ownership', () => {
     ).resolves.toBe(content);
 
     expect(transaction.content.create).toHaveBeenCalledTimes(1);
-    const createCalls = transaction.content.create.mock.calls as unknown as Array<
-      [{ data: { workspaceId: string } }]
-    >;
+    const createCalls =
+      transaction.content.create.mock.calls as unknown as Array<
+        [{ data: { workspaceId: string } }]
+      >;
     expect(createCalls[0]?.[0].data.workspaceId).toBe('workspace-a');
 
     expect(prisma.searchOutboxEvent.create).toHaveBeenCalledWith({
@@ -162,18 +163,19 @@ describe('ContentRepository folder ownership', () => {
 
     await repository.update('user-a', 'content-a', { title: 'After' });
 
-    const versionCalls = transaction.contentVersion.create.mock.calls as unknown as Array<
-      [
-        {
-          data: {
-            contentId: string;
-            versionNumber: number;
-            createdById: string;
-            snapshot: { title: string; description: string };
-          };
-        },
-      ]
-    >;
+    const versionCalls =
+      transaction.contentVersion.create.mock.calls as unknown as Array<
+        [
+          {
+            data: {
+              contentId: string;
+              versionNumber: number;
+              createdById: string;
+              snapshot: { title: string; description: string };
+            };
+          },
+        ]
+      >;
     expect(versionCalls[0]?.[0].data).toMatchObject({
       contentId: 'content-a',
       versionNumber: 1,
