@@ -396,7 +396,8 @@ export class OrganizationService {
         });
         if (
           !actor ||
-          ![OrganizationRole.OWNER, OrganizationRole.ADMIN].includes(actor.role)
+          (actor.role !== OrganizationRole.OWNER &&
+            actor.role !== OrganizationRole.ADMIN)
         ) {
           throw new ForbiddenException('Insufficient organization permissions');
         }
