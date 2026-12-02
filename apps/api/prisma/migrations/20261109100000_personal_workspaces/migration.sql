@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Introduce personal workspaces without moving existing user data into an organization.
 -- Every existing user receives one private personal workspace; existing records are
 -- backfilled to it while their userId ownership remains unchanged.
@@ -214,3 +216,5 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER "ContentTag_workspace_guard"
 BEFORE INSERT OR UPDATE OF "contentId", "tagId" ON "ContentTag"
 FOR EACH ROW EXECUTE FUNCTION "enforce_content_tag_workspace"();
+
+COMMIT;
