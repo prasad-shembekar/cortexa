@@ -196,7 +196,7 @@ export class OrganizationService {
           id: randomUUID(),
           organizationId,
           email,
-          role: dto.role as OrganizationRole,
+          role: dto.role,
           tokenHash,
           expiresAt,
           invitedById: userId,
