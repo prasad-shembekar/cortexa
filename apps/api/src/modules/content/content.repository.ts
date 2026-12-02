@@ -136,7 +136,8 @@ export class ContentRepository extends BaseRepository {
     id: string,
     dto: UpdateContentDto,
   ): Promise<Content> {
-    return this.prisma.$transaction(async (transaction) => {
+    return this.prisma.$transaction(
+      async (transaction) => {
       const previous = await transaction.content.findFirst({
         where: {
           id,
@@ -195,9 +196,11 @@ export class ContentRepository extends BaseRepository {
       });
       await this.enqueue(transaction, id, userId);
       return content;
-    }, {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    });
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      },
+    );
   }
 
   async remove(userId: string, id: string): Promise<Content> {
