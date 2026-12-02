@@ -119,10 +119,10 @@ describe('OrganizationService authorization', () => {
 
     expect(result.email).toBe('new.member@example.com');
     expect(result.invitationToken).toHaveLength(64);
-    const invitationCreateCalls =
-      prisma.organizationInvitation.create.mock.calls as unknown as Array<
-        [{ data: { email: string; tokenHash: string } }]
-      >;
+    const invitationCreateCalls = prisma.organizationInvitation.create.mock
+      .calls as unknown as Array<
+      [{ data: { email: string; tokenHash: string } }]
+    >;
     expect(invitationCreateCalls[0]?.[0].data.email).toBe(
       'new.member@example.com',
     );
@@ -213,10 +213,10 @@ describe('OrganizationService authorization', () => {
       service.createWorkspace('user-a', 'org-a', { name: 'Research' }),
     ).resolves.toMatchObject({ name: 'Research' });
 
-    const workspaceCreateCalls =
-      prisma.workspace.create.mock.calls as unknown as Array<
-        [{ data: { organizationId: string; name: string } }]
-      >;
+    const workspaceCreateCalls = prisma.workspace.create.mock
+      .calls as unknown as Array<
+      [{ data: { organizationId: string; name: string } }]
+    >;
     expect(workspaceCreateCalls[0]?.[0].data).toMatchObject({
       organizationId: 'org-a',
       name: 'Research',
