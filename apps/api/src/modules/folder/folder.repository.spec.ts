@@ -6,6 +6,7 @@ import { FolderRepository } from './folder.repository';
 describe('FolderRepository ownership', () => {
   const transaction = {
     searchOutboxEvent: { create: jest.fn() },
+    workspace: { findFirst: jest.fn().mockResolvedValue({ id: 'workspace-a' }) },
     folder: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
