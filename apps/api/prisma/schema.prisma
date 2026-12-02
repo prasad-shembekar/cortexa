@@ -268,8 +268,8 @@ model Tag {
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  workspaceId String?
-  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
   name String
 
