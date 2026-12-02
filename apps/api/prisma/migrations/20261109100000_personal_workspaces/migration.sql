@@ -219,4 +219,37 @@ CREATE TRIGGER "ContentTag_workspace_guard"
 BEFORE INSERT OR UPDATE OF "contentId", "tagId" ON "ContentTag"
 FOR EACH ROW EXECUTE FUNCTION "enforce_content_tag_workspace"();
 
+
+-- Blocks may only form hierarchies inside one content document. Enforce this
+-- below the API layer so direct writes and future code paths cannot cross-link
+-- blocks from otherwise isolated content records.
+CREATE OR REPLACE FUNCTION "enforce_block_parent_content"()
+RETURNS trigger AS $
+BEGIN
+  IF NEW."parentBlockId" IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM "ContentBlock"
+    WHERE "id" = NEW."parentBlockId"
+      AND "contentId" = NEW."contentId"
+  ) THEN
+    RAISE EXCEPTION 'Parent block must belong to the same content';
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+    AND NEW."contentId" IS DISTINCT FROM OLD."contentId"
+    AND EXISTS (
+      SELECT 1 FROM "ContentBlock"
+      WHERE "parentBlockId" = OLD."id"
+        AND "contentId" <> NEW."contentId"
+    ) THEN
+    RAISE EXCEPTION 'Cannot move a block while its children belong to another content';
+  END IF;
+
+  RETURN NEW;
+END;
+$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "ContentBlock_parent_content_guard"
+BEFORE INSERT OR UPDATE OF "parentBlockId", "contentId" ON "ContentBlock"
+FOR EACH ROW EXECUTE FUNCTION "enforce_block_parent_content"();
+
 COMMIT;
