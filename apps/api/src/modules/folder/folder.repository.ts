@@ -29,14 +29,25 @@ export class FolderRepository extends BaseRepository {
     dto: CreateFolderDto,
   ): Promise<Folder> {
     return this.prisma.$transaction(async (transaction) => {
+      const workspace = await transaction.workspace.findFirst({
+        where: { ownerUserId: userId, slug: 'personal' },
+        select: { id: true },
+      });
+      this.throwIfNotFound(workspace, 'Personal workspace not found');
+
       if (dto.parentFolderId) {
-        await this.findOwnedFolder(transaction, userId, dto.parentFolderId);
+        const parent = await transaction.folder.findFirst({
+          where: { id: dto.parentFolderId, userId, workspaceId: workspace.id, deletedAt: null },
+          select: { id: true },
+        });
+        this.throwIfNotFound(parent, `Folder '${dto.parentFolderId}' not found`);
       }
 
       const folder = await transaction.folder.create({
         data: {
           id,
           userId,
+          workspaceId: workspace.id,
           parentFolderId: dto.parentFolderId ?? null,
           name: dto.name,
           description: dto.description,
