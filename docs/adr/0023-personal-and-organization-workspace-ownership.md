@@ -16,7 +16,7 @@ The application has organization and workspace records, while existing content, 
 - Content, folders and tags have a required workspace foreign key after the backfill.
 - Core content, folder, tag, block and content-history API operations resolve the authenticated user's personal workspace; clients cannot select a workspace by supplying an arbitrary identifier.
 - Organization membership does not grant access to personal workspaces.
-- Database guards reject records written to a personal workspace by a different user, reject writes to organization workspaces by non-members, and reject cross-workspace folder, parent-folder and content/tag relationships.
+- Database guards reject records written to a personal workspace by a different user, reject writes to organization workspaces by non-members, and reject cross-workspace folder, parent-folder and content/tag relationships. Block parent relationships are also constrained to the same content document.
 - Organization content sharing and active workspace selection are not enabled by this phase. Those capabilities require explicit workspace-context authorization and workspace-scoped attachments, processing workers, search, vectors, RAG and frontend state.
 
 ## Consequences
