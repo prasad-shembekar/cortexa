@@ -42,5 +42,6 @@ jobs:
           git add apps/api/src/modules/organization/organization.service.spec.ts apps/api/src/modules/organization/organization.service.ts apps/api/src/modules/content/content.repository.spec.ts apps/api/src/modules/content/dto/update-content.dto.ts apps/api/src/modules/organization/organization.controller.ts apps/api/src/modules/content/content-history.controller.ts apps/api/src/modules/notification/dto/query-notifications.dto.ts
           if ! git diff --cached --quiet; then
             git commit -m "style(api): format files failing lint"
+            git pull --rebase origin ${{ github.head_ref }}
             git push origin HEAD:${{ github.head_ref }}
           fi
