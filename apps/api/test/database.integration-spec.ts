@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import {
+  BlockType,
   ContentType,
   DocumentProcessingOutboxStatus,
   SearchOutboxEntityType,
@@ -13,6 +14,7 @@ import { LoggerService } from '../src/common/logger/logger.service';
 import { PrismaService } from '../src/database/prisma/prisma.service';
 import { ContentRepository } from '../src/modules/content/content.repository';
 import { FolderRepository } from '../src/modules/folder/folder.repository';
+import { BlockRepository } from '../src/modules/block/block.repository';
 import { AttachmentRepository } from '../src/modules/attachment/attachment.repository';
 import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
 import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-processing/document-processing-outbox.dispatcher';
@@ -22,6 +24,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
   let contentRepository: ContentRepository;
   let folderRepository: FolderRepository;
+  let blockRepository: BlockRepository;
   let attachmentRepository: AttachmentRepository;
   let searchOutboxWorker: SearchOutboxWorker;
 
@@ -42,6 +45,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await prisma.$connect();
     contentRepository = new ContentRepository(prisma);
     folderRepository = new FolderRepository(prisma);
+    blockRepository = new BlockRepository(prisma);
     attachmentRepository = new AttachmentRepository(prisma);
     searchOutboxWorker = new SearchOutboxWorker(
       prisma,
@@ -705,6 +709,65 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         data: { contentId: content.id, tagId: ownTag.id },
       }),
     ).resolves.toMatchObject({ contentId: content.id, tagId: ownTag.id });
+  });
+
+  it('rejects block parent relationships across content boundaries', async () => {
+    const contentA = await contentRepository.create(
+      'integration-block-content-a',
+      'integration-user-a',
+      {
+        title: 'Block content A',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+    const contentB = await contentRepository.create(
+      'integration-block-content-b',
+      'integration-user-a',
+      {
+        title: 'Block content B',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+
+    await prisma.contentBlock.create({
+      data: {
+        id: 'integration-block-parent-b',
+        contentId: contentB.id,
+        type: BlockType.PARAGRAPH,
+        sortOrder: 0,
+        data: { text: 'Parent from another content' },
+      },
+    });
+    await prisma.contentBlock.create({
+      data: {
+        id: 'integration-block-child-a',
+        contentId: contentA.id,
+        type: BlockType.PARAGRAPH,
+        sortOrder: 0,
+        data: { text: 'Child in content A' },
+      },
+    });
+
+    await expect(
+      blockRepository.move('integration-user-a', 'integration-block-child-a', {
+        parentBlockId: 'integration-block-parent-b',
+        sortOrder: 1,
+      }),
+    ).rejects.toThrow('Parent block must belong to the same content');
+
+    await expect(
+      prisma.contentBlock.update({
+        where: { id: 'integration-block-child-a' },
+        data: { parentBlockId: 'integration-block-parent-b' },
+      }),
+    ).rejects.toThrow();
+
+    const unchanged = await prisma.contentBlock.findUniqueOrThrow({
+      where: { id: 'integration-block-child-a' },
+    });
+    expect(unchanged.parentBlockId).toBeNull();
   });
 
   it('enforces unique user email at the database boundary', async () => {
