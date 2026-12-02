@@ -631,6 +631,82 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     );
   });
 
+  it('rejects cross-workspace writes at the PostgreSQL boundary', async () => {
+    const content = await contentRepository.create(
+      'integration-content-workspace-guard',
+      'integration-user-a',
+      {
+        title: 'Workspace A content',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+    const foreignFolder = await folderRepository.create(
+      'integration-user-b',
+      'integration-folder-workspace-b',
+      { name: 'Workspace B folder' },
+    );
+
+    await expect(
+      prisma.content.update({
+        where: { id: content.id },
+        data: { folderId: foreignFolder.id },
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      prisma.content.create({
+        data: {
+          id: 'integration-content-wrong-owner',
+          userId: 'integration-user-a',
+          workspaceId: 'integration-workspace-b',
+          title: 'Wrong workspace owner',
+        },
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      prisma.folder.create({
+        data: {
+          id: 'integration-folder-cross-parent',
+          userId: 'integration-user-a',
+          workspaceId: 'integration-workspace-a',
+          parentFolderId: foreignFolder.id,
+          name: 'Cross-workspace child',
+        },
+      }),
+    ).rejects.toThrow();
+
+    const ownTag = await prisma.tag.create({
+      data: {
+        id: 'integration-tag-a',
+        userId: 'integration-user-a',
+        workspaceId: 'integration-workspace-a',
+        name: 'Own tag',
+      },
+    });
+    const foreignTag = await prisma.tag.create({
+      data: {
+        id: 'integration-tag-b',
+        userId: 'integration-user-b',
+        workspaceId: 'integration-workspace-b',
+        name: 'Foreign tag',
+      },
+    });
+
+    await expect(
+      prisma.contentTag.create({
+        data: { contentId: content.id, tagId: foreignTag.id },
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      prisma.contentTag.create({
+        data: { contentId: content.id, tagId: ownTag.id },
+      }),
+    ).resolves.toMatchObject({ contentId: content.id, tagId: ownTag.id });
+  });
+
   it('enforces unique user email at the database boundary', async () => {
     await expect(
       prisma.user.create({
