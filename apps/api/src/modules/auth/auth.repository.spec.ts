@@ -20,8 +20,9 @@ describe('AuthRepository refresh-token rotation', () => {
       findMany: jest.fn(),
     },
     $transaction: jest.fn(
-      async <T,>(callback: (tx: typeof transaction) => Promise<T>): Promise<T> =>
-        callback(transaction),
+      async <T>(
+        callback: (tx: typeof transaction) => Promise<T>,
+      ): Promise<T> => callback(transaction),
     ),
   };
 
@@ -31,7 +32,6 @@ describe('AuthRepository refresh-token rotation', () => {
     jest.clearAllMocks();
     repository = new AuthRepository(prisma as unknown as PrismaService);
   });
-
 
   it('creates a private personal workspace in the same transaction as a new user', async () => {
     const user = {
@@ -51,14 +51,18 @@ describe('AuthRepository refresh-token rotation', () => {
       lastLoginAt: null,
     };
     transaction.user.create.mockResolvedValue(user);
-    transaction.workspace.create.mockResolvedValue({ id: 'personal-user-new' });
+    transaction.workspace.create.mockResolvedValue({
+      id: 'personal-user-new',
+    });
 
-    await expect(repository.createUser({
-      id: 'user-new',
-      email: 'new@example.com',
-      displayName: 'New User',
-      passwordHash: 'hash',
-    })).resolves.toBe(user);
+    await expect(
+      repository.createUser({
+        id: 'user-new',
+        email: 'new@example.com',
+        displayName: 'New User',
+        passwordHash: 'hash',
+      }),
+    ).resolves.toBe(user);
 
     expect(transaction.workspace.create).toHaveBeenCalledWith({
       data: {
