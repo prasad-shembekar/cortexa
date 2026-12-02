@@ -20,7 +20,7 @@ describe('AuthRepository refresh-token rotation', () => {
       findMany: jest.fn(),
     },
     $transaction: jest.fn(
-      async (callback: (tx: typeof transaction) => Promise<boolean>) =>
+      async <T,>(callback: (tx: typeof transaction) => Promise<T>): Promise<T> =>
         callback(transaction),
     ),
   };
