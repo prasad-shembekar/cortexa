@@ -26,9 +26,15 @@ export class ContentRepository extends BaseRepository {
     dto: CreateContentDto,
   ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
+      const workspace = await transaction.workspace.findFirst({
+        where: { ownerUserId: userId, slug: 'personal' },
+        select: { id: true },
+      });
+      this.throwIfNotFound(workspace, 'Personal workspace not found');
+
       if (dto.folderId) {
         const folder = await transaction.folder.findFirst({
-          where: { id: dto.folderId, userId, deletedAt: null },
+          where: { id: dto.folderId, userId, workspaceId: workspace.id, deletedAt: null },
           select: { id: true },
         });
         this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
@@ -38,6 +44,7 @@ export class ContentRepository extends BaseRepository {
         data: {
           id,
           userId,
+          workspaceId: workspace.id,
           title: dto.title,
           description: dto.description,
           type: dto.type,
@@ -221,6 +228,7 @@ export class ContentRepository extends BaseRepository {
         data: {
           id: newId,
           userId,
+          workspaceId: source.workspaceId,
           folderId: source.folderId,
           title: `${source.title} (Copy)`,
           description: source.description,
