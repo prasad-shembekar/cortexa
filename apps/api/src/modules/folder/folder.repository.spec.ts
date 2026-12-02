@@ -6,6 +6,9 @@ import { FolderRepository } from './folder.repository';
 describe('FolderRepository ownership', () => {
   const transaction = {
     searchOutboxEvent: { create: jest.fn() },
+    workspace: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'workspace-a' }),
+    },
     folder: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -40,7 +43,12 @@ describe('FolderRepository ownership', () => {
         folder,
       );
       expect(prisma.folder.findFirst).toHaveBeenCalledWith({
-        where: { id: 'folder-a', userId: 'user-a', deletedAt: null },
+        where: {
+          id: 'folder-a',
+          userId: 'user-a',
+          workspace: { ownerUserId: 'user-a', slug: 'personal' },
+          deletedAt: null,
+        },
       });
     });
 
@@ -51,7 +59,12 @@ describe('FolderRepository ownership', () => {
         NotFoundException,
       );
       expect(prisma.folder.findFirst).toHaveBeenCalledWith({
-        where: { id: 'folder-b', userId: 'user-a', deletedAt: null },
+        where: {
+          id: 'folder-b',
+          userId: 'user-a',
+          workspace: { ownerUserId: 'user-a', slug: 'personal' },
+          deletedAt: null,
+        },
       });
     });
   });
@@ -83,7 +96,12 @@ describe('FolderRepository ownership', () => {
     );
 
     expect(transaction.folder.findFirst).toHaveBeenCalledWith({
-      where: { id: 'folder-a', userId: 'user-a', deletedAt: { not: null } },
+      where: {
+        id: 'folder-a',
+        userId: 'user-a',
+        workspace: { ownerUserId: 'user-a', slug: 'personal' },
+        deletedAt: { not: null },
+      },
     });
     expect(transaction.folder.update).toHaveBeenCalledWith({
       where: { id: 'folder-a' },
@@ -139,6 +157,7 @@ describe('FolderRepository ownership', () => {
       prisma.folder.create.mockResolvedValue({
         id: 'child-a',
         userId: 'user-a',
+        workspaceId: 'workspace-a',
         parentFolderId: 'parent-a',
         name: 'Child',
       });
@@ -152,6 +171,7 @@ describe('FolderRepository ownership', () => {
         data: {
           id: 'child-a',
           userId: 'user-a',
+          workspaceId: 'workspace-a',
           parentFolderId: 'parent-a',
           name: 'Child',
           description: undefined,

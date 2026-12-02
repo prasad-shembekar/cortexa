@@ -43,6 +43,7 @@ export class FolderService {
 
     const where: Prisma.FolderWhereInput = {
       userId,
+      workspace: { ownerUserId: userId, slug: 'personal' },
       deletedAt: null,
     };
 

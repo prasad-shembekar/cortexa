@@ -80,7 +80,7 @@ export default function NotificationsPage() {
         ) : items.length === 0 ? (
           <div className="px-5 py-14 text-center">
             <Bell size={22} className="mx-auto text-[var(--text-muted)]" />
-            <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">You're all caught up</p>
+            <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">You&apos;re all caught up</p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">New activity will appear here.</p>
           </div>
         ) : items.map((item) => (

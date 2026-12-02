@@ -51,6 +51,7 @@ export class ContentService {
 
     const where: Prisma.ContentWhereInput = {
       userId,
+      workspace: { ownerUserId: userId, slug: 'personal' },
       deletedAt: null,
     };
 

@@ -70,6 +70,7 @@ export class BlockRepository extends BaseRepository {
         id: blockId,
         content: {
           userId,
+          workspace: { ownerUserId: userId, slug: 'personal' },
         },
       },
     });
@@ -105,6 +106,7 @@ export class BlockRepository extends BaseRepository {
         contentId,
         content: {
           userId,
+          workspace: { ownerUserId: userId, slug: 'personal' },
         },
       },
       orderBy: {
@@ -179,7 +181,15 @@ export class BlockRepository extends BaseRepository {
     id: string,
     dto: MoveBlockDto,
   ): Promise<ContentBlock> {
-    await this.findByIdForUser(userId, id);
+    const existing = await this.findByIdForUser(userId, id);
+    if (dto.parentBlockId) {
+      const parent = await this.findByIdForUser(userId, dto.parentBlockId);
+      if (parent.contentId !== existing.contentId) {
+        throw new BadRequestException(
+          'Parent block must belong to the same content',
+        );
+      }
+    }
 
     return this.prisma.contentBlock.update({
       where: {
@@ -316,6 +326,7 @@ export class BlockRepository extends BaseRepository {
       where: {
         id: contentId,
         userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
       },
     });
 

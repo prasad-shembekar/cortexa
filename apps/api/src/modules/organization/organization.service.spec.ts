@@ -1,12 +1,43 @@
-import {
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { OrganizationService } from './organization.service';
 
+type OrganizationPrismaMock = {
+  organizationMember: {
+    findUnique: jest.Mock;
+    findFirst: jest.Mock;
+    count: jest.Mock;
+    update: jest.Mock;
+    delete: jest.Mock;
+  };
+  workspace: {
+    create: jest.Mock;
+    findMany: jest.Mock;
+  };
+  user: {
+    findUnique: jest.Mock;
+  };
+  organizationInvitation: {
+    create: jest.Mock;
+    findUnique: jest.Mock;
+    findFirst: jest.Mock;
+    findMany: jest.Mock;
+    updateMany: jest.Mock;
+  };
+  auditLog: { create: jest.Mock };
+  $transaction: jest.Mock;
+};
+
+type InvitationCreateData = {
+  id: string;
+  email: string;
+  role: string;
+  expiresAt: Date;
+  tokenHash: string;
+};
+
 describe('OrganizationService authorization', () => {
-  const prisma = {
+  const prisma: OrganizationPrismaMock = {
     organizationMember: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
@@ -29,9 +60,8 @@ describe('OrganizationService authorization', () => {
       updateMany: jest.fn(),
     },
     auditLog: { create: jest.fn() },
-    $transaction: jest.fn(
-      async (callback: (tx: unknown) => Promise<unknown>) =>
-        callback(prisma as unknown),
+    $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback(prisma as unknown),
     ),
   };
 
@@ -45,9 +75,9 @@ describe('OrganizationService authorization', () => {
   it('does not disclose an organization to a non-member', async () => {
     prisma.organizationMember.findUnique.mockResolvedValue(null);
 
-    await expect(
-      service.listWorkspaces('user-a', 'org-b'),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.listWorkspaces('user-a', 'org-b')).rejects.toThrow(
+      NotFoundException,
+    );
 
     expect(prisma.workspace.findMany).not.toHaveBeenCalled();
   });
@@ -71,14 +101,16 @@ describe('OrganizationService authorization', () => {
       role: 'OWNER',
     });
     prisma.user.findUnique.mockResolvedValue(null);
-    prisma.organizationInvitation.create.mockImplementation(async ({ data }) => ({
-      id: data.id,
-      email: data.email,
-      role: data.role,
-      expiresAt: data.expiresAt,
-      createdAt: new Date(),
-      tokenHash: data.tokenHash,
-    }));
+    prisma.organizationInvitation.create.mockImplementation(
+      ({ data }: { data: InvitationCreateData }) => ({
+        id: data.id,
+        email: data.email,
+        role: data.role,
+        expiresAt: data.expiresAt,
+        createdAt: new Date(),
+        tokenHash: data.tokenHash,
+      }),
+    );
 
     const result = await service.invite('user-a', 'org-a', {
       email: 'New.Member@Example.com',
@@ -87,16 +119,17 @@ describe('OrganizationService authorization', () => {
 
     expect(result.email).toBe('new.member@example.com');
     expect(result.invitationToken).toHaveLength(64);
-    expect(prisma.organizationInvitation.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          email: 'new.member@example.com',
-          tokenHash: expect.not.stringMatching(result.invitationToken),
-        }),
-      }),
+    const invitationCreateCalls = prisma.organizationInvitation.create.mock
+      .calls as unknown as Array<
+      [{ data: { email: string; tokenHash: string } }]
+    >;
+    expect(invitationCreateCalls[0]?.[0].data.email).toBe(
+      'new.member@example.com',
+    );
+    expect(invitationCreateCalls[0]?.[0].data.tokenHash).not.toBe(
+      result.invitationToken,
     );
   });
-
 
   it('does not allow administrators to invite another administrator', async () => {
     prisma.organizationMember.findUnique.mockResolvedValue({
@@ -180,13 +213,13 @@ describe('OrganizationService authorization', () => {
       service.createWorkspace('user-a', 'org-a', { name: 'Research' }),
     ).resolves.toMatchObject({ name: 'Research' });
 
-    expect(prisma.workspace.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          organizationId: 'org-a',
-          name: 'Research',
-        }),
-      }),
-    );
+    const workspaceCreateCalls = prisma.workspace.create.mock
+      .calls as unknown as Array<
+      [{ data: { organizationId: string; name: string } }]
+    >;
+    expect(workspaceCreateCalls[0]?.[0].data).toMatchObject({
+      organizationId: 'org-a',
+      name: 'Research',
+    });
   });
 });

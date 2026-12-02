@@ -189,7 +189,12 @@ export class ContentHistoryService {
 
   private async requireOwnedContent(userId: string, contentId: string) {
     const content = await this.prisma.content.findFirst({
-      where: { id: contentId, userId, deletedAt: null },
+      where: {
+        id: contentId,
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        deletedAt: null,
+      },
     });
     if (!content) throw new NotFoundException('Content not found');
     return content;

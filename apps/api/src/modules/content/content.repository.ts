@@ -26,9 +26,23 @@ export class ContentRepository extends BaseRepository {
     dto: CreateContentDto,
   ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
+      const workspace = await transaction.workspace.findFirst({
+        where: { ownerUserId: userId, slug: 'personal' },
+        select: { id: true },
+      });
+      const personalWorkspace = this.throwIfNotFound(
+        workspace,
+        'Personal workspace not found',
+      );
+
       if (dto.folderId) {
         const folder = await transaction.folder.findFirst({
-          where: { id: dto.folderId, userId, deletedAt: null },
+          where: {
+            id: dto.folderId,
+            userId,
+            workspaceId: personalWorkspace.id,
+            deletedAt: null,
+          },
           select: { id: true },
         });
         this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
@@ -38,6 +52,7 @@ export class ContentRepository extends BaseRepository {
         data: {
           id,
           userId,
+          workspaceId: personalWorkspace.id,
           title: dto.title,
           description: dto.description,
           type: dto.type,
@@ -53,7 +68,12 @@ export class ContentRepository extends BaseRepository {
 
   async findById(userId: string, id: string): Promise<Content> {
     const content = await this.prisma.content.findFirst({
-      where: { id, userId, deletedAt: null },
+      where: {
+        id,
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        deletedAt: null,
+      },
     });
     return this.throwIfNotFound(content, `Content '${id}' not found`);
   }
@@ -64,7 +84,11 @@ export class ContentRepository extends BaseRepository {
     take: number,
   ): Promise<Content[]> {
     return this.prisma.content.findMany({
-      where: { userId, deletedAt: { not: null } },
+      where: {
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        deletedAt: { not: null },
+      },
       skip,
       take,
       orderBy: { deletedAt: 'desc' },
@@ -73,14 +97,23 @@ export class ContentRepository extends BaseRepository {
 
   async countTrash(userId: string): Promise<number> {
     return this.prisma.content.count({
-      where: { userId, deletedAt: { not: null } },
+      where: {
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        deletedAt: { not: null },
+      },
     });
   }
 
   async restoreDeleted(userId: string, id: string): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
       const deleted = await transaction.content.findFirst({
-        where: { id, userId, deletedAt: { not: null } },
+        where: {
+          id,
+          userId,
+          workspace: { ownerUserId: userId, slug: 'personal' },
+          deletedAt: { not: null },
+        },
       });
       this.throwIfNotFound(deleted, `Deleted content '${id}' not found`);
 
@@ -106,56 +139,71 @@ export class ContentRepository extends BaseRepository {
     id: string,
     dto: UpdateContentDto,
   ): Promise<Content> {
-    return this.prisma.$transaction(async (transaction) => {
-      const previous = await transaction.content.findFirst({
-        where: { id, userId, deletedAt: null },
-      });
-      const existing = this.throwIfNotFound(
-        previous,
-        `Content '${id}' not found`,
-      );
-
-      const versionNumber =
-        (await transaction.contentVersion.count({ where: { contentId: id } })) + 1;
-      await transaction.contentVersion.create({
-        data: {
-          id: randomUUID(),
-          contentId: id,
-          versionNumber,
-          createdById: userId,
-          snapshot: {
-            title: existing.title,
-            description: existing.description,
-            type: existing.type,
-            visibility: existing.visibility,
-            folderId: existing.folderId,
+    return this.prisma.$transaction(
+      async (transaction) => {
+        const previous = await transaction.content.findFirst({
+          where: {
+            id,
+            userId,
+            workspace: { ownerUserId: userId, slug: 'personal' },
+            deletedAt: null,
           },
-        },
-      });
-
-      if (dto.folderId) {
-        const folder = await transaction.folder.findFirst({
-          where: { id: dto.folderId, userId, deletedAt: null },
-          select: { id: true },
         });
-        this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
-      }
+        const existing = this.throwIfNotFound(
+          previous,
+          `Content '${id}' not found`,
+        );
 
-      const content = await transaction.content.update({
-        where: { id },
-        data: {
-          title: dto.title,
-          description: dto.description,
-          type: dto.type,
-          visibility: dto.visibility,
-          folderId: dto.folderId,
-        },
-      });
-      await this.enqueue(transaction, id, userId);
-      return content;
-    }, {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    });
+        const versionNumber =
+          (await transaction.contentVersion.count({
+            where: { contentId: id },
+          })) + 1;
+        await transaction.contentVersion.create({
+          data: {
+            id: randomUUID(),
+            contentId: id,
+            versionNumber,
+            createdById: userId,
+            snapshot: {
+              title: existing.title,
+              description: existing.description,
+              type: existing.type,
+              visibility: existing.visibility,
+              folderId: existing.folderId,
+            },
+          },
+        });
+
+        if (dto.folderId) {
+          const folder = await transaction.folder.findFirst({
+            where: {
+              id: dto.folderId,
+              userId,
+              workspaceId: existing.workspaceId,
+              deletedAt: null,
+            },
+            select: { id: true },
+          });
+          this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
+        }
+
+        const content = await transaction.content.update({
+          where: { id },
+          data: {
+            title: dto.title,
+            description: dto.description,
+            type: dto.type,
+            visibility: dto.visibility,
+            folderId: dto.folderId,
+          },
+        });
+        await this.enqueue(transaction, id, userId);
+        return content;
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      },
+    );
   }
 
   async remove(userId: string, id: string): Promise<Content> {
@@ -196,10 +244,15 @@ export class ContentRepository extends BaseRepository {
     folderId: string | null,
   ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
-      await this.assertContentOwnership(transaction, userId, id);
+      const existing = await this.findOwnedContent(transaction, userId, id);
       if (folderId) {
         const folder = await transaction.folder.findFirst({
-          where: { id: folderId, userId, deletedAt: null },
+          where: {
+            id: folderId,
+            userId,
+            workspaceId: existing.workspaceId,
+            deletedAt: null,
+          },
           select: { id: true },
         });
         this.throwIfNotFound(folder, `Folder '${folderId}' not found`);
@@ -221,6 +274,7 @@ export class ContentRepository extends BaseRepository {
         data: {
           id: newId,
           userId,
+          workspaceId: source.workspaceId,
           folderId: source.folderId,
           title: `${source.title} (Copy)`,
           description: source.description,
@@ -255,7 +309,12 @@ export class ContentRepository extends BaseRepository {
     id: string,
   ): Promise<Content> {
     const content = await transaction.content.findFirst({
-      where: { id, userId, deletedAt: null },
+      where: {
+        id,
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        deletedAt: null,
+      },
     });
     return this.throwIfNotFound(content, `Content '${id}' not found`);
   }
