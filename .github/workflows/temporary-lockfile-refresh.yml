@@ -1,6 +1,8 @@
 name: Temporary pnpm lockfile refresh
 
 on:
+  push:
+    branches: [saas/tenant-isolation]
   pull_request:
     branches: [main]
 
