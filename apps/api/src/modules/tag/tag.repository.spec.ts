@@ -36,7 +36,7 @@ describe('TagRepository ownership', () => {
     );
 
     expect(prisma.tag.findFirst).toHaveBeenCalledWith({
-      where: { id: 'tag-b', userId: 'user-a' },
+      where: { id: 'tag-b', userId: 'user-a', workspace: { ownerUserId: 'user-a', slug: 'personal' } },
     });
   });
 
