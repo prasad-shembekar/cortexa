@@ -16,7 +16,9 @@ export class QueryNotificationsDto {
   limit = 20;
 
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => value === true || value === 'true')
+  @Transform(
+    ({ value }: { value: unknown }) => value === true || value === 'true',
+  )
   @IsBoolean()
   unreadOnly = false;
 }

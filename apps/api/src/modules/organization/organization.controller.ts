@@ -8,11 +8,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -80,7 +76,6 @@ export class OrganizationController {
   ) {
     return this.organizations.invite(user.sub, organizationId, dto);
   }
-
 
   @Get(':organizationId/invitations')
   @ApiOperation({ summary: 'List pending organization invitations' })

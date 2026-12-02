@@ -55,7 +55,9 @@ export class ContentHistoryController {
   }
 
   @Delete('comments/:commentId')
-  @ApiOperation({ summary: 'Soft-delete a comment authored by the current user' })
+  @ApiOperation({
+    summary: 'Soft-delete a comment authored by the current user',
+  })
   deleteComment(
     @CurrentUser() user: JwtPayload,
     @Param('contentId') contentId: string,

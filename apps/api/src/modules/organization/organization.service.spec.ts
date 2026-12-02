@@ -1,7 +1,4 @@
-import {
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { OrganizationService } from './organization.service';
 
@@ -29,9 +26,8 @@ describe('OrganizationService authorization', () => {
       updateMany: jest.fn(),
     },
     auditLog: { create: jest.fn() },
-    $transaction: jest.fn(
-      async (callback: (tx: unknown) => Promise<unknown>) =>
-        callback(prisma as unknown),
+    $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback(prisma as unknown),
     ),
   };
 
@@ -45,9 +41,9 @@ describe('OrganizationService authorization', () => {
   it('does not disclose an organization to a non-member', async () => {
     prisma.organizationMember.findUnique.mockResolvedValue(null);
 
-    await expect(
-      service.listWorkspaces('user-a', 'org-b'),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.listWorkspaces('user-a', 'org-b')).rejects.toThrow(
+      NotFoundException,
+    );
 
     expect(prisma.workspace.findMany).not.toHaveBeenCalled();
   });
@@ -71,14 +67,16 @@ describe('OrganizationService authorization', () => {
       role: 'OWNER',
     });
     prisma.user.findUnique.mockResolvedValue(null);
-    prisma.organizationInvitation.create.mockImplementation(async ({ data }) => ({
-      id: data.id,
-      email: data.email,
-      role: data.role,
-      expiresAt: data.expiresAt,
-      createdAt: new Date(),
-      tokenHash: data.tokenHash,
-    }));
+    prisma.organizationInvitation.create.mockImplementation(
+      async ({ data }) => ({
+        id: data.id,
+        email: data.email,
+        role: data.role,
+        expiresAt: data.expiresAt,
+        createdAt: new Date(),
+        tokenHash: data.tokenHash,
+      }),
+    );
 
     const result = await service.invite('user-a', 'org-a', {
       email: 'New.Member@Example.com',
@@ -96,7 +94,6 @@ describe('OrganizationService authorization', () => {
       }),
     );
   });
-
 
   it('does not allow administrators to invite another administrator', async () => {
     prisma.organizationMember.findUnique.mockResolvedValue({

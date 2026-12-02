@@ -163,17 +163,17 @@ describe('ContentRepository folder ownership', () => {
 
     const versionCalls = transaction.contentVersion.create.mock
       .calls as unknown as Array<
-        [
-          {
-            data: {
-              contentId: string;
-              versionNumber: number;
-              createdById: string;
-              snapshot: { title: string; description: string };
-            };
-          },
-        ]
-      >;
+      [
+        {
+          data: {
+            contentId: string;
+            versionNumber: number;
+            createdById: string;
+            snapshot: { title: string; description: string };
+          };
+        },
+      ]
+    >;
     expect(versionCalls[0]?.[0].data).toMatchObject({
       contentId: 'content-a',
       versionNumber: 1,

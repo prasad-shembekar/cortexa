@@ -166,20 +166,25 @@ export class OrganizationService {
         },
       }))
     ) {
-      throw new ConflictException('This user is already an organization member');
+      throw new ConflictException(
+        'This user is already an organization member',
+      );
     }
 
-    const pendingInvitation = await this.prisma.organizationInvitation.findFirst({
-      where: {
-        organizationId,
-        email,
-        status: 'PENDING',
-        expiresAt: { gt: new Date() },
-      },
-      select: { id: true },
-    });
+    const pendingInvitation =
+      await this.prisma.organizationInvitation.findFirst({
+        where: {
+          organizationId,
+          email,
+          status: 'PENDING',
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true },
+      });
     if (pendingInvitation) {
-      throw new ConflictException('A pending invitation already exists for this email');
+      throw new ConflictException(
+        'A pending invitation already exists for this email',
+      );
     }
 
     const rawToken = randomBytes(32).toString('hex');
@@ -231,7 +236,9 @@ export class OrganizationService {
     });
 
     if (!invitation || invitation.status !== 'PENDING') {
-      throw new NotFoundException('Invitation is invalid or no longer available');
+      throw new NotFoundException(
+        'Invitation is invalid or no longer available',
+      );
     }
 
     const now = new Date();
@@ -316,14 +323,17 @@ export class OrganizationService {
     });
   }
 
-
   async listInvitations(userId: string, organizationId: string) {
     await this.requireRole(userId, organizationId, [
       OrganizationRole.OWNER,
       OrganizationRole.ADMIN,
     ]);
     return this.prisma.organizationInvitation.findMany({
-      where: { organizationId, status: 'PENDING', expiresAt: { gt: new Date() } },
+      where: {
+        organizationId,
+        status: 'PENDING',
+        expiresAt: { gt: new Date() },
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -442,7 +452,11 @@ export class OrganizationService {
     );
   }
 
-  async removeMember(actorId: string, organizationId: string, memberId: string) {
+  async removeMember(
+    actorId: string,
+    organizationId: string,
+    memberId: string,
+  ) {
     return this.prisma.$transaction(
       async (tx) => {
         const actor = await tx.organizationMember.findUnique({
@@ -532,14 +546,16 @@ export class OrganizationService {
   }
 
   private slugify(value: string): string {
-    return value
-      .trim()
-      .toLowerCase()
-      .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 48) || 'workspace';
+    return (
+      value
+        .trim()
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 48) || 'workspace'
+    );
   }
 
   private hashToken(token: string): string {
