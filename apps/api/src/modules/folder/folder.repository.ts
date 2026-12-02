@@ -37,10 +37,18 @@ export class FolderRepository extends BaseRepository {
 
       if (dto.parentFolderId) {
         const parent = await transaction.folder.findFirst({
-          where: { id: dto.parentFolderId, userId, workspaceId: workspace.id, deletedAt: null },
+          where: {
+            id: dto.parentFolderId,
+            userId,
+            workspaceId: workspace.id,
+            deletedAt: null,
+          },
           select: { id: true },
         });
-        this.throwIfNotFound(parent, `Folder '${dto.parentFolderId}' not found`);
+        this.throwIfNotFound(
+          parent,
+          `Folder '${dto.parentFolderId}' not found`,
+        );
       }
 
       const folder = await transaction.folder.create({
@@ -63,7 +71,12 @@ export class FolderRepository extends BaseRepository {
 
   async findById(userId: string, id: string): Promise<Folder> {
     const folder = await this.prisma.folder.findFirst({
-      where: { id, userId, workspace: { ownerUserId: userId, slug: 'personal' }, deletedAt: null },
+      where: {
+        id,
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        deletedAt: null,
+      },
     });
     return this.throwIfNotFound(folder, `Folder '${id}' not found`);
   }
@@ -74,7 +87,11 @@ export class FolderRepository extends BaseRepository {
     take: number,
   ): Promise<Folder[]> {
     return this.prisma.folder.findMany({
-      where: { userId, workspace: { ownerUserId: userId, slug: 'personal' }, deletedAt: { not: null } },
+      where: {
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        deletedAt: { not: null },
+      },
       skip,
       take,
       orderBy: { deletedAt: 'desc' },
@@ -83,14 +100,23 @@ export class FolderRepository extends BaseRepository {
 
   async countTrash(userId: string): Promise<number> {
     return this.prisma.folder.count({
-      where: { userId, workspace: { ownerUserId: userId, slug: 'personal' }, deletedAt: { not: null } },
+      where: {
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        deletedAt: { not: null },
+      },
     });
   }
 
   async restoreDeleted(userId: string, id: string): Promise<Folder> {
     return this.prisma.$transaction(async (transaction) => {
       const deleted = await transaction.folder.findFirst({
-        where: { id, userId, workspace: { ownerUserId: userId, slug: 'personal' }, deletedAt: { not: null } },
+        where: {
+          id,
+          userId,
+          workspace: { ownerUserId: userId, slug: 'personal' },
+          deletedAt: { not: null },
+        },
       });
       const existingDeleted = this.throwIfNotFound(
         deleted,
@@ -140,7 +166,12 @@ export class FolderRepository extends BaseRepository {
       const existing = await this.findOwnedFolder(transaction, userId, id);
       if (dto.parentFolderId) {
         const parent = await transaction.folder.findFirst({
-          where: { id: dto.parentFolderId, userId, workspaceId: existing.workspaceId, deletedAt: null },
+          where: {
+            id: dto.parentFolderId,
+            userId,
+            workspaceId: existing.workspaceId,
+            deletedAt: null,
+          },
           select: { id: true },
         });
         this.throwIfNotFound(parent, `Folder '${dto.parentFolderId}' not found`);
@@ -213,7 +244,13 @@ export class FolderRepository extends BaseRepository {
 
       const parentLookup = this.readParentFolder(
         await transaction.folder.findUnique({
-          where: { id: currentFolderId, userId, workspaceId, workspace: { ownerUserId: userId, slug: 'personal' }, deletedAt: null },
+          where: {
+            id: currentFolderId,
+            userId,
+            workspaceId,
+            workspace: { ownerUserId: userId, slug: 'personal' },
+            deletedAt: null,
+          },
           select: { parentFolderId: true },
         }),
       );
@@ -240,7 +277,12 @@ export class FolderRepository extends BaseRepository {
         where: { id },
         data: { deletedAt: new Date() },
       });
-      await this.enqueue(transaction, id, userId, SearchOutboxOperation.DELETE);
+      await this.enqueue(
+        transaction,
+        id,
+        userId,
+        SearchOutboxOperation.DELETE,
+      );
       return folder;
     });
   }
@@ -250,14 +292,24 @@ export class FolderRepository extends BaseRepository {
     parentFolderId: string,
   ): Promise<Folder[]> {
     return this.prisma.folder.findMany({
-      where: { userId, workspace: { ownerUserId: userId, slug: 'personal' }, parentFolderId, deletedAt: null },
+      where: {
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        parentFolderId,
+        deletedAt: null,
+      },
       orderBy: { sortOrder: 'asc' },
     });
   }
 
   async findRootFolders(userId: string): Promise<Folder[]> {
     return this.prisma.folder.findMany({
-      where: { userId, workspace: { ownerUserId: userId, slug: 'personal' }, parentFolderId: null, deletedAt: null },
+      where: {
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        parentFolderId: null,
+        deletedAt: null,
+      },
       orderBy: { sortOrder: 'asc' },
     });
   }
@@ -281,7 +333,12 @@ export class FolderRepository extends BaseRepository {
     id: string,
   ): Promise<Folder> {
     const folder = await transaction.folder.findFirst({
-      where: { id, userId, workspace: { ownerUserId: userId, slug: 'personal' }, deletedAt: null },
+      where: {
+        id,
+        userId,
+        workspace: { ownerUserId: userId, slug: 'personal' },
+        deletedAt: null,
+      },
     });
     return this.throwIfNotFound(folder, `Folder '${id}' not found`);
   }
