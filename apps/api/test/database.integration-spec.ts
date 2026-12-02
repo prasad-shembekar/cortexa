@@ -80,6 +80,25 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         },
       ],
     });
+
+    await prisma.workspace.createMany({
+      data: [
+        {
+          id: 'integration-workspace-a',
+          ownerUserId: 'integration-user-a',
+          name: 'Personal',
+          slug: 'personal',
+          isDefault: true,
+        },
+        {
+          id: 'integration-workspace-b',
+          ownerUserId: 'integration-user-b',
+          name: 'Personal',
+          slug: 'personal',
+          isDefault: true,
+        },
+      ],
+    });
   });
 
   afterAll(async () => {
@@ -339,6 +358,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       data: {
         id: 'integration-content-a',
         userId: 'integration-user-a',
+        workspaceId: 'integration-workspace-a',
         title: 'Private content',
       },
     });
@@ -353,6 +373,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       data: {
         id: 'integration-folder-b',
         userId: 'integration-user-b',
+        workspaceId: 'integration-workspace-b',
         name: 'B folder',
       },
     });
@@ -360,6 +381,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       data: {
         id: 'integration-content-a',
         userId: 'integration-user-a',
+        workspaceId: 'integration-workspace-a',
         title: 'Private content',
       },
     });
@@ -384,6 +406,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       data: {
         id: 'integration-folder-a',
         userId: 'integration-user-a',
+        workspaceId: 'integration-workspace-a',
         name: 'A folder',
       },
     });
@@ -409,6 +432,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       data: {
         id: 'integration-folder-a',
         userId: 'integration-user-a',
+        workspaceId: 'integration-workspace-a',
         name: 'A folder',
       },
     });
@@ -482,6 +506,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       data: {
         id: 'integration-content-for-attachment',
         userId: 'integration-user-a',
+        workspaceId: 'integration-workspace-a',
         title: 'Attachment parent',
       },
     });
