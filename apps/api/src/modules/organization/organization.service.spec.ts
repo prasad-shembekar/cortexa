@@ -2,8 +2,42 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { OrganizationService } from './organization.service';
 
+type OrganizationPrismaMock = {
+  organizationMember: {
+    findUnique: jest.Mock;
+    findFirst: jest.Mock;
+    count: jest.Mock;
+    update: jest.Mock;
+    delete: jest.Mock;
+  };
+  workspace: {
+    create: jest.Mock;
+    findMany: jest.Mock;
+  };
+  user: {
+    findUnique: jest.Mock;
+  };
+  organizationInvitation: {
+    create: jest.Mock;
+    findUnique: jest.Mock;
+    findFirst: jest.Mock;
+    findMany: jest.Mock;
+    updateMany: jest.Mock;
+  };
+  auditLog: { create: jest.Mock };
+  $transaction: jest.Mock;
+};
+
+type InvitationCreateData = {
+  id: string;
+  email: string;
+  role: string;
+  expiresAt: Date;
+  tokenHash: string;
+};
+
 describe('OrganizationService authorization', () => {
-  const prisma = {
+  const prisma: OrganizationPrismaMock = {
     organizationMember: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
@@ -68,7 +102,7 @@ describe('OrganizationService authorization', () => {
     });
     prisma.user.findUnique.mockResolvedValue(null);
     prisma.organizationInvitation.create.mockImplementation(
-      async ({ data }) => ({
+      ({ data }: { data: InvitationCreateData }) => ({
         id: data.id,
         email: data.email,
         role: data.role,
