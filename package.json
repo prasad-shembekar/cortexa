@@ -44,6 +44,8 @@
       "source-map-js": ">=1.2.2",
       "postcss": ">=8.5.18",
       "deepmerge-ts": ">=8.0.0",
+      "cross-spawn": ">=7.1.1",
+      "effect": ">=3.22.1",
       "mysql2": ">=3.22.0",
       "multer": ">=2.5.0"
     }
