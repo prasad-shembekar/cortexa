@@ -7,6 +7,7 @@ import { ContentType, Visibility } from '@prisma/client';
 describe('ContentRepository folder ownership', () => {
   const transaction = {
     searchOutboxEvent: { create: jest.fn() },
+    workspace: { findFirst: jest.fn().mockResolvedValue({ id: 'workspace-a' }) },
     content: {
       create: jest.fn(),
       findFirst: jest.fn(),
