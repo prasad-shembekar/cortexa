@@ -14,13 +14,21 @@ export class TagRepository extends BaseRepository {
 
   async create(userId: string, id: string, dto: CreateTagDto): Promise<Tag> {
     try {
-      return await this.prisma.tag.create({
-        data: {
-          id,
-          userId,
-          name: dto.name.trim(),
-          color: dto.color,
-        },
+      return await this.prisma.$transaction(async (transaction) => {
+        const workspace = await transaction.workspace.findFirst({
+          where: { ownerUserId: userId, slug: 'personal' },
+          select: { id: true },
+        });
+        this.throwIfNotFound(workspace, 'Personal workspace not found');
+        return transaction.tag.create({
+          data: {
+            id,
+            userId,
+            workspaceId: workspace.id,
+            name: dto.name.trim(),
+            color: dto.color,
+          },
+        });
       });
     } catch (error) {
       if (
