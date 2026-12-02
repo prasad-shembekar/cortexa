@@ -88,10 +88,20 @@ describe('Search outbox OpenSearch outage/recovery integration', () => {
         displayName: 'Outage Integration',
       },
     });
+    await prisma.workspace.create({
+      data: {
+        id: `personal-${userId}`,
+        ownerUserId: userId,
+        name: 'Personal',
+        slug: 'personal',
+        isDefault: true,
+      },
+    });
     await prisma.content.create({
       data: {
         id: contentId,
         userId,
+        workspaceId: `personal-${userId}`,
         title: 'Committed while search is unavailable',
       },
     });
