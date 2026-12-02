@@ -3,6 +3,8 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 
 describe('AuthRepository refresh-token rotation', () => {
   const transaction = {
+    user: { create: jest.fn() },
+    workspace: { create: jest.fn() },
     refreshToken: {
       updateMany: jest.fn(),
       create: jest.fn(),
@@ -28,6 +30,45 @@ describe('AuthRepository refresh-token rotation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     repository = new AuthRepository(prisma as unknown as PrismaService);
+  });
+
+
+  it('creates a private personal workspace in the same transaction as a new user', async () => {
+    const user = {
+      id: 'user-new',
+      email: 'new@example.com',
+      displayName: 'New User',
+      passwordHash: 'hash',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      deletedAt: null,
+      timezone: 'Asia/Kolkata',
+      locale: 'en-IN',
+      theme: 'system',
+      avatarUrl: null,
+      bio: null,
+      emailVerifiedAt: null,
+      lastLoginAt: null,
+    };
+    transaction.user.create.mockResolvedValue(user);
+    transaction.workspace.create.mockResolvedValue({ id: 'personal-user-new' });
+
+    await expect(repository.createUser({
+      id: 'user-new',
+      email: 'new@example.com',
+      displayName: 'New User',
+      passwordHash: 'hash',
+    })).resolves.toBe(user);
+
+    expect(transaction.workspace.create).toHaveBeenCalledWith({
+      data: {
+        id: 'personal-user-new',
+        ownerUserId: 'user-new',
+        name: 'Personal',
+        slug: 'personal',
+        isDefault: true,
+      },
+    });
   });
 
   it('consumes the current token and creates its replacement atomically', async () => {
