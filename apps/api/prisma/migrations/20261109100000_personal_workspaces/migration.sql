@@ -224,7 +224,7 @@ FOR EACH ROW EXECUTE FUNCTION "enforce_content_tag_workspace"();
 -- below the API layer so direct writes and future code paths cannot cross-link
 -- blocks from otherwise isolated content records.
 CREATE OR REPLACE FUNCTION "enforce_block_parent_content"()
-RETURNS trigger AS $
+RETURNS trigger AS $block$
 BEGIN
   IF NEW."parentBlockId" IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM "ContentBlock"
@@ -247,7 +247,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$block$ LANGUAGE plpgsql;
 
 CREATE TRIGGER "ContentBlock_parent_content_guard"
 BEFORE INSERT OR UPDATE OF "parentBlockId", "contentId" ON "ContentBlock"
