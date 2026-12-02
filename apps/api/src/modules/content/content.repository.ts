@@ -142,7 +142,7 @@ export class ContentRepository extends BaseRepository {
 
       if (dto.folderId) {
         const folder = await transaction.folder.findFirst({
-          where: { id: dto.folderId, userId, deletedAt: null },
+          where: { id: dto.folderId, userId, workspaceId: existing.workspaceId, deletedAt: null },
           select: { id: true },
         });
         this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
@@ -203,10 +203,10 @@ export class ContentRepository extends BaseRepository {
     folderId: string | null,
   ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
-      await this.assertContentOwnership(transaction, userId, id);
+      const existing = await this.findOwnedContent(transaction, userId, id);
       if (folderId) {
         const folder = await transaction.folder.findFirst({
-          where: { id: folderId, userId, deletedAt: null },
+          where: { id: folderId, userId, workspaceId: existing.workspaceId, deletedAt: null },
           select: { id: true },
         });
         this.throwIfNotFound(folder, `Folder '${folderId}' not found`);
