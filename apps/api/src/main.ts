@@ -67,8 +67,8 @@ async function bootstrap() {
 
   // Swagger
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('Information OS API')
-    .setDescription('Backend APIs for Information OS')
+    .setTitle('Cortexa API')
+    .setDescription('Backend APIs for Cortexa')
     .setVersion('1.0')
     .build();
 
