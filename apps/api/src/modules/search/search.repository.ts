@@ -89,6 +89,8 @@ interface SemanticSearchRow {
 
 @Injectable()
 export class SearchRepository {
+  // Keep aligned with SearchIndexService; this is a legacy index identifier.
+  // Migrate via an alias/reindex plan before changing the physical index name.
   private readonly indexName = 'information-os';
 
   constructor(
