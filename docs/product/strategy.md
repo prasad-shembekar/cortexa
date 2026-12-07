@@ -1,11 +1,11 @@
-# Information OS — Product Strategy
+# Cortexa — Product Strategy
 
 **Status:** Phase 0 strategic baseline  
 **Last reviewed:** 2026-11-02
 
 ## Executive strategy
 
-Information OS is a cloud-first, proactive information intelligence platform for individuals, professional teams, and enterprise organizations.
+Cortexa is a cloud-first, proactive information intelligence platform for individuals, professional teams, and enterprise organizations.
 
 **Working positioning:** Transform fragmented information into connected, traceable, evolving knowledge — and help people understand what changed, what matters, and what to do next.
 
@@ -100,7 +100,7 @@ Enforce authorization across application APIs, storage, search, embeddings, work
 
 **Primary message:** An evolving intelligence layer for human knowledge.
 
-**Supporting message:** Information OS connects what you know to where it came from, how it changed, which decisions depend on it, and what may need attention.
+**Supporting message:** Cortexa connects what you know to where it came from, how it changed, which decisions depend on it, and what may need attention.
 
 Avoid claims such as “the first,” “the only,” “fully autonomous,” “always correct,” or “unique” unless supported by independent evidence.
 
