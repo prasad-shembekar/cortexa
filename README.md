@@ -36,6 +36,14 @@ Organization membership does not grant access to another user's existing persona
 
 ## Architecture
 
+### High-level conceptual architecture
+
+![Cortexa architecture overview](docs/cortexa-architecture.svg)
+
+The diagram illustrates the intended layered architecture and data flow. Some components represent planned or evolving capabilities; refer to the implemented foundations and technology stack below for the current implementation status.
+
+### Current implementation architecture
+
 ```text
 Next.js Web
     │
