@@ -12,7 +12,7 @@ $taskkill /PID 24296 /F - killing process with process id
 $tree generated /F - shows tree directory structure
 
 - run SQL
-  $docker exec -it information-os-postgres psql -U informationos -d information_os
+  $docker exec -it cortexa-postgres psql -U informationos -d information_os
 
 pnpm prisma format
 pnpm prisma validate
