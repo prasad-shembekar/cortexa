@@ -29,9 +29,7 @@ OpenSearch data can be rebuilt from PostgreSQL when necessary.
 
 Search Index
 
-The current search index is:
-
-information-os
+The current physical search index is `information-os`. This is a legacy infrastructure identifier retained to preserve existing indexed documents; changing it requires an alias/reindex migration.
 
 The index contains searchable representations of multiple entity types.
 
