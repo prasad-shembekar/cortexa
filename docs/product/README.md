@@ -1,6 +1,6 @@
-# Information OS — Product Strategy & Architecture
+# Cortexa — Product Strategy & Architecture
 
-This directory contains the Phase 0 strategic baseline for the cloud-first, proactive Information OS platform.
+This directory contains the Phase 0 strategic baseline for the cloud-first, proactive Cortexa platform.
 
 ## Documents
 
