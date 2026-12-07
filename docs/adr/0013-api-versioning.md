@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Information OS will expose versioned REST APIs to avoid breaking clients in future releases.
+Cortexa will expose versioned REST APIs to avoid breaking clients in future releases.
 
 ---
 
