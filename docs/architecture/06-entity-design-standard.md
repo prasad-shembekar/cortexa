@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document defines the standard blueprint followed by every database entity in Information OS.
+This document defines the standard blueprint followed by every database entity in Cortexa.
 
 Consistency across entities improves readability, maintainability, scalability and developer experience.
 
