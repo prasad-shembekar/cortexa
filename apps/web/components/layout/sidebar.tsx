@@ -189,7 +189,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           <button
             type="button"
             onClick={() => navigate("/")}
-            aria-label="Go to Information OS home"
+            aria-label="Go to Cortexa home"
             className="flex min-w-0 items-center gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             <div aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-[var(--foreground)]">
@@ -198,7 +198,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               </div>
             </div>
             <div className="min-w-0">
-              <div className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">Information OS</div>
+              <div className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">Cortexa</div>
               <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">Personal knowledge system</div>
             </div>
           </button>
