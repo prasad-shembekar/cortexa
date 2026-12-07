@@ -10,7 +10,7 @@ It stores structured data, enforces relationships, supports transactions, and gu
 
 # Why are we using PostgreSQL?
 
-Information OS requires:
+Cortexa requires:
 
 - Transactions
 - Relational data
@@ -82,7 +82,7 @@ Many Files
 
 MongoDB is excellent for document-oriented workloads.
 
-However, Information OS requires:
+However, Cortexa requires:
 
 - Strong relationships
 - Transactions
@@ -113,4 +113,4 @@ PostgreSQL will power:
 - Supports ACID transactions.
 - Excellent for production workloads.
 - Mature ecosystem.
-- Ideal for Information OS.
+- Ideal for Cortexa.
