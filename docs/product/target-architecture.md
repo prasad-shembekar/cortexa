@@ -1,4 +1,4 @@
-# Information OS — Target Architecture
+# Cortexa — Target Architecture
 
 **Status:** Target design; not a claim of implemented capability  
 **Last reviewed:** 2026-11-02  
@@ -148,7 +148,7 @@ A personal account should use a personal tenant/workspace rather than bypassing 
 
 Represent both:
 - **Valid time:** when information is considered true in the modeled world.
-- **Recorded time:** when Information OS learned or stored the information.
+- **Recorded time:** when Cortexa learned or stored the information.
 
 For example, a policy may become effective on 1 January but only be uploaded on 10 January. These timestamps must not be conflated.
 
