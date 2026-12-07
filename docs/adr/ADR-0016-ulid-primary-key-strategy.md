@@ -14,13 +14,13 @@ Accepted
 
 # Authors
 
-Information OS Engineering Team
+Cortexa Engineering Team
 
 ---
 
 # Context
 
-Every persistent entity within Information OS requires a globally unique identifier.
+Every persistent entity within Cortexa requires a globally unique identifier.
 
 The identifier strategy affects:
 
@@ -34,7 +34,7 @@ The identifier strategy affects:
 
 Historically, applications commonly use auto-increment integers, UUIDs, or CUIDs.
 
-As Information OS is intended to become a production-grade SaaS platform, the identifier strategy should support long-term scalability while remaining database-independent.
+As Cortexa is intended to become a production-grade SaaS platform, the identifier strategy should support long-term scalability while remaining database-independent.
 
 ---
 
@@ -173,7 +173,7 @@ Accepted.
 
 # Decision
 
-Information OS will standardize on **ULID** as the primary identifier format for all aggregate roots and entities.
+Cortexa will standardize on **ULID** as the primary identifier format for all aggregate roots and entities.
 
 Identifiers will be generated at the application layer rather than by the database.
 
@@ -281,7 +281,7 @@ Mitigation:
 
 # Alternatives
 
-Future versions of Information OS may evaluate:
+Future versions of Cortexa may evaluate:
 
 - KSUID
 - Snowflake IDs
@@ -295,7 +295,7 @@ Migration should occur only through a dedicated ADR and only if measurable benef
 
 Accepted.
 
-ULID becomes the standard identifier strategy across the Information OS platform.
+ULID becomes the standard identifier strategy across the Cortexa platform.
 
 ---
 
@@ -304,4 +304,4 @@ ULID becomes the standard identifier strategy across the Information OS platform
 - ULID Specification
 - Domain-Driven Design (Eric Evans)
 - Designing Data-Intensive Applications (Martin Kleppmann)
-- Architecture Principles - Information OS
+- Architecture Principles - Cortexa
