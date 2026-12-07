@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Information OS requires a modern ORM with strong TypeScript support, schema versioning, and reliable migrations.
+Cortexa requires a modern ORM with strong TypeScript support, schema versioning, and reliable migrations.
 
 ---
 
@@ -51,4 +51,4 @@ Negative
 - Drizzle ORM
 - Raw SQL
 
-Prisma was selected because it provides the best balance of developer productivity, maintainability, and type safety for Information OS.
+Prisma was selected because it provides the best balance of developer productivity, maintainability, and type safety for Cortexa.
