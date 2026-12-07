@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document defines the major business events that occur inside Information OS.
+This document defines the major business events that occur inside Cortexa.
 
 Events describe what happens in the business, not how the database is implemented.
 
