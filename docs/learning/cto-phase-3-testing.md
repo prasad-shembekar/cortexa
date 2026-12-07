@@ -52,7 +52,7 @@ For every proposed test layer, explain:
 - What failures should block a release?
 - What is the smallest effective quality gate for this product stage?
 
-## Practical exercises in Information OS
+## Practical exercises in Cortexa
 
 - Replace placeholder E2E coverage with HTTP-level health contract tests.
 - Apply the checked-in migrations to disposable PostgreSQL in CI.
