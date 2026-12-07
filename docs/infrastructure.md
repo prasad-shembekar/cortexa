@@ -41,7 +41,7 @@ Port
 
 Database
 
-information_os
+`information_os` (legacy local database identifier retained for existing developer environments; it is not the Cortexa product name).
 
 Volume
 
