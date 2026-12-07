@@ -2,7 +2,7 @@
 
 ## Goal
 
-Refactor the Information OS backend into an enterprise-ready architecture by introducing layered architecture, global infrastructure components, and standardized API behavior.
+Refactor the Cortexa backend into an enterprise-ready architecture by introducing layered architecture, global infrastructure components, and standardized API behavior.
 
 ---
 
