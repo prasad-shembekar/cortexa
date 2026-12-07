@@ -371,7 +371,7 @@ If the OpenSearch index is lost or corrupted, it must be possible to rebuild it 
 
 Index Rebuild
 
-Information OS provides a search-index rebuild capability.
+Cortexa provides a search-index rebuild capability.
 
 The purpose is to recover or recreate the OpenSearch index from the primary database.
 
@@ -456,7 +456,7 @@ Elasticsearch
 
 Elasticsearch provides similar search capabilities.
 
-OpenSearch was selected as the search engine for Information OS.
+OpenSearch was selected as the search engine for Cortexa.
 
 Consequences
 Positive
@@ -604,7 +604,7 @@ Operational Verification
 
 The OpenSearch cluster used by the project has been verified as available.
 
-The current Information OS index is:
+The current Cortexa index is:
 
 information-os
 
@@ -612,11 +612,11 @@ The index health has been verified as:
 
 green
 
-The index is capable of storing searchable Information OS entities.
+The index is capable of storing searchable Cortexa entities.
 
 Decision Summary
 
-Information OS uses:
+Cortexa uses:
 
 PostgreSQL
 =
@@ -645,4 +645,4 @@ The application architecture is:
         │ Source of Truth │     │  Search Index   │
         └─────────────────┘     └─────────────────┘
 
-This decision is accepted for the Information OS MVP
+This decision is accepted for the Cortexa MVP
