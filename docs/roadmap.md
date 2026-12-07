@@ -1,4 +1,4 @@
-# Information OS — Complete SaaS Product & Engineering Roadmap
+# Cortexa — Complete SaaS Product & Engineering Roadmap
 
 > **Product direction:** Complete AI-native knowledge SaaS. MVP is not the final destination.
 > **Delivery model:** Two consolidated implementation PRs: (1) Complete SaaS Platform, (2) Production Deployment & Enterprise Readiness.
@@ -6,7 +6,7 @@
 
 ## 1. Product vision
 
-Information OS turns scattered digital information into structured, connected, searchable, understandable and actionable knowledge for individuals and teams.
+Cortexa turns scattered digital information into structured, connected, searchable, understandable and actionable knowledge for individuals and teams.
 
 The platform lifecycle is:
 
@@ -200,7 +200,7 @@ The existence of these foundations does not mean every production operating path
 
 ## 6. Definition of production-ready
 
-Information OS may be called production-ready only when:
+Cortexa may be called production-ready only when:
 
 1. All selected product capabilities are implemented end-to-end or explicitly removed from the release scope with a documented decision.
 2. Personal and organization data are isolated and tested across APIs, search, vectors, files and background jobs.
