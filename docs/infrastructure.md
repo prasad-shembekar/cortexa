@@ -33,7 +33,7 @@ Version
 
 Container
 
-information-os-postgres
+cortexa-postgres
 
 Port
 
@@ -98,7 +98,7 @@ docker ps
 View Logs
 
 ```bash
-docker logs information-os-postgres
+docker logs cortexa-postgres
 ```
 
 ---
