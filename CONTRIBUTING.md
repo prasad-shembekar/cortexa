@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for contributing to Information OS. This guide defines the minimum workflow for safe, reviewable changes.
+Thank you for contributing to Cortexa. This guide defines the minimum workflow for safe, reviewable changes.
 
 ## Before changing code
 
