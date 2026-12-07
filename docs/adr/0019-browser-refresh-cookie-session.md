@@ -2,7 +2,7 @@
 
 - **Status:** Proposed; pending CI and integration verification
 - **Date:** 2026-11-02
-- **Decision owners:** Information OS engineering
+- **Decision owners:** Cortexa engineering
 
 ## Context
 
