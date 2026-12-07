@@ -25,7 +25,8 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import type { JwtPayload } from './interfaces/jwt-payload.interface';
 
-const REFRESH_COOKIE_NAME = 'information_os_refresh';
+const REFRESH_COOKIE_NAME = 'cortexa_refresh';
+const LEGACY_REFRESH_COOKIE_NAME = 'information_os_refresh';
 const DEFAULT_REFRESH_COOKIE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 
 @ApiTags('Authentication')
@@ -153,16 +154,19 @@ export class AuthController {
       return null;
     }
 
-    const cookie = cookieHeader
-      .split(';')
-      .map((value) => value.trim())
-      .find((value) => value.startsWith(`${REFRESH_COOKIE_NAME}=`));
+    const cookies = cookieHeader.split(';').map((value) => value.trim());
+    const cookie =
+      cookies.find((value) => value.startsWith(`${REFRESH_COOKIE_NAME}=`)) ??
+      cookies.find((value) => value.startsWith(`${LEGACY_REFRESH_COOKIE_NAME}=`));
 
     if (!cookie) {
       return null;
     }
 
-    const value = cookie.slice(REFRESH_COOKIE_NAME.length + 1);
+    const cookieName = cookie.startsWith(`${REFRESH_COOKIE_NAME}=`)
+      ? REFRESH_COOKIE_NAME
+      : LEGACY_REFRESH_COOKIE_NAME;
+    const value = cookie.slice(cookieName.length + 1);
 
     try {
       return decodeURIComponent(value);
@@ -201,11 +205,14 @@ export class AuthController {
   }
 
   private clearRefreshCookie(response: Response): void {
-    response.clearCookie(REFRESH_COOKIE_NAME, {
+    const options = {
       httpOnly: true,
       secure: this.configService.get<string>('NODE_ENV') === 'production',
-      sameSite: 'strict',
+      sameSite: 'strict' as const,
       path: '/v1/auth',
-    });
+    };
+
+    response.clearCookie(REFRESH_COOKIE_NAME, options);
+    response.clearCookie(LEGACY_REFRESH_COOKIE_NAME, options);
   }
 }
