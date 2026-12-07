@@ -21,6 +21,8 @@ function isNotFoundError(error: unknown): boolean {
 
 @Injectable()
 export class SearchIndexService implements OnModuleInit {
+  // Legacy index name retained to preserve existing OpenSearch documents.
+  // Rename only through an alias/reindex migration to avoid orphaning indexed data.
   private readonly indexName = 'information-os';
 
   constructor(
