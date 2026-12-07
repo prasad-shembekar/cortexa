@@ -18,16 +18,16 @@ The repository does not currently define a production backup provider or retenti
 For a PostgreSQL environment with approved credentials, use the platform's managed backup facility or an encrypted logical backup. Example operator commands:
 
 ```bash
-pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > information-os.dump
-pg_restore --list information-os.dump
+pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > cortexa.dump
+pg_restore --list cortexa.dump
 ```
 
 A restore drill must use an isolated, disposable database:
 
 ```bash
-createdb information_os_restore_drill
+createdb cortexa_restore_drill
 pg_restore --clean --if-exists --no-owner \
-  --dbname=information_os_restore_drill information-os.dump
+  --dbname=cortexa_restore_drill cortexa.dump
 ```
 
 After restore:
