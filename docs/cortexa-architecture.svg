@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Cortexa architecture overview</title>
+  <desc id="desc">Layered architecture showing the client, gateway, services, AI and data layers with a downward data flow.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111214"/><stop offset="1" stop-color="#17191d"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6" fill="none" stroke="#4779ef" stroke-width="1.2"/>
+    </marker>
+    <style>
+      .meta{font:14px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:3px;fill:#8b8e98}
+      .layer{font:13px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:2px;fill:#777b86}
+      .gateway{fill:#5485ff}
+      .node{fill:#191b20;stroke:#4a4d56;stroke-width:1.5}
+      .active{fill:#171d2c;stroke:#416bd1;stroke-width:1.7}
+      .label{font:16px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#c6c8d0}
+      .activeLabel{font:16px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#6390ff}
+      .flow{stroke:#4779ef;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .mutedFlow{stroke:#555963;stroke-width:1.7;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1200" height="720" rx="22" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="718" rx="21" fill="none" stroke="#292c33"/>
+  <text x="38" y="48" class="meta">CORTEXA · PRIVATE NETWORK</text>
+  <text x="1160" y="48" class="meta" text-anchor="end">DATA FLOW ↓</text>
+  <rect x="300" y="88" width="690" height="555" rx="16" fill="none" stroke="#292c33" stroke-dasharray="5 7"/>
+  <text x="215" y="145" class="layer" text-anchor="end">CLIENT</text>
+  <text x="215" y="257" class="layer gateway" text-anchor="end">GATEWAY</text>
+  <text x="215" y="375" class="layer" text-anchor="end">SERVICES</text>
+  <text x="215" y="493" class="layer" text-anchor="end">AI</text>
+  <text x="215" y="610" class="layer" text-anchor="end">DATA</text>
+
+  <g>
+    <rect class="node" x="405" y="105" width="120" height="48" rx="10"/><text class="label" x="465" y="135" text-anchor="middle">Next.js</text>
+    <rect class="node" x="540" y="105" width="105" height="48" rx="10"/><text class="label" x="592" y="135" text-anchor="middle">React</text>
+    <rect class="node" x="660" y="105" width="130" height="48" rx="10"/><text class="label" x="725" y="135" text-anchor="middle">TypeScript</text>
+    <rect class="node" x="805" y="105" width="135" height="48" rx="10"/><text class="label" x="872" y="135" text-anchor="middle">shadcn/ui</text>
+  </g>
+  <path class="flow" d="M725 153 V214"/>
+  <g>
+    <rect class="active" x="470" y="218" width="145" height="48" rx="10"/><text class="activeLabel" x="542" y="248" text-anchor="middle">API Gateway</text>
+    <rect class="active" x="630" y="218" width="105" height="48" rx="10"/><text class="activeLabel" x="682" y="248" text-anchor="middle">NestJS</text>
+    <rect class="active" x="750" y="218" width="90" height="48" rx="10"/><text class="activeLabel" x="795" y="248" text-anchor="middle">Auth</text>
+  </g>
+  <path class="flow" d="M682 266 V330"/>
+  <g>
+    <rect class="node" x="315" y="334" width="125" height="48" rx="10"/><text class="label" x="377" y="364" text-anchor="middle">Workspace</text>
+    <rect class="node" x="455" y="334" width="125" height="48" rx="10"/><text class="label" x="517" y="364" text-anchor="middle">Documents</text>
+    <rect class="node" x="595" y="334" width="95" height="48" rx="10"/><text class="label" x="642" y="364" text-anchor="middle">Search</text>
+    <rect class="node" x="705" y="334" width="105" height="48" rx="10"/><text class="label" x="757" y="364" text-anchor="middle">Memory</text>
+    <rect class="node" x="825" y="334" width="145" height="48" rx="10"/><text class="label" x="897" y="364" text-anchor="middle">Workflow Engine</text>
+  </g>
+  <path class="mutedFlow" d="M642 382 V447"/>
+  <g>
+    <rect class="node" x="410" y="451" width="100" height="48" rx="10"/><text class="label" x="460" y="481" text-anchor="middle">OpenAI</text>
+    <rect class="node" x="525" y="451" width="125" height="48" rx="10"/><text class="label" x="587" y="481" text-anchor="middle">LangGraph</text>
+    <rect class="node" x="665" y="451" width="115" height="48" rx="10"/><text class="label" x="722" y="481" text-anchor="middle">pgvector</text>
+    <rect class="node" x="795" y="451" width="100" height="48" rx="10"/><text class="label" x="845" y="481" text-anchor="middle">RAG</text>
+  </g>
+  <path class="mutedFlow" d="M642 499 V565"/>
+  <g>
+    <rect class="node" x="475" y="569" width="135" height="48" rx="10"/><text class="label" x="542" y="599" text-anchor="middle">PostgreSQL</text>
+    <rect class="node" x="625" y="569" width="95" height="48" rx="10"/><text class="label" x="672" y="599" text-anchor="middle">Redis</text>
+    <rect class="node" x="735" y="569" width="105" height="48" rx="10"/><text class="label" x="787" y="599" text-anchor="middle">AWS S3</text>
+  </g>
+</svg>
