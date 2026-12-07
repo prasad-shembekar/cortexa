@@ -14,7 +14,7 @@ It consists of:
 
 # Why are we using Prisma?
 
-Information OS requires:
+Cortexa requires:
 
 - Type safety
 - Database migrations
@@ -146,7 +146,7 @@ Think of migrations as Git for the database schema.
 
 ---
 
-# Prisma in Information OS
+# Prisma in Cortexa
 
 Prisma will manage:
 
@@ -282,7 +282,7 @@ This is useful for complex or highly optimized queries.
 
 Prisma provides a modern, type-safe approach to working with relational databases. By combining schema-first modeling, automated migrations, and a generated TypeScript client, Prisma enables developers to evolve database schemas safely while maintaining excellent productivity and code quality.
 
-# Information OS Learnings
+# Cortexa Learnings
 
 ## Prisma 7 Changes
 
