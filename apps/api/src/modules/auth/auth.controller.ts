@@ -26,6 +26,7 @@ import { CurrentUser } from './decorators/current-user.decorator';
 import type { JwtPayload } from './interfaces/jwt-payload.interface';
 
 const REFRESH_COOKIE_NAME = 'cortexa_refresh';
+// Continue accepting the previous cookie name so active sessions survive the rename.
 const LEGACY_REFRESH_COOKIE_NAME = 'information_os_refresh';
 const DEFAULT_REFRESH_COOKIE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 
