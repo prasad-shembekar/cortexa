@@ -250,9 +250,9 @@ This keeps entity-specific indexing logic inside the search indexing layer rathe
 
 9. Search Index Ownership
 
-The application uses the following OpenSearch index:
+The application uses the following physical OpenSearch index:
 
-information-os
+`information-os` (legacy infrastructure identifier retained to preserve existing indexed documents; change only through an alias/reindex migration).
 
 The index contains searchable representations of multiple entity types.
 
