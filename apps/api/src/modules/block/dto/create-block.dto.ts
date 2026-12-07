@@ -43,7 +43,7 @@ export class CreateBlockDto {
 
   @ApiProperty({
     example: {
-      text: 'Hello Information OS',
+      text: 'Hello Cortexa',
     },
     description: 'Block data payload',
   })
