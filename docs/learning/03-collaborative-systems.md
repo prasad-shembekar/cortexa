@@ -220,7 +220,7 @@ Use durable updates/snapshots and a reconnect synchronization protocol. Design c
 
 ## 12. Technology choices to evaluate
 
-Potential ecosystem for Information OS:
+Potential ecosystem for Cortexa:
 
 | Component | Candidate | Role |
 |---|---|---|
