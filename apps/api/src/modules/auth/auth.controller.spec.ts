@@ -55,7 +55,7 @@ describe('AuthController secure refresh cookie', () => {
     ).resolves.toEqual({ accessToken: 'short-lived-access' });
 
     expect(response.cookie).toHaveBeenCalledWith(
-      'information_os_refresh',
+      'cortexa_refresh',
       'long-lived-refresh',
       expect.objectContaining({
         httpOnly: true,
@@ -89,7 +89,7 @@ describe('AuthController secure refresh cookie', () => {
       controller.refresh(
         request({
           origin: 'https://app.example.com',
-          cookie: 'other=value; information_os_refresh=old-refresh',
+          cookie: 'other=value; cortexa_refresh=old-refresh',
         }),
         responseObject(),
       ),
@@ -99,7 +99,7 @@ describe('AuthController secure refresh cookie', () => {
       refreshToken: 'old-refresh',
     });
     expect(response.cookie).toHaveBeenCalledWith(
-      'information_os_refresh',
+      'cortexa_refresh',
       'next-refresh',
       expect.objectContaining({ httpOnly: true, sameSite: 'strict' }),
     );
@@ -112,20 +112,46 @@ describe('AuthController secure refresh cookie', () => {
       controller.refresh(
         request({
           origin: 'https://app.example.com',
-          cookie: 'information_os_refresh=expired-token',
+          cookie: 'cortexa_refresh=expired-token',
         }),
         responseObject(),
       ),
     ).rejects.toThrow(UnauthorizedException);
 
     expect(response.clearCookie).toHaveBeenCalledWith(
-      'information_os_refresh',
+      'cortexa_refresh',
       expect.objectContaining({
         httpOnly: true,
         secure: true,
         sameSite: 'strict',
         path: '/v1/auth',
       }),
+    );
+  });
+
+  it('accepts the legacy refresh cookie during the branding transition', async () => {
+    authService.refresh.mockResolvedValue({
+      accessToken: 'legacy-next-access',
+      refreshToken: 'legacy-next-refresh',
+    });
+
+    await expect(
+      controller.refresh(
+        request({
+          origin: 'https://app.example.com',
+          cookie: 'information_os_refresh=legacy-refresh',
+        }),
+        responseObject(),
+      ),
+    ).resolves.toEqual({ accessToken: 'legacy-next-access' });
+
+    expect(authService.refresh).toHaveBeenCalledWith({
+      refreshToken: 'legacy-refresh',
+    });
+    expect(response.cookie).toHaveBeenCalledWith(
+      'cortexa_refresh',
+      'legacy-next-refresh',
+      expect.objectContaining({ httpOnly: true, sameSite: 'strict' }),
     );
   });
 
