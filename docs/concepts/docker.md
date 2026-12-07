@@ -10,7 +10,7 @@ Docker packages applications and their dependencies into isolated containers, en
 
 ---
 
-# Why are we using Docker in Information OS?
+# Why are we using Docker in Cortexa?
 
 Docker is used to manage infrastructure.
 
@@ -194,7 +194,7 @@ Docker guarantees identical infrastructure for every developer.
 
 ---
 
-# Information OS Architecture
+# Cortexa Architecture
 
 ```
 Browser

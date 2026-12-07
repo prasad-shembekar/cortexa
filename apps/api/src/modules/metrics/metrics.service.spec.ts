@@ -47,7 +47,7 @@ describe('MetricsService search outbox metrics', () => {
     const metrics = await service.getMetrics();
 
     expect(metrics).toContain(
-      'search_outbox_oldest_pending_age_seconds{service="information-os-api"} 0',
+      'search_outbox_oldest_pending_age_seconds{service="cortexa-api"} 0',
     );
   });
 });

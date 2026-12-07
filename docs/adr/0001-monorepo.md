@@ -10,7 +10,7 @@ Accepted
 
 ## Context
 
-Information OS consists of multiple applications and shared packages.
+Cortexa consists of multiple applications and shared packages.
 
 Expected applications include:
 

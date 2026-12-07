@@ -10,7 +10,7 @@ Accepted
 
 ## Context
 
-Information OS depends on infrastructure services such as PostgreSQL.
+Cortexa depends on infrastructure services such as PostgreSQL.
 
 Manual installation leads to inconsistent developer environments.
 

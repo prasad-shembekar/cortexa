@@ -1,11 +1,11 @@
-# Information OS — USP Validation Framework
+# Cortexa — USP Validation Framework
 
 **Status:** Hypothesis and experiment plan  
 **Last reviewed:** 2026-11-02
 
 ## Objective
 
-Determine whether Information OS solves a frequent, expensive, underserved customer problem and whether the proposed differentiation is measurably better than existing alternatives. A capability is not a USP merely because it is technically interesting or implementable.
+Determine whether Cortexa solves a frequent, expensive, underserved customer problem and whether the proposed differentiation is measurably better than existing alternatives. A capability is not a USP merely because it is technically interesting or implementable.
 
 ## Primary hypotheses
 

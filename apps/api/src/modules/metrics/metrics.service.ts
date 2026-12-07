@@ -47,7 +47,7 @@ export class MetricsService implements OnModuleInit {
 
   onModuleInit(): void {
     this.registry.setDefaultLabels({
-      service: 'information-os-api',
+      service: 'cortexa-api',
     });
   }
 

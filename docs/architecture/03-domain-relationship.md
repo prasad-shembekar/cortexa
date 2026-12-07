@@ -89,7 +89,7 @@ The Content entity should rarely require modification.
 
 # Database Philosophy
 
-Information OS follows a composition-first architecture.
+Cortexa follows a composition-first architecture.
 
 Instead of adding new columns to Content,
 

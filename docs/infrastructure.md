@@ -2,7 +2,7 @@
 
 ## Overview
 
-Information OS infrastructure is containerized using Docker.
+Cortexa infrastructure is containerized using Docker.
 
 Infrastructure is defined as code to ensure every developer runs an identical environment.
 
@@ -33,7 +33,7 @@ Version
 
 Container
 
-information-os-postgres
+cortexa-postgres
 
 Port
 
@@ -41,7 +41,7 @@ Port
 
 Database
 
-information_os
+`information_os` (legacy local database identifier retained for existing developer environments; it is not the Cortexa product name).
 
 Volume
 
@@ -98,7 +98,7 @@ docker ps
 View Logs
 
 ```bash
-docker logs information-os-postgres
+docker logs cortexa-postgres
 ```
 
 ---

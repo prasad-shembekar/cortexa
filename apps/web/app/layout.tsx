@@ -5,8 +5,8 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth/auth-context";
 
 export const metadata: Metadata = {
-  title: "Information OS",
-  description: "Personal knowledge system",
+  title: "Cortexa",
+  description: "Your AI-powered personal knowledge workspace",
 };
 
 export default function RootLayout({

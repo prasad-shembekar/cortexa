@@ -14,7 +14,7 @@ export default function RegisterPage() {
               </span>
 
               <span className="text-[13px] font-semibold tracking-[-0.02em]">
-                Information OS
+                Cortexa
               </span>
             </Link>
 
@@ -41,7 +41,7 @@ export default function RegisterPage() {
                 </span>
 
                 <span className="text-[13px] font-semibold tracking-[-0.02em]">
-                  Information OS
+                  Cortexa
                 </span>
               </Link>
             </div>

@@ -1,4 +1,4 @@
-# Information OS — Competitive Landscape
+# Cortexa — Competitive Landscape
 
 **Status:** Preliminary desk-research baseline  
 **Last reviewed:** 2026-11-02
@@ -7,11 +7,11 @@ This is not a hands-on benchmark or complete procurement/security assessment. Pr
 
 ## Competitive framing
 
-Information OS intersects four markets: personal knowledge management; collaborative workspaces and documentation; enterprise knowledge discovery and governance; AI research and reasoning.
+Cortexa intersects four markets: personal knowledge management; collaborative workspaces and documentation; enterprise knowledge discovery and governance; AI research and reasoning.
 
 ## Competitor matrix
 
-| Product | Primary category | Publicly positioned strength | Information OS learning/opportunity |
+| Product | Primary category | Publicly positioned strength | Cortexa learning/opportunity |
 |---|---|---|---|
 | Obsidian | Individual / PKM | Local Markdown notes, backlinks, graph, plugins | Cloud-managed provenance and change impact across more than notes |
 | Logseq | Individual / PKM | Outliner and linked notes / graph | Evidence lineage and proactive cross-source context |
@@ -78,7 +78,7 @@ Sources:
 
 ## Strategic differentiation matrix
 
-| Capability | Competitive status | Information OS emphasis |
+| Capability | Competitive status | Cortexa emphasis |
 |---|---|---|
 | Notes and document capture | Mature / crowded | Do not compete on capture alone |
 | Semantic search and RAG | Mature / crowded | Evidence and version-aware retrieval |
@@ -95,7 +95,7 @@ Sources:
 
 The strongest hypothesis is not “we have AI,” “we have a knowledge graph,” or “we detect stale docs.”
 
-**Information OS maintains traceable, version-aware relationships between source information, claims, evidence, decisions, and outcomes — then proactively identifies when new information may change what users should believe or do.**
+**Cortexa maintains traceable, version-aware relationships between source information, claims, evidence, decisions, and outcomes — then proactively identifies when new information may change what users should believe or do.**
 
 This is only defensible if customer experiments show users need the workflow, current products do not solve it adequately for the target use case, and our system delivers measurable accuracy at acceptable cost.
 

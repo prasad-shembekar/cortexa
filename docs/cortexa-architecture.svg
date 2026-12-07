@@ -22,7 +22,7 @@
   </defs>
   <rect width="1200" height="720" rx="22" fill="url(#bg)"/>
   <rect x="1" y="1" width="1198" height="718" rx="21" fill="none" stroke="#292c33"/>
-  <text x="38" y="48" class="meta">CORTEXA · PRIVATE NETWORK</text>
+  <text x="38" y="48" class="meta">CORTEXA · SYSTEM ARCHITECTURE</text>
   <text x="1160" y="48" class="meta" text-anchor="end">DATA FLOW ↓</text>
   <rect x="300" y="88" width="690" height="555" rx="16" fill="none" stroke="#292c33" stroke-dasharray="5 7"/>
   <text x="215" y="145" class="layer" text-anchor="end">CLIENT</text>

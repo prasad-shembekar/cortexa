@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Information OS requires secure authentication to support multi-user access.
+Cortexa requires secure authentication to support multi-user access.
 
 ---
 

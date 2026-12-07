@@ -10,7 +10,7 @@
 
 # 1. Context
 
-Information OS uses PostgreSQL as the primary transactional database and OpenSearch as the search engine.
+Cortexa uses PostgreSQL as the primary transactional database and OpenSearch as the search engine.
 
 PostgreSQL is responsible for storing the authoritative state of application entities such as:
 
@@ -250,9 +250,9 @@ This keeps entity-specific indexing logic inside the search indexing layer rathe
 
 9. Search Index Ownership
 
-The application uses the following OpenSearch index:
+The application uses the following physical OpenSearch index:
 
-information-os
+`information-os` (legacy infrastructure identifier retained to preserve existing indexed documents; change only through an alias/reindex migration).
 
 The index contains searchable representations of multiple entity types.
 
@@ -407,7 +407,7 @@ The current synchronous indexing approach is therefore considered appropriate fo
 
 15. Future Evolution
 
-As Information OS grows, search synchronization may evolve toward asynchronous processing.
+As Cortexa grows, search synchronization may evolve toward asynchronous processing.
 
 A possible future architecture is:
 
@@ -602,7 +602,7 @@ These trade-offs are accepted for the current MVP.
 
 23. Decision Summary
 
-Information OS uses the following synchronization strategy:
+Cortexa uses the following synchronization strategy:
 
                  ┌────────────────────┐
                  │     Application    │

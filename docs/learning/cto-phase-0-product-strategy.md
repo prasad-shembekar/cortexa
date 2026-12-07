@@ -1,6 +1,6 @@
 # Phase 0 — Product Strategy & Architecture: CTO Learning Guide
 
-This guide teaches the reasoning behind the Information OS product and architecture decisions. It is educational material; it does not assert that the target design is implemented.
+This guide teaches the reasoning behind the Cortexa product and architecture decisions. It is educational material; it does not assert that the target design is implemented.
 
 ## Learning outcomes
 
@@ -35,7 +35,7 @@ Read the competitive landscape. For each competitor, separate:
 - Your inference.
 - Unknown capability requiring hands-on testing.
 
-**Checkpoint 2:** Why must we not claim that Information OS uniquely detects stale knowledge?
+**Checkpoint 2:** Why must we not claim that Cortexa uniquely detects stale knowledge?
 
 Expected reasoning: Guru and Slite publicly describe automated verification and stale-content maintenance. The differentiation must be validated at the workflow and outcome level.
 
@@ -61,7 +61,7 @@ Expected reasoning: user ownership supports personal isolation, but collaboratio
 Understand valid time and recorded time.
 
 - Valid time: when the modeled fact is true in the real world.
-- Recorded time: when Information OS learned or stored it.
+- Recorded time: when Cortexa learned or stored it.
 
 **Checkpoint 4:** A policy becomes effective on 1 January but is uploaded on 10 January. Why must both dates be stored?
 

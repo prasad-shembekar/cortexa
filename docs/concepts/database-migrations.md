@@ -251,9 +251,9 @@ Migration history should remain immutable.
 
 ---
 
-# Information OS Usage
+# Cortexa Usage
 
-Information OS uses Prisma Migrate to manage all database schema changes.
+Cortexa uses Prisma Migrate to manage all database schema changes.
 
 Every structural database change will:
 

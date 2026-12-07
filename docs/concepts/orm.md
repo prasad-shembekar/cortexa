@@ -122,9 +122,9 @@ One of the oldest JavaScript ORMs.
 
 ---
 
-# ORM in Information OS
+# ORM in Cortexa
 
-Information OS uses Prisma.
+Cortexa uses Prisma.
 
 Reasons:
 

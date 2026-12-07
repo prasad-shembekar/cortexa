@@ -1,4 +1,4 @@
-# Information OS Vision
+# Cortexa Vision
 
 ## Mission
 
@@ -18,4 +18,4 @@ Build a platform that helps individuals and teams organize information effortles
 
 ## Long-Term Vision
 
-Information OS will become a platform where users can collect, organize, search, understand, and automate their digital information from multiple sources.
+Cortexa will become a platform where users can collect, organize, search, understand, and automate their digital information from multiple sources.

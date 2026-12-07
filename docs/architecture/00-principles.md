@@ -1,6 +1,6 @@
-# Information OS Engineering Principles
+# Cortexa Engineering Principles
 
-This document defines the engineering principles that guide every architectural and implementation decision in Information OS.
+This document defines the engineering principles that guide every architectural and implementation decision in Cortexa.
 
 These principles take precedence over frameworks, tools and implementation details.
 
@@ -8,7 +8,7 @@ These principles take precedence over frameworks, tools and implementation detai
 
 # Vision
 
-Information OS is designed to be a long-term, production-grade Personal Knowledge Operating System.
+Cortexa is designed to be a long-term, production-grade Personal Knowledge Operating System.
 
 Every architectural decision should optimize for maintainability, scalability, simplicity and developer experience.
 
@@ -242,7 +242,7 @@ Optimize for future developers.
 
 ## Incremental Evolution
 
-Information OS grows through small, validated iterations.
+Cortexa grows through small, validated iterations.
 
 Avoid large rewrites.
 
@@ -274,7 +274,7 @@ Engineering knowledge should remain inside documentation rather than individual 
 
 ## Engineering Excellence
 
-Information OS should demonstrate production-grade software engineering rather than simply functioning correctly.
+Cortexa should demonstrate production-grade software engineering rather than simply functioning correctly.
 
 Correctness is the minimum requirement.
 

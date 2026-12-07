@@ -243,7 +243,7 @@ export default function Home() {
             <div className="border-l border-[var(--border)] pl-5 pb-1">
               <p className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
                 <span className="h-1 w-1 rounded-full bg-[var(--accent)]" />
-                Information OS
+                Cortexa
               </p>
 
               <p className="mt-3 text-[13px] leading-6 text-[var(--text-secondary)]">

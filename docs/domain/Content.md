@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Content is the central business entity of Information OS.
+Content is the central business entity of Cortexa.
 
 Every piece of knowledge created by a user is represented as Content.
 

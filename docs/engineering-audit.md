@@ -1,4 +1,4 @@
-# Information OS — Repository Engineering Audit
+# Cortexa — Repository Engineering Audit
 
 **Audit baseline:** merged Phase 1/2 engineering foundation on `main`; follow-up validation tracked in PR #7  
 **Scope:** Static repository inspection through the GitHub repository API. No code was executed as part of this audit. Findings below are classified by what the checked-in source proves; runtime behavior still requires CI or environment-backed tests.

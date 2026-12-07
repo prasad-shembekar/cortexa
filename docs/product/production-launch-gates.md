@@ -1,4 +1,4 @@
-# Information OS — Production Launch Readiness Gates
+# Cortexa — Production Launch Readiness Gates
 
 **Status:** Proposed release standard  
 **Last reviewed:** 2026-11-02

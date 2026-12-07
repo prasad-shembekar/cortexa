@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Information OS uses automated tests as a release safety system. Tests verify observable behavior, data integrity, authorization boundaries, and failure handling—not merely line execution.
+Cortexa uses automated tests as a release safety system. Tests verify observable behavior, data integrity, authorization boundaries, and failure handling—not merely line execution.
 
 ## Test layers
 

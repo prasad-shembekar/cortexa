@@ -2,11 +2,11 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-08
-- **Decision owners:** Information OS engineering
+- **Decision owners:** Cortexa engineering
 
 ## Context
 
-Information OS is evolving from a single-user knowledge application into a multi-user SaaS. The product needs organizations, workspaces, invitations, and role-based administration without prematurely splitting the backend into microservices.
+Cortexa is evolving from a single-user knowledge application into a multi-user SaaS. The product needs organizations, workspaces, invitations, and role-based administration without prematurely splitting the backend into microservices.
 
 ## Decision
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Entity Catalog defines every business entity in Information OS.
+The Entity Catalog defines every business entity in Cortexa.
 
 It is the single source of truth for:
 
@@ -18,11 +18,11 @@ Unlike the database schema, this document focuses on **business meaning**, not i
 
 # Core Domain
 
-These entities define the heart of Information OS.
+These entities define the heart of Cortexa.
 
 | Entity      | Purpose                                                                 | Owner       | Aggregate Root | Planned Sprint |
 | ----------- | ----------------------------------------------------------------------- | ----------- | -------------- | -------------- |
-| User        | Represents an account in Information OS                                 | System      | ✅             | Sprint 4       |
+| User        | Represents an account in Cortexa                                 | System      | ✅             | Sprint 4       |
 | Information | Universal knowledge object (notes, bookmarks, PDFs, AI summaries, etc.) | User        | ✅             | Sprint 1       |
 | Folder      | Organizes information hierarchically                                    | User        | ✅             | Sprint 5       |
 | Tag         | Categorizes information                                                 | User        | ❌             | Sprint 5       |
@@ -109,7 +109,7 @@ Different content types are represented through the `type` field.
 
 Information is the central business entity.
 
-Instead of creating separate tables for Notes, PDFs, Bookmarks, Images, Videos, and AI Summaries, Information OS models them as different types of a single Information entity.
+Instead of creating separate tables for Notes, PDFs, Bookmarks, Images, Videos, and AI Summaries, Cortexa models them as different types of a single Information entity.
 
 This enables:
 

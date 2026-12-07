@@ -38,7 +38,7 @@ export function AppShell({
 
         <div className="ml-3 min-w-0">
           <p className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-            Information OS
+            Cortexa
           </p>
 
           <p className="truncate text-[9px] text-[var(--text-muted)]">

@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Information OS needs a central business entity representing every piece of user-created knowledge.
+Cortexa needs a central business entity representing every piece of user-created knowledge.
 
 Possible candidates considered:
 
@@ -24,7 +24,7 @@ Possible candidates considered:
 
 The primary business entity will be named **Content**.
 
-Content represents every knowledge object created inside Information OS.
+Content represents every knowledge object created inside Cortexa.
 
 Examples include:
 

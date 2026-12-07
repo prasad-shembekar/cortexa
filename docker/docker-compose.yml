@@ -1,7 +1,7 @@
 services:
   postgres:
     image: pgvector/pgvector:pg17
-    container_name: information-os-postgres
+    container_name: cortexa-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
@@ -21,7 +21,7 @@ services:
 
   opensearch:
     image: opensearchproject/opensearch:3
-    container_name: information-os-opensearch
+    container_name: cortexa-opensearch
     restart: unless-stopped
     environment:
       discovery.type: single-node
@@ -45,7 +45,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: information-os-redis
+    container_name: cortexa-redis
     restart: unless-stopped
     ports:
       - "6379:6379"

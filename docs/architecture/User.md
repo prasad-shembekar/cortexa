@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Represents an authenticated account within Information OS.
+Represents an authenticated account within Cortexa.
 
 ---
 

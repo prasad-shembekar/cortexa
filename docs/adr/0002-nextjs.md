@@ -10,7 +10,7 @@ Accepted
 
 ## Context
 
-Information OS requires:
+Cortexa requires:
 
 - SEO
 - Fast rendering

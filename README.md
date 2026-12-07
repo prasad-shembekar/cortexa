@@ -1,12 +1,12 @@
-# Information OS
+# Cortexa
 
-> An AI-native knowledge operating system for capturing, organizing, understanding, connecting, searching and acting on information.
+> An AI-native personal knowledge platform for capturing, organizing, understanding, connecting, searching and acting on information.
 
-Information OS is a pnpm monorepo with a Next.js web application and a NestJS modular-monolith API. Its product lifecycle is **Capture → Organize → Process → Understand → Connect → Retrieve → Collaborate → Automate**.
+Cortexa is a pnpm monorepo with a Next.js web application and a NestJS modular-monolith API. Its product lifecycle is **Capture → Organize → Process → Understand → Connect → Retrieve → Collaborate → Automate**.
 
 ## Product status
 
-The project is being developed as a complete SaaS product, not as an MVP-only application. It is **not yet production-deployed or production-ready**. The current branch adds organization/workspace foundations, content history and notifications; full tenant-scoped resource access, billing, integrations and production deployment remain in progress.
+Cortexa is being developed as a complete SaaS product, not as an MVP-only application. It is **not yet production-deployed or production-ready**. The current branch adds organization/workspace foundations, content history and notifications; full tenant-scoped resource access, billing, integrations and production deployment remain in progress.
 
 ## Implemented foundations
 
@@ -81,7 +81,7 @@ Planned expansion: knowledge graph, AI memory, agents and automation.
 ## Repository layout
 
 ```text
-information-os/
+cortexa/
 ├── apps/
 │   ├── api/       # NestJS API, workers, Prisma schema and migrations
 │   └── web/       # Next.js application

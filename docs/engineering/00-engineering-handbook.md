@@ -1,8 +1,8 @@
-# Information OS Engineering Handbook
+# Cortexa Engineering Handbook
 
 ## Purpose
 
-This handbook defines how engineering work is performed within Information OS.
+This handbook defines how engineering work is performed within Cortexa.
 
 The objective is consistency, maintainability and production-grade quality.
 

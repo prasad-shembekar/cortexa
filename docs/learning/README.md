@@ -1,8 +1,8 @@
 # CTO Learning Library
 
-A practical learning library for understanding how to design, build, secure and operate Information OS as a production SaaS.
+A practical learning library for understanding how to design, build, secure and operate Cortexa as a production SaaS.
 
-The notes are written for progressive learning: start with the plain-English explanation, follow the architecture, inspect the trade-offs, then apply the idea to Information OS.
+The notes are written for progressive learning: start with the plain-English explanation, follow the architecture, inspect the trade-offs, then apply the idea to Cortexa.
 
 ## Phase 5 — Document Intelligence
 

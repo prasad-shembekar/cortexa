@@ -1,12 +1,12 @@
 # Domain Model V1
 
-**Information OS**
+**Cortexa**
 
 ---
 
 # Purpose
 
-This document defines the core business domain of Information OS.
+This document defines the core business domain of Cortexa.
 
 It intentionally focuses on business concepts rather than database tables or APIs.
 
@@ -16,7 +16,7 @@ The objective is to ensure the product remains scalable, maintainable, and exten
 
 # Product Vision
 
-Information OS is a Personal Knowledge Operating System.
+Cortexa is a Personal Knowledge Operating System.
 
 The platform enables users to:
 
@@ -34,7 +34,7 @@ The system should evolve through extension rather than modification.
 
 # Architecture Philosophy
 
-Information OS follows four fundamental principles.
+Cortexa follows four fundamental principles.
 
 ## 1. User-Centric Design
 
@@ -77,7 +77,7 @@ Future features should be introduced by adding new entities instead of modifying
 # Business Domains
 
 ```
-Information OS
+Cortexa
 
 ├── Identity
 │
@@ -517,7 +517,7 @@ Examples
 
 # Architecture Principles
 
-Information OS follows:
+Cortexa follows:
 
 - Clean Architecture
 - Domain Driven Design
@@ -544,7 +544,7 @@ A successful domain model is one where:
 
 # Notes
 
-This document is considered the architectural blueprint of Information OS.
+This document is considered the architectural blueprint of Cortexa.
 
 Every new feature should first update this document before implementation begins.
 

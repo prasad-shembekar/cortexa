@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Content is the primary business entity of Information OS.
+Content is the primary business entity of Cortexa.
 
 Every piece of knowledge is represented as Content.
 

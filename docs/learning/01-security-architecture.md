@@ -90,7 +90,7 @@ For mutations, scope the mutation itself where practical. A separate check follo
 | ABAC | Decision uses user, resource or environment attributes | Only Finance users can read Finance-classified records |
 | ReBAC | Decision uses relationships between identities and resources | Alice shares one document with Bob as Editor |
 
-These models can be combined. For Information OS, start with clear ownership rules and simple roles. Add relationship-based sharing when collaboration requires it. Avoid building a generic policy engine before requirements justify it.
+These models can be combined. For Cortexa, start with clear ownership rules and simple roles. Add relationship-based sharing when collaboration requires it. Avoid building a generic policy engine before requirements justify it.
 
 ## 6. Multi-tenancy and isolation
 
