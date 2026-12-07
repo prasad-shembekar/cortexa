@@ -4,7 +4,7 @@
 
 ## 1. The simple mental model
 
-Information OS may use multiple systems for different jobs:
+Cortexa may use multiple systems for different jobs:
 
 - PostgreSQL stores authoritative business data.
 - OpenSearch provides a search-optimized projection.
@@ -48,7 +48,7 @@ CQRS means Command Query Responsibility Segregation.
 - **Command side:** validates and changes authoritative business state.
 - **Query side:** serves read-optimized representations.
 
-For Information OS:
+For Cortexa:
 
 - PostgreSQL is authoritative for document and permission state.
 - OpenSearch is a derived search projection.
