@@ -2,7 +2,7 @@
 
 ## Overview
 
-Information OS infrastructure is containerized using Docker.
+Cortexa infrastructure is containerized using Docker.
 
 Infrastructure is defined as code to ensure every developer runs an identical environment.
 
