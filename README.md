@@ -1,7 +1,5 @@
 # Cortexa - AI-Native Knowledge Management & Hybrid Retrieval System.
 
-[![DOI](https://zenodo.org)](https://doi.org/10.5281/zenodo.25104417)
-
 > An AI-native personal knowledge platform for capturing, organizing, understanding, connecting, searching and acting on information.
 
 Cortexa is a pnpm monorepo with a Next.js web application and a NestJS modular-monolith API. Its product lifecycle is **Capture → Organize → Process → Understand → Connect → Retrieve → Collaborate → Automate**.
@@ -158,7 +156,6 @@ Integration and E2E suites require their external dependencies and test environm
 See [docs/roadmap.md](docs/roadmap.md) for the complete scope and acceptance criteria.
 
 ## Architecture & Evaluation Specification
-[![DOI](https://zenodo.org)](https://doi.org/10.5281/zenodo.25104417)
 
 A formal technical note documenting Cortexa's transactional outbox indexing, `pgvector` + OpenSearch Reciprocal Rank Fusion (`k=60`), workspace isolation audit, architectural invariants, and retrieval benchmark protocol is archived on Zenodo:  
 **Shembekar, P. M.** (2026). *Cortexa: Architecture Specification, Tenant Isolation Audit, and Hybrid Retrieval Evaluation Framework* (v1.0.0). Zenodo. https://doi.org/10.5281/zenodo.25104417
