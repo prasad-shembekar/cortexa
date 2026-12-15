@@ -43,6 +43,12 @@ try {
     );
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
   }
+  const invitationToken = '3'.repeat(64);
+  await page.goto(`${baseUrl}/invitations/accept#token=${invitationToken}`);
+  await page.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('redirect') === '/invitations/accept');
+  if ((await page.evaluate(() => sessionStorage.getItem('cortexa.pending-invitation'))) !== invitationToken) {
+    throw new Error('Invitation was lost during the login redirect.');
+  }
 
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -55,6 +61,9 @@ try {
         { id: 'this-device', userAgent: 'Browser fixture', current: true, createdAt: date, expiresAt: date, lastSeenAt: date },
         { id: 'other-device', userAgent: 'Other browser fixture', current: false, createdAt: date, expiresAt: date, lastSeenAt: date },
       ];
+    }
+    if (path === '/v1/organizations/invitations/accept') {
+      data = { organizationId: 'team', organizationName: 'Test organization', role: 'MEMBER' };
     }
     if (path === '/v1/organizations') {
       data = [{
@@ -101,7 +110,16 @@ try {
   await otherDevice.waitFor({ state: 'hidden' });
   await page.getByText('Current session', { exact: true }).waitFor();
 
-  console.log('Browser smoke journeys passed, including workspace switching and session revocation.');
+  await page.goto(`${baseUrl}/invitations/accept`);
+  await Promise.all([
+    page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/v1/organizations/invitations/accept'
+      && request.postDataJSON()?.token === invitationToken,
+    ),
+    page.getByRole('button', { name: 'Accept invitation' }).click(),
+  ]);
+  await page.getByText('You have joined Test organization as member.').waitFor();
+  console.log('Browser smoke journeys passed, including workspace switching, session revocation, and invitation acceptance.');
 } finally {
   await browser.close();
 }

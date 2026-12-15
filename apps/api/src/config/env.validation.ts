@@ -72,4 +72,15 @@ export const envValidationSchema = Joi.object({
 
   THROTTLER_TTL: Joi.number().integer().min(1000).default(60000),
   THROTTLER_LIMIT: Joi.number().integer().min(1).default(300),
-});
+  INVITATION_MAIL_API_KEY: Joi.string().optional(),
+  INVITATION_MAIL_FROM: Joi.string().email({ tlds: false }).optional(),
+  INVITATION_MAIL_ORIGIN: Joi.string()
+    .uri({ scheme: ['https'] })
+    .optional(),
+  INVITATION_MAIL_TOKEN_KEY: Joi.string().hex().length(64).optional(),
+}).and(
+  'INVITATION_MAIL_API_KEY',
+  'INVITATION_MAIL_FROM',
+  'INVITATION_MAIL_ORIGIN',
+  'INVITATION_MAIL_TOKEN_KEY',
+);

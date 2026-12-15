@@ -4,7 +4,9 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { OrganizationRole, Prisma } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
@@ -12,12 +14,16 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
+import { invitationMailToken } from './invitation-mail';
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class OrganizationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly config?: ConfigService,
+  ) {}
 
   async listAudit(userId: string, organizationId: string, cursor?: string) {
     if (
@@ -239,19 +245,26 @@ export class OrganizationService {
       );
     }
 
-    const rawToken = randomBytes(32).toString('hex');
+    const id = randomUUID();
+    const mailKey = this.config?.get<string>('INVITATION_MAIL_TOKEN_KEY');
+    const rawToken = mailKey
+      ? invitationMailToken(id, mailKey)
+      : randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
     const invitation = await this.prisma.$transaction(async (tx) => {
       const created = await tx.organizationInvitation.create({
         data: {
-          id: randomUUID(),
+          id,
           organizationId,
           email,
           role: dto.role,
           tokenHash,
           expiresAt,
           invitedById: userId,
+          ...(mailKey
+            ? { mailStatus: 'QUEUED', mailAvailableAt: new Date() }
+            : {}),
         },
         select: {
           id: true,
@@ -259,6 +272,7 @@ export class OrganizationService {
           role: true,
           expiresAt: true,
           createdAt: true,
+          mailStatus: true,
         },
       });
       await tx.auditLog.create({
@@ -275,8 +289,7 @@ export class OrganizationService {
       return created;
     });
 
-    // The raw token is returned once to the authorized inviter so it can be
-    // delivered through a configured mail provider. Only its hash is persisted.
+    // Keep a one-time manual delivery option available to the inviter.
     return { ...invitation, invitationToken: rawToken };
   }
 
@@ -393,6 +406,7 @@ export class OrganizationService {
         role: true,
         expiresAt: true,
         createdAt: true,
+        mailStatus: true,
       },
     });
   }

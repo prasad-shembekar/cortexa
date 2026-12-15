@@ -588,8 +588,22 @@ model OrganizationInvitation {
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
 
+  mailStatus      InvitationMailStatus @default(MANUAL)
+  mailAttempts    Int @default(0)
+  mailAvailableAt DateTime?
+  mailError       String?
+
   @@index([organizationId, email, status])
   @@index([expiresAt, status])
+  @@index([mailStatus, mailAvailableAt])
+}
+
+enum InvitationMailStatus {
+  MANUAL
+  QUEUED
+  SENDING
+  SENT
+  FAILED
 }
 
 

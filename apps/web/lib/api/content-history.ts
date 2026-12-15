@@ -31,6 +31,20 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
+export async function editContentComment(contentId: string, commentId: string, body: string) {
+  const response = await apiRequest<ApiEnvelope<ContentComment>>(
+    `/content/${encodeURIComponent(contentId)}/comments/${encodeURIComponent(commentId)}`,
+    { method: "PATCH", body: JSON.stringify({ body }), requiresAuth: true },
+  );
+  return response.data;
+}
+
+export async function deleteContentComment(contentId: string, commentId: string) {
+  await apiRequest(`/content/${encodeURIComponent(contentId)}/comments/${encodeURIComponent(commentId)}`, {
+    method: "DELETE", requiresAuth: true,
+  });
+}
+
 export async function getContentComments(contentId: string): Promise<ContentComment[]> {
   const response = await apiRequest<ApiEnvelope<ContentComment[]>>(
     `/content/${encodeURIComponent(contentId)}/comments`,

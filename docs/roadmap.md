@@ -72,7 +72,8 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Personal workspace migration and backfill (already on main).
 - [x] Repository isolation and membership-revocation regressions, and browser coverage for workspace switching.
 - [ ] Full live cross-tenant browser journey across two authenticated users and production-equivalent services.
-- [ ] Mail delivery provider and invitation delivery workflow.
+- [x] Resend invitation delivery with transactional queuing, bounded retries, and manual link fallback.
+- [ ] Live invitation delivery verification with a verified sending domain.
 
 **Security gate:** organization membership alone must never grant access to another user's existing personal content. Shared content is not enabled until every resource and derived index is workspace-scoped.
 
@@ -86,7 +87,8 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Team-shared discussions and version history. Comment authors retain edit and delete rights on their own comments.
 - [x] In-app notifications for replies to team comments.
 - [ ] Mention autocomplete, mention delivery, and workspace-aware notification links.
-- [ ] Version diff and richer block/attachment snapshots.
+- [x] Field-by-field comparison of stored version details with the current record.
+- [ ] Richer block and attachment snapshots and restoration.
 - [ ] Activity feed and organization audit viewer.
 - [x] Notification schema and authenticated inbox API.
 - [x] Notification inbox frontend.
@@ -169,7 +171,7 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 ### 5.2 Security and compliance
 
 - [ ] HttpOnly/Secure/SameSite cookie session design and CSRF protection.
-- [ ] Refresh-token family/reuse detection and session/device management.
+- [x] Refresh-token family/reuse detection and session/device management.
 - [ ] Tenant isolation review across every API, query, index and worker.
 - [ ] Upload content validation, malware scanning and safe download headers.
 - [ ] Rate limits by user, organization and expensive AI operation.

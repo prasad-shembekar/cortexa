@@ -161,18 +161,17 @@ export class AuthService {
       sid: sessionId,
     });
 
-    await this.repository.createRefreshToken({
-      id: this.idService.generate(),
-
-      jti: tokens.refreshTokenJti,
-
-      userId,
-
-      sessionId,
-      tokenHash: this.hashRefreshToken(tokens.refreshToken),
-
-      expiresAt: tokens.refreshTokenExpiresAt,
-    });
+    await this.repository.createRefreshToken(
+      {
+        id: this.idService.generate(),
+        jti: tokens.refreshTokenJti,
+        userId,
+        sessionId,
+        tokenHash: this.hashRefreshToken(tokens.refreshToken),
+        expiresAt: tokens.refreshTokenExpiresAt,
+      },
+      userAgent?.slice(0, 512),
+    );
 
     return {
       accessToken: tokens.accessToken,

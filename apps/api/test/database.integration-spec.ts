@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   BlockType,
   ContentType,
@@ -26,6 +27,7 @@ import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
 import { AuthRepository } from '../src/modules/auth/auth.repository';
 import { OrganizationService } from '../src/modules/organization/organization.service';
+import { InvitationMailWorker } from '../src/modules/organization/invitation-mail.worker';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
@@ -232,6 +234,33 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       organizations.listAudit(member, organizationId),
     ).rejects.toThrow('Only organization administrators');
+    const mailConfig = new ConfigService({
+      INVITATION_MAIL_API_KEY: 'mock-provider-key',
+      INVITATION_MAIL_TOKEN_KEY: 'e'.repeat(64),
+      INVITATION_MAIL_FROM: 'mail@example.test',
+      INVITATION_MAIL_ORIGIN: 'https://app.example.test',
+    });
+    const invitation = await new OrganizationService(prisma, mailConfig).invite(
+      owner,
+      organizationId,
+      { email: 'invitee@example.test', role: 'MEMBER' },
+    );
+    expect(invitation.mailStatus).toBe('QUEUED');
+    const send = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    try {
+      const worker = new InvitationMailWorker(prisma, mailConfig, logger);
+      await worker['poll']();
+      await expect(
+        prisma.organizationInvitation.findUnique({
+          where: { id: invitation.id },
+        }),
+      ).resolves.toMatchObject({ mailStatus: 'SENT', mailAttempts: 1 });
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      send.mockRestore();
+    }
     await expect(
       inTeam(owner, () => history.deleteComment(owner, shared.id, comment.id)),
     ).rejects.toThrow(NotFoundException);

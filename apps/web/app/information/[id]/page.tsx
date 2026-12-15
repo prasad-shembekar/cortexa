@@ -356,6 +356,7 @@ export default function ContentDetailPage() {
           )}
           <ContentHistoryPanel
             contentId={content.id}
+            currentSnapshot={content}
             onRestored={() => {
               void getContentById(content.id).then(setContent).catch((loadError) => {
                 console.error("Failed to reload restored content", loadError);

@@ -23,6 +23,14 @@ import {
   type OrganizationMember,
 } from "@/lib/api/organizations";
 
+const mailStatusLabel = {
+  MANUAL: "Manual delivery",
+  QUEUED: "Email queued",
+  SENDING: "Sending email",
+  SENT: "Accepted by mail provider",
+  FAILED: "Email failed. Revoke and reinvite to retry.",
+};
+
 export default function OrganizationsPage() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [members, setMembers] = useState<OrganizationMember[]>([]);
@@ -134,7 +142,9 @@ export default function OrganizationsPage() {
       const response = await inviteOrganizationMember(selectedId, inviteEmail.trim(), inviteRole);
       setInvitationToken(response.data.invitationToken);
       setInviteEmail("");
-      setNotice("Invitation created. Copy the token and deliver it securely to the invitee.");
+      setNotice(response.data.mailStatus === "QUEUED"
+        ? "Invitation queued for email delivery."
+        : "Invitation created. Copy the link and share it securely with the invitee.");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to create invitation.");
     } finally {
@@ -307,7 +317,7 @@ export default function OrganizationsPage() {
                     </div>
                     {invitationToken && (
                       <div className="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3">
-                        <p className="mb-2 text-xs text-[var(--text-secondary)]">Copy this one-time invitation link and deliver it securely. It expires in seven days.</p>
+                        <p className="mb-2 text-xs text-[var(--text-secondary)]">You can copy this one-time link for manual delivery. It expires in seven days.</p>
                         <div className="flex items-center gap-2">
                           <code className="min-w-0 flex-1 break-all text-xs">{invitationToken}</code>
                           <button type="button" onClick={() => void copyInvitationToken()} aria-label="Copy invitation token" className="rounded-md border border-[var(--border)] p-2"><Copy size={15} /></button>
@@ -326,6 +336,7 @@ export default function OrganizationsPage() {
                           <div className="min-w-0">
                             <p className="truncate text-xs text-[var(--text-primary)]">{invitation.email}</p>
                             <p className="text-[10px] text-[var(--text-muted)]">{invitation.role} · expires {new Date(invitation.expiresAt).toLocaleDateString()}</p>
+                            <p className="text-xs text-[var(--text-secondary)]">{mailStatusLabel[invitation.mailStatus]}</p>
                           </div>
                           {selected.members[0]?.role !== "MEMBER" && (
                             <button type="button" onClick={() => void handleRevokeInvitation(invitation.id)} className="shrink-0 text-[10px] text-[var(--danger)]">Revoke</button>

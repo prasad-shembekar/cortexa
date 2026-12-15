@@ -1,6 +1,7 @@
 import { apiRequest } from "@/lib/api/client";
 
 export type OrganizationRole = "OWNER" | "ADMIN" | "MEMBER";
+export type InvitationMailStatus = "MANUAL" | "QUEUED" | "SENDING" | "SENT" | "FAILED";
 
 export interface OrganizationWorkspace {
   id: string;
@@ -76,6 +77,7 @@ export function inviteOrganizationMember(
   role: OrganizationRole;
   expiresAt: string;
   invitationToken: string;
+  mailStatus: InvitationMailStatus;
 }>> {
   return apiRequest(
     `/organizations/${encodeURIComponent(organizationId)}/invitations`,
@@ -103,6 +105,7 @@ export interface OrganizationInvitation {
   role: OrganizationRole;
   expiresAt: string;
   createdAt: string;
+  mailStatus: InvitationMailStatus;
 }
 
 export function getOrganizationInvitations(

@@ -9,6 +9,7 @@ import { OpenSearchModule } from './common/opensearch/opensearch.module';
 import { SearchModule } from './modules/search/search.module';
 import { SearchOutboxWorker } from './modules/search-outbox/search-outbox.worker';
 import { EmbeddingOutboxWorker } from './modules/search/embedding-outbox.worker';
+import { InvitationMailWorker } from './modules/organization/invitation-mail.worker';
 
 @Module({
   imports: [
@@ -20,6 +21,6 @@ import { EmbeddingOutboxWorker } from './modules/search/embedding-outbox.worker'
     SearchModule,
     DocumentProcessingWorkerModule,
   ],
-  providers: [SearchOutboxWorker, EmbeddingOutboxWorker],
+  providers: [SearchOutboxWorker, EmbeddingOutboxWorker, InvitationMailWorker],
 })
 export class WorkerModule {}

@@ -7,6 +7,7 @@ import { FormEvent, useState } from "react";
 import { ApiError } from "@/lib/api/client";
 import { login } from "@/lib/auth/auth";
 import { useAuth } from "@/lib/auth/auth-context";
+import { INVITATION_PATH, pendingInvitation } from "@/lib/auth/invitation";
 
 export function LoginForm() {
   const router = useRouter();
@@ -23,11 +24,11 @@ export function LoginForm() {
   function getRedirectPath(): string {
     const redirect = searchParams.get("redirect");
 
-    if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
+    if (redirect && redirect.startsWith("/") && !redirect.startsWith("//") && !redirect.includes("\\")) {
       return redirect;
     }
 
-    return "/";
+    return pendingInvitation() ? INVITATION_PATH : "/";
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

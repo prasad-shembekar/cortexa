@@ -12,6 +12,8 @@ The Compose configuration covers application rollout on the host. Managed servic
 4. Build, test, and publish the four image targets from one approved commit. Record immutable digests in a file based on [the Compose template](../../docker/.env.release.example). Images must originate from the same commit. Keep the default web build argument `NEXT_PUBLIC_API_URL=/v1` for this topology.
 5. Keep an independently restorable database backup and the preceding release's image manifest before changing an existing environment.
 
+For invitation email, configure Resend with a verified sending domain and set all four invitation mail variables together. The token key must be 32 random bytes represented as 64 hexadecimal characters. Keep the sending identity, application origin, and token key stable while deliveries are pending. The worker retries transient failures under [Resend's idempotency key](https://resend.com/changelog/idempotency-keys) within a 20-hour delivery window. A failed delivery can be remediated by revoking the invitation and creating a new one.
+
 ```sh
 for component in api worker web migrate; do
   docker build --file docker/Dockerfile --target "$component" --tag "cortexa:$component" .
