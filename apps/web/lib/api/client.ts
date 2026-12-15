@@ -3,6 +3,7 @@ import {
   getAccessToken,
   setAccessToken,
 } from "@/lib/auth/storage";
+import { activeWorkspaceId } from "@/lib/api/workspace";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/v1";
 
@@ -94,10 +95,10 @@ interface RequestOptions extends RequestInit {
   requiresAuth?: boolean;
 }
 
-export async function apiRequest<T>(
+export async function apiFetch(
   path: string,
   options: RequestOptions = {},
-): Promise<T> {
+): Promise<Response> {
   const { requiresAuth = false, headers, ...requestOptions } = options;
   const requestHeaders = new Headers(headers);
 
@@ -110,6 +111,10 @@ export async function apiRequest<T>(
   }
 
   if (requiresAuth) {
+    const workspaceId = activeWorkspaceId();
+    if (workspaceId && /^\/(content|folders|tags|blocks|attachments|search|assistant)(?:[/?]|$)/.test(path)) {
+      requestHeaders.set("X-Workspace-Id", workspaceId);
+    }
     const accessToken = getAccessToken();
 
     if (accessToken) {
@@ -144,5 +149,12 @@ export async function apiRequest<T>(
     });
   }
 
-  return parseResponse<T>(response);
+  return response;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  return parseResponse<T>(await apiFetch(path, options));
 }

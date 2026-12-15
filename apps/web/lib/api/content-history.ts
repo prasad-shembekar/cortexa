@@ -42,10 +42,11 @@ export async function getContentComments(contentId: string): Promise<ContentComm
 export async function createContentComment(
   contentId: string,
   body: string,
+  parentCommentId?: string,
 ): Promise<ContentComment> {
   const response = await apiRequest<ApiEnvelope<ContentComment>>(
     `/content/${encodeURIComponent(contentId)}/comments`,
-    { method: "POST", body: JSON.stringify({ body }), requiresAuth: true },
+    { method: "POST", body: JSON.stringify({ body, parentCommentId }), requiresAuth: true },
   );
   return response.data;
 }

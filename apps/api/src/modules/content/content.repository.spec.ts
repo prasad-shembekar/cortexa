@@ -118,6 +118,7 @@ describe('ContentRepository folder ownership', () => {
       where: {
         id: 'folder-b',
         userId: 'user-a',
+        workspace: { ownerUserId: 'user-a', slug: 'personal' },
         workspaceId: 'workspace-a',
         deletedAt: null,
       },

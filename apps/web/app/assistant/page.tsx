@@ -90,7 +90,7 @@ function AssistantExperience() {
                         <span className="line-clamp-1">{citation.title || "Untitled source"}</span>
                         <ArrowUpRight size={13} />
                       </Link>
-                      <span className="text-[10px] text-[var(--text-muted)]">Relevance {(citation.similarity * 100).toFixed(0)}%</span>
+                      {citation.similarity !== null && <span className="text-[10px] text-[var(--text-muted)]">Relevance {(citation.similarity * 100).toFixed(0)}%</span>}
                     </div>
                     <p className="mt-3 text-xs leading-6 text-[var(--text-secondary)]">{citation.excerpt}</p>
                   </article>

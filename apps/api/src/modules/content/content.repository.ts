@@ -1,3 +1,7 @@
+import {
+  workspaceScope,
+  workspaceSelection,
+} from '../../common/workspace/workspace-context';
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
@@ -27,20 +31,20 @@ export class ContentRepository extends BaseRepository {
   ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
       const workspace = await transaction.workspace.findFirst({
-        where: { ownerUserId: userId, slug: 'personal' },
+        where: workspaceSelection(userId),
         select: { id: true },
       });
-      const personalWorkspace = this.throwIfNotFound(
+      const activeWorkspace = this.throwIfNotFound(
         workspace,
-        'Personal workspace not found',
+        'Workspace not found',
       );
 
       if (dto.folderId) {
         const folder = await transaction.folder.findFirst({
           where: {
             id: dto.folderId,
-            userId,
-            workspaceId: personalWorkspace.id,
+            ...workspaceScope(userId),
+            workspaceId: activeWorkspace.id,
             deletedAt: null,
           },
           select: { id: true },
@@ -52,7 +56,7 @@ export class ContentRepository extends BaseRepository {
         data: {
           id,
           userId,
-          workspaceId: personalWorkspace.id,
+          workspaceId: activeWorkspace.id,
           title: dto.title,
           description: dto.description,
           type: dto.type,
@@ -70,8 +74,7 @@ export class ContentRepository extends BaseRepository {
     const content = await this.prisma.content.findFirst({
       where: {
         id,
-        userId,
-        workspace: { ownerUserId: userId, slug: 'personal' },
+        ...workspaceScope(userId),
         deletedAt: null,
       },
     });
@@ -85,8 +88,7 @@ export class ContentRepository extends BaseRepository {
   ): Promise<Content[]> {
     return this.prisma.content.findMany({
       where: {
-        userId,
-        workspace: { ownerUserId: userId, slug: 'personal' },
+        ...workspaceScope(userId),
         deletedAt: { not: null },
       },
       skip,
@@ -98,8 +100,7 @@ export class ContentRepository extends BaseRepository {
   async countTrash(userId: string): Promise<number> {
     return this.prisma.content.count({
       where: {
-        userId,
-        workspace: { ownerUserId: userId, slug: 'personal' },
+        ...workspaceScope(userId),
         deletedAt: { not: null },
       },
     });
@@ -110,8 +111,7 @@ export class ContentRepository extends BaseRepository {
       const deleted = await transaction.content.findFirst({
         where: {
           id,
-          userId,
-          workspace: { ownerUserId: userId, slug: 'personal' },
+          ...workspaceScope(userId),
           deletedAt: { not: null },
         },
       });
@@ -144,8 +144,7 @@ export class ContentRepository extends BaseRepository {
         const previous = await transaction.content.findFirst({
           where: {
             id,
-            userId,
-            workspace: { ownerUserId: userId, slug: 'personal' },
+            ...workspaceScope(userId),
             deletedAt: null,
           },
         });
@@ -178,7 +177,7 @@ export class ContentRepository extends BaseRepository {
           const folder = await transaction.folder.findFirst({
             where: {
               id: dto.folderId,
-              userId,
+              ...workspaceScope(userId),
               workspaceId: existing.workspaceId,
               deletedAt: null,
             },
@@ -249,7 +248,7 @@ export class ContentRepository extends BaseRepository {
         const folder = await transaction.folder.findFirst({
           where: {
             id: folderId,
-            userId,
+            ...workspaceScope(userId),
             workspaceId: existing.workspaceId,
             deletedAt: null,
           },
@@ -311,8 +310,7 @@ export class ContentRepository extends BaseRepository {
     const content = await transaction.content.findFirst({
       where: {
         id,
-        userId,
-        workspace: { ownerUserId: userId, slug: 'personal' },
+        ...workspaceScope(userId),
         deletedAt: null,
       },
     });

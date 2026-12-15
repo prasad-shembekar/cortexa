@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { workspaceScope } from '../../common/workspace/workspace-context';
+import { ConflictException, Injectable } from '@nestjs/common';
 import {
   Attachment,
   Content,
+  DocumentProcessingStatus,
   Prisma,
   SearchOutboxEntityType,
   SearchOutboxOperation,
@@ -44,10 +46,17 @@ export class AttachmentRepository extends BaseRepository {
   ): Promise<Attachment> {
     return this.prisma.$transaction(async (transaction) => {
       const content = await transaction.content.findFirst({
-        where: { id: dto.contentId, userId },
-        select: { id: true },
+        where: {
+          id: dto.contentId,
+          ...workspaceScope(userId),
+          deletedAt: null,
+        },
+        select: { id: true, userId: true },
       });
-      this.throwIfNotFound(content, `Content '${dto.contentId}' not found`);
+      const owner = this.throwIfNotFound(
+        content,
+        `Content '${dto.contentId}' not found`,
+      );
 
       const attachment = await transaction.attachment.create({
         data: {
@@ -64,7 +73,7 @@ export class AttachmentRepository extends BaseRepository {
           metadata: dto.metadata as Prisma.InputJsonValue | undefined,
         },
       });
-      await this.enqueue(transaction, attachment.id, userId);
+      await this.enqueue(transaction, attachment.id, owner.userId);
       return attachment;
     });
   }
@@ -79,10 +88,17 @@ export class AttachmentRepository extends BaseRepository {
   ): Promise<Attachment> {
     return this.prisma.$transaction(async (transaction) => {
       const content = await transaction.content.findFirst({
-        where: { id: input.contentId, userId },
-        select: { id: true },
+        where: {
+          id: input.contentId,
+          ...workspaceScope(userId),
+          deletedAt: null,
+        },
+        select: { id: true, userId: true },
       });
-      this.throwIfNotFound(content, `Content '${input.contentId}' not found`);
+      const owner = this.throwIfNotFound(
+        content,
+        `Content '${input.contentId}' not found`,
+      );
 
       const attachment = await transaction.attachment.create({
         data: {
@@ -101,20 +117,54 @@ export class AttachmentRepository extends BaseRepository {
             : undefined,
         },
       });
-      await this.enqueue(transaction, attachment.id, userId);
+      await this.enqueue(transaction, attachment.id, owner.userId);
       await transaction.documentProcessingOutboxEvent.create({
         data: {
           attachmentId: attachment.id,
-          userId,
+          userId: owner.userId,
         },
       });
       return attachment;
     });
   }
 
+  async retryProcessing(userId: string, id: string) {
+    return this.prisma.$transaction(async (transaction) => {
+      const scope = {
+        id,
+        content: { ...workspaceScope(userId), deletedAt: null },
+      };
+      const attachment = this.throwIfNotFound(
+        await transaction.attachment.findFirst({
+          where: scope,
+          select: { content: { select: { userId: true } } },
+        }),
+        'Attachment not found',
+      );
+      const updated = await transaction.attachment.updateMany({
+        where: { ...scope, processingStatus: DocumentProcessingStatus.FAILED },
+        data: {
+          processingStatus: DocumentProcessingStatus.PENDING,
+          processingError: null,
+          processedAt: null,
+        },
+      });
+      if (updated.count !== 1) {
+        throw new ConflictException('Only failed processing can be retried.');
+      }
+      await transaction.documentProcessingOutboxEvent.create({
+        data: { attachmentId: id, userId: attachment.content.userId },
+      });
+      return { id, processingStatus: DocumentProcessingStatus.PENDING };
+    });
+  }
+
   async findChunksForUser(userId: string, attachmentId: string) {
     return this.prisma.documentChunk.findMany({
-      where: { attachmentId, attachment: { content: { userId } } },
+      where: {
+        attachmentId,
+        attachment: { content: { ...workspaceScope(userId), deletedAt: null } },
+      },
       orderBy: { chunkIndex: 'asc' },
       take: 100,
       select: {
@@ -152,9 +202,7 @@ export class AttachmentRepository extends BaseRepository {
     const attachment = await this.prisma.attachment.findFirst({
       where: {
         id: attachmentId,
-        content: {
-          userId,
-        },
+        content: { ...workspaceScope(userId), deletedAt: null },
       },
     });
 
@@ -173,9 +221,7 @@ export class AttachmentRepository extends BaseRepository {
   ): Promise<Attachment[]> {
     return this.prisma.attachment.findMany({
       where: {
-        content: {
-          userId,
-        },
+        content: { ...workspaceScope(userId), deletedAt: null },
         ...(storageProvider
           ? {
               storageProvider,
@@ -197,9 +243,7 @@ export class AttachmentRepository extends BaseRepository {
   ): Promise<number> {
     return this.prisma.attachment.count({
       where: {
-        content: {
-          userId,
-        },
+        content: { ...workspaceScope(userId), deletedAt: null },
         ...(storageProvider
           ? {
               storageProvider,
@@ -235,9 +279,7 @@ export class AttachmentRepository extends BaseRepository {
     return this.prisma.attachment.findMany({
       where: {
         contentId,
-        content: {
-          userId,
-        },
+        content: { ...workspaceScope(userId), deletedAt: null },
       },
       orderBy: {
         createdAt: 'desc',
@@ -264,10 +306,13 @@ export class AttachmentRepository extends BaseRepository {
   ): Promise<Attachment> {
     return this.prisma.$transaction(async (transaction) => {
       const existing = await transaction.attachment.findFirst({
-        where: { id, content: { userId } },
-        select: { id: true },
+        where: { id, content: { ...workspaceScope(userId), deletedAt: null } },
+        select: { content: { select: { userId: true } } },
       });
-      this.throwIfNotFound(existing, `Attachment '${id}' not found`);
+      const owner = this.throwIfNotFound(
+        existing,
+        `Attachment '${id}' not found`,
+      );
 
       const attachment = await transaction.attachment.update({
         where: { id },
@@ -282,7 +327,7 @@ export class AttachmentRepository extends BaseRepository {
               : (dto.metadata as Prisma.InputJsonValue),
         },
       });
-      await this.enqueue(transaction, id, userId);
+      await this.enqueue(transaction, id, owner.content.userId);
       return attachment;
     });
   }
@@ -293,13 +338,21 @@ export class AttachmentRepository extends BaseRepository {
   async delete(userId: string, id: string): Promise<Attachment> {
     return this.prisma.$transaction(async (transaction) => {
       const existing = await transaction.attachment.findFirst({
-        where: { id, content: { userId } },
-        select: { id: true },
+        where: { id, content: { ...workspaceScope(userId), deletedAt: null } },
+        select: { content: { select: { userId: true } } },
       });
-      this.throwIfNotFound(existing, `Attachment '${id}' not found`);
+      const owner = this.throwIfNotFound(
+        existing,
+        `Attachment '${id}' not found`,
+      );
 
       const attachment = await transaction.attachment.delete({ where: { id } });
-      await this.enqueue(transaction, id, userId, SearchOutboxOperation.DELETE);
+      await this.enqueue(
+        transaction,
+        id,
+        owner.content.userId,
+        SearchOutboxOperation.DELETE,
+      );
       return attachment;
     });
   }
@@ -351,7 +404,8 @@ export class AttachmentRepository extends BaseRepository {
     const content = await this.prisma.content.findFirst({
       where: {
         id: contentId,
-        userId,
+        ...workspaceScope(userId),
+        deletedAt: null,
       },
     });
 

@@ -8,7 +8,15 @@ export interface AssistantCitation {
   chunkIndex: number;
   title: string;
   excerpt: string;
-  similarity: number;
+  similarity: number | null;
+}
+
+export async function summarizeContent(id: string): Promise<AssistantAnswer> {
+  const response = await apiRequest<ApiEnvelope<AssistantAnswer>>(
+    `/assistant/summaries/${encodeURIComponent(id)}`,
+    { method: "POST", requiresAuth: true },
+  );
+  return response.data;
 }
 
 export interface AssistantAnswer {

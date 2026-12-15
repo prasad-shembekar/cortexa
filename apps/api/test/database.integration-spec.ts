@@ -19,6 +19,11 @@ import { AttachmentRepository } from '../src/modules/attachment/attachment.repos
 import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
 import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-processing/document-processing-outbox.dispatcher';
 import { SearchIndexService } from '../src/modules/search/search-index.service';
+import { workspaceContext } from '../src/common/workspace/workspace-context';
+import { ContentHistoryService } from '../src/modules/content/content-history.service';
+import { TagRepository } from '../src/modules/tag/tag.repository';
+import { SearchRepository } from '../src/modules/search/search.repository';
+import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
@@ -55,6 +60,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
   });
 
   beforeEach(async () => {
+    await prisma.organization.deleteMany();
     await prisma.searchOutboxReplayAudit.deleteMany();
     await prisma.documentProcessingOutboxReplayAudit.deleteMany();
     await prisma.documentProcessingOutboxEvent.deleteMany();
@@ -109,6 +115,148 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     if (prisma) {
       await prisma.$disconnect();
     }
+  });
+
+  it('shares team content and history with members while isolating personal data, sibling workspaces, and revoked users', async () => {
+    const owner = 'integration-user-a';
+    const member = 'integration-user-b';
+    const organizationId = 'integration-org';
+    await prisma.organization.create({
+      data: {
+        id: organizationId,
+        name: 'Integration Team',
+        slug: 'integration-team',
+        members: {
+          create: [
+            { id: 'seat-owner', userId: owner, role: 'OWNER' },
+            { id: 'seat-member', userId: member, role: 'MEMBER' },
+          ],
+        },
+        workspaces: {
+          create: [
+            { id: 'team-home', name: 'Home', slug: 'home' },
+            { id: 'team-other', name: 'Other', slug: 'other' },
+          ],
+        },
+      },
+    });
+    const inTeam = <T>(userId: string, run: () => T, id = 'team-home') =>
+      workspaceContext.run({ userId, organizationId, id }, run);
+    const dto = {
+      title: 'Scoped note',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+    };
+    const personal = await contentRepository.create(
+      'workspace-personal-note',
+      owner,
+      dto,
+    );
+    const shared = await inTeam(owner, () =>
+      contentRepository.create('workspace-team-note', owner, dto),
+    );
+    const tags = new TagRepository(prisma);
+    const tag = await inTeam(owner, () =>
+      tags.create(owner, 'team-tag', { name: 'Shared tag' }),
+    );
+    await inTeam(member, () => tags.assignToContent(member, shared.id, tag.id));
+    const history = new ContentHistoryService(prisma, contentRepository);
+    const comment = await inTeam(member, () =>
+      history.createComment(member, shared.id, {
+        body: 'Reviewed with the team.',
+      }),
+    );
+    await expect(
+      inTeam(owner, () => history.listComments(owner, shared.id)),
+    ).resolves.toMatchObject([{ id: comment.id, authorId: member }]);
+    await expect(
+      inTeam(owner, () => history.deleteComment(owner, shared.id, comment.id)),
+    ).rejects.toThrow(NotFoundException);
+    await inTeam(owner, () =>
+      history.createComment(owner, shared.id, {
+        body: 'Thanks for the review.',
+        parentCommentId: comment.id,
+      }),
+    );
+    expect(
+      await prisma.notification.count({
+        where: { userId: member, type: 'WORKSPACE_COMMENT_REPLY' },
+      }),
+    ).toBe(1);
+    await expect(
+      inTeam(member, () => contentRepository.findById(member, personal.id)),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      inTeam(
+        member,
+        () => contentRepository.findById(member, shared.id),
+        'team-other',
+      ),
+    ).rejects.toThrow(NotFoundException);
+    await expect(contentRepository.findById(owner, shared.id)).rejects.toThrow(
+      NotFoundException,
+    );
+    const attachment = await inTeam(owner, () =>
+      attachmentRepository.create(owner, 'team-attachment', {
+        contentId: shared.id,
+        storageProvider: StorageProvider.LOCAL,
+        originalFileName: 'notes.txt',
+        path: 'notes.txt',
+        extension: 'txt',
+        size: 10,
+        mimeType: 'text/plain',
+      }),
+    );
+    const chunk = await prisma.documentChunk.create({
+      data: {
+        id: 'team-chunk',
+        attachmentId: attachment.id,
+        contentId: shared.id,
+        chunkIndex: 0,
+        text: 'Team notes',
+        characterCount: 10,
+        startOffset: 0,
+        endOffset: 10,
+      },
+    });
+    const vector = Array.from({ length: 1536 }, (_, index) =>
+      Number(index === 0),
+    );
+    const literal = '[' + vector.join(',') + ']';
+    await prisma.$executeRaw`
+      INSERT INTO "ChunkEmbedding" ("id", "chunkId", "userId", "provider", "model", "embedding", "updatedAt")
+      VALUES ('team-vector', ${chunk.id}, ${owner}, 'test', 'test', ${literal}::vector, NOW())
+    `;
+    const search = new SearchRepository({} as OpenSearchService, prisma, {
+      dimensions: 1536,
+      providerName: 'test',
+      model: 'test',
+      isConfigured: () => true,
+      embed: () => Promise.resolve([vector]),
+    });
+    await expect(
+      inTeam(member, () => search.retrieveRelevantChunks(member, 'notes')),
+    ).resolves.toMatchObject([{ chunkId: chunk.id }]);
+    await expect(
+      search.retrieveRelevantChunks(owner, 'notes'),
+    ).resolves.toEqual([]);
+    await expect(
+      inTeam(
+        member,
+        () => search.retrieveRelevantChunks(member, 'notes'),
+        'team-other',
+      ),
+    ).resolves.toEqual([]);
+    await expect(
+      attachmentRepository.findByIdForUser(owner, attachment.id),
+    ).rejects.toThrow(NotFoundException);
+    await prisma.organizationMember.delete({ where: { id: 'seat-member' } });
+    await expect(
+      inTeam(member, () => search.retrieveRelevantChunks(member, 'notes')),
+    ).resolves.toEqual([]);
+    await expect(
+      inTeam(member, () => contentRepository.findById(member, shared.id)),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('supports owner-scoped trash, restore, and search re-indexing for content and folders', async () => {

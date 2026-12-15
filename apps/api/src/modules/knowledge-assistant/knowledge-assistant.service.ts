@@ -20,8 +20,12 @@ export interface AssistantCitation {
   chunkIndex: number;
   title: string;
   excerpt: string;
-  similarity: number;
+  similarity: number | null;
 }
+
+type AssistantSource = Omit<RetrievedChunk, 'similarity'> & {
+  similarity: number | null;
+};
 
 @Injectable()
 export class KnowledgeAssistantService {
@@ -37,6 +41,31 @@ export class KnowledgeAssistantService {
     answer: string;
     citations: AssistantCitation[];
   }> {
+    return this.generate(question, () =>
+      this.searchRepository.retrieveRelevantChunks(
+        userId,
+        question,
+        MAX_SOURCES,
+      ),
+    );
+  }
+
+  summarize(userId: string, contentId: string) {
+    return this.generate(
+      'Summarize the provided document excerpts. List key points and any explicit decisions or action items.',
+      () =>
+        this.searchRepository.loadSummarySources(
+          userId,
+          contentId,
+          MAX_SOURCES,
+        ),
+    );
+  }
+
+  private async generate(
+    question: string,
+    loadSources: () => Promise<AssistantSource[]>,
+  ) {
     const apiKey = this.config.get<string>('AI_CHAT_API_KEY');
     if (!apiKey) {
       throw new ServiceUnavailableException(
@@ -44,11 +73,7 @@ export class KnowledgeAssistantService {
       );
     }
 
-    const sources = await this.searchRepository.retrieveRelevantChunks(
-      userId,
-      question,
-      MAX_SOURCES,
-    );
+    const sources = await loadSources();
 
     if (sources.length === 0) {
       return {
@@ -150,7 +175,7 @@ export class KnowledgeAssistantService {
     return { answer, citations: this.buildCitations(sources) };
   }
 
-  private buildCitations(sources: RetrievedChunk[]): AssistantCitation[] {
+  private buildCitations(sources: AssistantSource[]): AssistantCitation[] {
     return sources.map((source, index) => ({
       reference: 'S' + (index + 1),
       chunkId: source.chunkId,
