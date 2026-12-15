@@ -6,6 +6,7 @@ export const envValidationSchema = Joi.object({
     .default('development'),
 
   PORT: Joi.number().port().default(3001),
+  TRUST_PROXY_HOPS: Joi.number().integer().min(0).max(3).default(0),
 
   DATABASE_URL: Joi.string().uri().required(),
 

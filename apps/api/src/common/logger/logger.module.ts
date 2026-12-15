@@ -30,6 +30,7 @@ import { LoggerService } from './logger.service';
             'req.headers.authorization',
             'req.headers.cookie',
             'req.headers["x-api-key"]',
+            'res.headers["set-cookie"]',
           ],
           censor: '[REDACTED]',
         },

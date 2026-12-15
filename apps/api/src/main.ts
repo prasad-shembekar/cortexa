@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
@@ -14,7 +15,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { MetricsService } from './modules/metrics/metrics.service';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
   });
 
@@ -23,6 +24,8 @@ async function bootstrap() {
   app.flushLogs();
 
   const configService = app.get(ConfigService);
+  const proxyHops = configService.get<number>('TRUST_PROXY_HOPS', 0);
+  if (proxyHops > 0) app.set('trust proxy', proxyHops);
 
   // Security
   app.use(helmet());

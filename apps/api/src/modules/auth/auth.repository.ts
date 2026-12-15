@@ -4,6 +4,15 @@ import { RefreshToken, User } from '@prisma/client';
 import { BaseRepository } from '../../common/database/base.repository';
 import { PrismaService } from '../../database/prisma/prisma.service';
 
+interface StoredRefreshToken {
+  id: string;
+  jti: string;
+  userId: string;
+  sessionId: string;
+  tokenHash: string;
+  expiresAt: Date;
+}
+
 @Injectable()
 export class AuthRepository extends BaseRepository {
   constructor(private readonly prisma: PrismaService) {
@@ -49,54 +58,70 @@ export class AuthRepository extends BaseRepository {
     });
   }
 
-  async createRefreshToken(data: {
-    id: string;
-    jti: string;
-    userId: string;
-    tokenHash: string;
-    expiresAt: Date;
-    device?: string;
-    ipAddress?: string;
-  }): Promise<RefreshToken> {
-    return this.prisma.refreshToken.create({
-      data,
+  async createRefreshToken(data: StoredRefreshToken, userAgent?: string) {
+    return this.prisma.$transaction(async (transaction) => {
+      await transaction.authSession.create({
+        data: {
+          id: data.sessionId,
+          userId: data.userId,
+          expiresAt: data.expiresAt,
+          userAgent,
+        },
+      });
+      return transaction.refreshToken.create({ data });
     });
   }
 
-  /**
-   * Returns all active refresh tokens for a user.
-   * Since refresh tokens are bcrypt-hashed, we cannot
-   * query by tokenHash directly.
-   */
-  async findActiveRefreshTokensByUser(userId: string): Promise<RefreshToken[]> {
-    return this.prisma.refreshToken.findMany({
-      where: {
-        userId,
-        revokedAt: null,
-        expiresAt: {
-          gt: new Date(),
-        },
+  listSessions(userId: string) {
+    return this.prisma.authSession.findMany({
+      where: this.activeSessionFilter(userId),
+      select: {
+        id: true,
+        userAgent: true,
+        createdAt: true,
+        expiresAt: true,
+        lastSeenAt: true,
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: { lastSeenAt: 'desc' },
     });
+  }
+
+  async isActiveSession(userId: string, id: string): Promise<boolean> {
+    return !!(await this.prisma.authSession.findFirst({
+      where: {
+        ...this.activeSessionFilter(userId),
+        id,
+        user: { deletedAt: null },
+      },
+      select: { id: true },
+    }));
+  }
+
+  private activeSessionFilter(userId: string) {
+    return { userId, revokedAt: null, expiresAt: { gt: new Date() } };
   }
 
   async rotateRefreshToken(
     currentTokenId: string,
-    replacement: {
-      id: string;
-      jti: string;
-      userId: string;
-      tokenHash: string;
-      expiresAt: Date;
-    },
+    replacement: StoredRefreshToken,
   ): Promise<boolean> {
     return this.prisma.$transaction(async (transaction) => {
+      // The family row serializes rotation against session revocation.
+      const active = await transaction.authSession.updateMany({
+        where: {
+          ...this.activeSessionFilter(replacement.userId),
+          id: replacement.sessionId,
+          user: { deletedAt: null },
+        },
+        data: { lastSeenAt: new Date() },
+      });
+      if (active.count !== 1) return false;
+
       const consumed = await transaction.refreshToken.updateMany({
         where: {
           id: currentTokenId,
+          sessionId: replacement.sessionId,
+          userId: replacement.userId,
           revokedAt: null,
           expiresAt: {
             gt: new Date(),
@@ -119,26 +144,10 @@ export class AuthRepository extends BaseRepository {
     });
   }
 
-  async revokeRefreshToken(id: string): Promise<RefreshToken> {
-    return this.prisma.refreshToken.update({
-      where: {
-        id,
-      },
-      data: {
-        revokedAt: new Date(),
-      },
-    });
-  }
-
-  async revokeAllUserRefreshTokens(userId: string): Promise<{ count: number }> {
-    return this.prisma.refreshToken.updateMany({
-      where: {
-        userId,
-        revokedAt: null,
-      },
-      data: {
-        revokedAt: new Date(),
-      },
+  revokeSessions(userId: string, id?: string) {
+    return this.prisma.authSession.updateMany({
+      where: { userId, id, revokedAt: null },
+      data: { revokedAt: new Date() },
     });
   }
 

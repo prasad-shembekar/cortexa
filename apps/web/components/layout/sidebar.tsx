@@ -5,6 +5,7 @@ import { WorkspaceSelector } from "./workspace-selector";
 import {
   Archive,
   Bell,
+  ShieldCheck,
   Bot,
   Building2,
   ChevronDown,
@@ -241,6 +242,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <SidebarItem icon={<Search size={17} strokeWidth={1.7} />} label="Search everything" active={pathname === "/search"} onClick={() => navigate("/search")} />
               <SidebarItem icon={<Bot size={17} strokeWidth={1.7} />} label="Knowledge assistant" active={pathname === "/assistant"} onClick={() => navigate("/assistant")} />
               <SidebarItem icon={<Bell size={17} strokeWidth={1.7} />} label="Notifications" active={pathname === "/notifications"} onClick={() => navigate("/notifications")} />
+              <SidebarItem icon={<ShieldCheck size={17} strokeWidth={1.7} />} label="Session security" active={pathname === "/settings/security"} onClick={() => navigate("/settings/security")} />
             </div>
           </div>
 

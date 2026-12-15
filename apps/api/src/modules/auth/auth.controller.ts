@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Param,
   Post,
   Req,
   Res,
@@ -59,7 +61,10 @@ export class AuthController {
     @Body() dto: LoginDto,
   ): Promise<{ accessToken: string }> {
     this.assertSameOrigin(request);
-    const tokens = await this.authService.login(dto);
+    const tokens = await this.authService.login(
+      dto,
+      request.headers['user-agent'],
+    );
     this.setRefreshCookie(response, tokens.refreshToken);
     return { accessToken: tokens.accessToken };
   }
@@ -96,6 +101,26 @@ export class AuthController {
   @ApiResponse({ status: 200 })
   me(@CurrentUser() user: JwtPayload) {
     return user;
+  }
+
+  @Get('sessions')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  listSessions(@CurrentUser() user: JwtPayload) {
+    return this.authService.listSessions(user.sub, user.sid);
+  }
+
+  @Delete('sessions/:id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  async revokeSession(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    await this.authService.revokeSession(user.sub, id);
+    if (id === user.sid) this.clearRefreshCookie(response);
+    return { success: true };
   }
 
   @Post('logout')

@@ -2,7 +2,7 @@
 
 > **Product direction:** Complete AI-native knowledge SaaS. MVP is not the final destination.
 > **Delivery model:** Two implementation PRs from the post-#36 baseline, followed by verified public deployment.
-> **Status:** First implementation PR under review.
+> **Status:** First implementation merged in [PR #46](https://github.com/prasad-shembekar/cortexa/pull/46). Final implementation in progress.
 
 ## 1. Product vision
 
@@ -150,7 +150,7 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 
 ## 5. PR 2 — Remaining SaaS capabilities and production readiness
 
-**Status:** Pending. The open items under Section 4 are part of PR 2, together with every gate below. Verify the public release after PR 2 is approved and merged.
+**Status:** In progress on `codex/cortexa-v1-production-release`. The open items under Section 4 are part of PR 2, together with every gate below. Verify the public release after PR 2 is approved and merged.
 
 ### 5.1 Deployment and infrastructure
 

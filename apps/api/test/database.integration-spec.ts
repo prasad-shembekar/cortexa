@@ -24,6 +24,8 @@ import { ContentHistoryService } from '../src/modules/content/content-history.se
 import { TagRepository } from '../src/modules/tag/tag.repository';
 import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
+import { AuthRepository } from '../src/modules/auth/auth.repository';
+import { OrganizationService } from '../src/modules/organization/organization.service';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
@@ -117,6 +119,52 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     }
   });
 
+  it('scopes session management by owner and blocks rotation after revocation', async () => {
+    const auth = new AuthRepository(prisma);
+    const userId = 'integration-user-a';
+    const otherUser = 'integration-user-b';
+    const current = {
+      id: 'session-test-token',
+      userId,
+      sessionId: 'session-test-family',
+      jti: 'session-test-jti',
+      tokenHash: 'test-token-hash',
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+    await auth.createRefreshToken(current, 'Integration browser');
+    await expect(auth.isActiveSession(userId, current.sessionId)).resolves.toBe(
+      true,
+    );
+    await expect(
+      auth.isActiveSession(otherUser, current.sessionId),
+    ).resolves.toBe(false);
+    await expect(
+      auth.revokeSessions(otherUser, current.sessionId),
+    ).resolves.toEqual({ count: 0 });
+    await expect(auth.listSessions(otherUser)).resolves.toEqual([]);
+
+    const next = {
+      ...current,
+      id: 'session-test-next',
+      jti: 'session-test-next-jti',
+    };
+    await expect(auth.rotateRefreshToken(current.id, next)).resolves.toBe(true);
+    await expect(
+      auth.revokeSessions(userId, current.sessionId),
+    ).resolves.toEqual({ count: 1 });
+    await expect(auth.isActiveSession(userId, current.sessionId)).resolves.toBe(
+      false,
+    );
+    await expect(
+      auth.rotateRefreshToken(next.id, {
+        ...next,
+        id: 'session-test-later',
+        jti: 'session-test-later-jti',
+      }),
+    ).resolves.toBe(false);
+    await expect(auth.listSessions(userId)).resolves.toEqual([]);
+  });
+
   it('shares team content and history with members while isolating personal data, sibling workspaces, and revoked users', async () => {
     const owner = 'integration-user-a';
     const member = 'integration-user-b';
@@ -169,6 +217,21 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       inTeam(owner, () => history.listComments(owner, shared.id)),
     ).resolves.toMatchObject([{ id: comment.id, authorId: member }]);
+    const organizations = new OrganizationService(prisma);
+    await expect(
+      organizations.listAudit(owner, organizationId),
+    ).resolves.toMatchObject({
+      events: [
+        {
+          action: 'CONTENT_COMMENT_CREATED',
+          actor: { displayName: 'Integration B' },
+        },
+      ],
+      nextCursor: null,
+    });
+    await expect(
+      organizations.listAudit(member, organizationId),
+    ).rejects.toThrow('Only organization administrators');
     await expect(
       inTeam(owner, () => history.deleteComment(owner, shared.id, comment.id)),
     ).rejects.toThrow(NotFoundException);
@@ -251,6 +314,9 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       attachmentRepository.findByIdForUser(owner, attachment.id),
     ).rejects.toThrow(NotFoundException);
     await prisma.organizationMember.delete({ where: { id: 'seat-member' } });
+    await expect(
+      organizations.listAudit(member, organizationId),
+    ).rejects.toThrow(NotFoundException);
     await expect(
       inTeam(member, () => search.retrieveRelevantChunks(member, 'notes')),
     ).resolves.toEqual([]);

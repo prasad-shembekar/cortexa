@@ -1,8 +1,10 @@
 import {
   ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 import { AuthRepository } from './auth.repository';
 
@@ -62,10 +64,10 @@ export class AuthService {
     };
   }
 
-  async login(dto: LoginDto): Promise<TokenResponseDto> {
+  async login(dto: LoginDto, userAgent?: string): Promise<TokenResponseDto> {
     const user = await this.repository.findUserByEmail(dto.email);
 
-    if (!user) {
+    if (!user || user.deletedAt) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -78,11 +80,11 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    return this.issueTokens(user.id, user.email);
+    return this.issueTokens(user.id, user.email, userAgent);
   }
 
   async refresh(dto: RefreshTokenDto): Promise<TokenResponseDto> {
-    const payload = this.tokenService.verifyRefreshToken(dto.refreshToken);
+    const payload = this.verifyRefreshToken(dto.refreshToken);
 
     if (!payload.jti) {
       throw new UnauthorizedException('Invalid refresh token');
@@ -96,19 +98,18 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    if (refreshToken.userId !== payload.sub) {
+    if (
+      refreshToken.userId !== payload.sub ||
+      (payload.sid && payload.sid !== refreshToken.sessionId)
+    ) {
       throw new UnauthorizedException('Invalid refresh token');
-    }
-
-    if (refreshToken.revokedAt) {
-      throw new UnauthorizedException('Refresh token revoked');
     }
 
     if (refreshToken.expiresAt < new Date()) {
       throw new UnauthorizedException('Refresh token expired');
     }
 
-    const matches = await this.passwordService.compare(
+    const matches = await this.matchesRefreshToken(
       dto.refreshToken,
       refreshToken.tokenHash,
     );
@@ -117,21 +118,28 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
+    if (refreshToken.revokedAt) {
+      await this.repository.revokeSessions(payload.sub, refreshToken.sessionId);
+      throw new UnauthorizedException('Refresh token already used');
+    }
+
     const tokens = this.tokenService.issueTokenPair({
+      sid: refreshToken.sessionId,
       sub: refreshToken.userId,
       email: payload.email,
     });
 
-    const tokenHash = await this.passwordService.hash(tokens.refreshToken);
     const rotated = await this.repository.rotateRefreshToken(refreshToken.id, {
       id: this.idService.generate(),
       jti: tokens.refreshTokenJti,
       userId: refreshToken.userId,
-      tokenHash,
+      sessionId: refreshToken.sessionId,
+      tokenHash: this.hashRefreshToken(tokens.refreshToken),
       expiresAt: tokens.refreshTokenExpiresAt,
     });
 
     if (!rotated) {
+      await this.repository.revokeSessions(payload.sub, refreshToken.sessionId);
       throw new UnauthorizedException('Refresh token already used');
     }
 
@@ -144,10 +152,13 @@ export class AuthService {
   private async issueTokens(
     userId: string,
     email: string,
+    userAgent?: string,
   ): Promise<TokenResponseDto> {
+    const sessionId = this.idService.generate();
     const tokens = this.tokenService.issueTokenPair({
       sub: userId,
       email,
+      sid: sessionId,
     });
 
     await this.repository.createRefreshToken({
@@ -157,7 +168,8 @@ export class AuthService {
 
       userId,
 
-      tokenHash: await this.passwordService.hash(tokens.refreshToken),
+      sessionId,
+      tokenHash: this.hashRefreshToken(tokens.refreshToken),
 
       expiresAt: tokens.refreshTokenExpiresAt,
     });
@@ -170,7 +182,7 @@ export class AuthService {
   }
 
   async logout(dto: RefreshTokenDto): Promise<void> {
-    const payload = this.tokenService.verifyRefreshToken(dto.refreshToken);
+    const payload = this.verifyRefreshToken(dto.refreshToken);
 
     if (!payload.jti) {
       throw new UnauthorizedException('Invalid refresh token');
@@ -180,15 +192,15 @@ export class AuthService {
       payload.jti,
     );
 
-    if (!refreshToken || refreshToken.userId !== payload.sub) {
+    if (
+      !refreshToken ||
+      refreshToken.userId !== payload.sub ||
+      (payload.sid && payload.sid !== refreshToken.sessionId)
+    ) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    if (refreshToken.revokedAt) {
-      return;
-    }
-
-    const matches = await this.passwordService.compare(
+    const matches = await this.matchesRefreshToken(
       dto.refreshToken,
       refreshToken.tokenHash,
     );
@@ -197,10 +209,46 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    await this.repository.revokeRefreshToken(refreshToken.id);
+    await this.repository.revokeSessions(payload.sub, refreshToken.sessionId);
   }
 
   async logoutAll(userId: string): Promise<void> {
-    await this.repository.revokeAllUserRefreshTokens(userId);
+    await this.repository.revokeSessions(userId);
+  }
+
+  async listSessions(userId: string, sessionId?: string) {
+    const sessions = await this.repository.listSessions(userId);
+    return sessions.map((session) => ({
+      ...session,
+      current: session.id === sessionId,
+    }));
+  }
+
+  async revokeSession(userId: string, sessionId: string) {
+    const result = await this.repository.revokeSessions(userId, sessionId);
+    if (!result.count) throw new NotFoundException('Session not found');
+  }
+
+  private verifyRefreshToken(token: string) {
+    try {
+      return this.tokenService.verifyRefreshToken(token);
+    } catch {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+  }
+
+  private hashRefreshToken(token: string) {
+    return 'sha256:' + createHash('sha256').update(token).digest('hex');
+  }
+
+  private async matchesRefreshToken(token: string, storedHash: string) {
+    if (!storedHash.startsWith('sha256:')) {
+      return this.passwordService.compare(token, storedHash);
+    }
+    const expected = Buffer.from(storedHash);
+    const actual = Buffer.from(this.hashRefreshToken(token));
+    return (
+      actual.length === expected.length && timingSafeEqual(actual, expected)
+    );
   }
 }

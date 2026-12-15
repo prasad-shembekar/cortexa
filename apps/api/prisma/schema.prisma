@@ -28,6 +28,7 @@ model User {
   folders       Folder[]
   contents      Content[]
   refreshTokens RefreshToken[]
+  authSessions  AuthSession[]
   tags          Tag[]
   personalWorkspaces Workspace[] @relation("PersonalWorkspaceOwner")
   organizationMemberships OrganizationMember[]
@@ -304,6 +305,9 @@ model RefreshToken {
 
   jti String @unique
 
+  sessionId String
+  session AuthSession @relation(fields: [sessionId, userId], references: [id, userId], onDelete: Cascade)
+
   userId String
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -327,6 +331,22 @@ model RefreshToken {
   @@index([userId])
 
   @@index([expiresAt])
+  @@index([sessionId])
+}
+
+model AuthSession {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  refreshTokens RefreshToken[]
+
+  @@unique([id, userId])
+  @@index([userId, revokedAt, expiresAt])
 }
 
 model SearchOutboxReplayAudit {

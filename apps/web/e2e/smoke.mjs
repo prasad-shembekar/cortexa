@@ -36,7 +36,7 @@ try {
   await page.getByRole('link', { name: 'Sign in' }).click();
   await page.waitForURL('**/login');
 
-  for (const route of ['/search', '/assistant']) {
+  for (const route of ['/search', '/assistant', '/settings/security']) {
     await page.goto(`${baseUrl}${route}`);
     await page.waitForURL((url) =>
       url.pathname === '/login' && url.searchParams.get('redirect') === route,
@@ -49,6 +49,13 @@ try {
     let data = [];
     if (path === '/v1/auth/refresh') data = { accessToken: 'browser-fixture' };
     if (path === '/v1/auth/me') data = { sub: 'member', email: 'member@example.test', displayName: 'Member' };
+    if (path === '/v1/auth/sessions') {
+      const date = new Date().toISOString();
+      data = [
+        { id: 'this-device', userAgent: 'Browser fixture', current: true, createdAt: date, expiresAt: date, lastSeenAt: date },
+        { id: 'other-device', userAgent: 'Other browser fixture', current: false, createdAt: date, expiresAt: date, lastSeenAt: date },
+      ];
+    }
     if (path === '/v1/organizations') {
       data = [{
         id: 'team', name: 'Test organization', members: [{ role: 'MEMBER' }],
@@ -60,7 +67,7 @@ try {
       headers: {
         'access-control-allow-origin': baseUrl,
         'access-control-allow-credentials': 'true',
-        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
         'access-control-allow-headers': 'Authorization, Content-Type, X-Workspace-Id',
       },
     });
@@ -79,7 +86,22 @@ try {
   if (await workspace.inputValue() !== 'team-workspace') throw new Error('Workspace selection was lost across navigation.');
   await Promise.all([contentRequest(''), workspace.selectOption('')]);
 
-  console.log('Browser smoke journeys passed, including personal and team workspace switching.');
+  await page.goto(`${baseUrl}/settings/security`);
+  await page.getByRole('heading', { name: 'Session security' }).waitFor();
+  const otherDevice = page.getByText('Other browser fixture');
+  await otherDevice.waitFor();
+  page.once('dialog', (dialog) => dialog.accept());
+  await Promise.all([
+    page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/v1/auth/sessions/other-device'
+      && request.method() === 'DELETE',
+    ),
+    page.getByRole('button', { name: 'Revoke session' }).click(),
+  ]);
+  await otherDevice.waitFor({ state: 'hidden' });
+  await page.getByText('Current session', { exact: true }).waitFor();
+
+  console.log('Browser smoke journeys passed, including workspace switching and session revocation.');
 } finally {
   await browser.close();
 }

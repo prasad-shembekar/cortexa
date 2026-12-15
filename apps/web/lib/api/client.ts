@@ -83,7 +83,11 @@ async function performRefresh(): Promise<boolean> {
 
 function refreshAccessToken(): Promise<boolean> {
   if (!refreshPromise) {
-    refreshPromise = performRefresh().finally(() => {
+    const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+    const refresh = Promise.resolve(locks
+      ? locks.request("cortexa-refresh-session", performRefresh)
+      : performRefresh());
+    refreshPromise = refresh.finally(() => {
       refreshPromise = null;
     });
   }

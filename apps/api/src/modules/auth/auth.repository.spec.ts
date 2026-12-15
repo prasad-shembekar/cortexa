@@ -3,6 +3,7 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 
 describe('AuthRepository refresh-token rotation', () => {
   const transaction = {
+    authSession: { updateMany: jest.fn() },
     user: { create: jest.fn() },
     workspace: { create: jest.fn() },
     refreshToken: {
@@ -29,6 +30,7 @@ describe('AuthRepository refresh-token rotation', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    transaction.authSession.updateMany.mockResolvedValue({ count: 1 });
     repository = new AuthRepository(prisma as unknown as PrismaService);
   });
 
@@ -83,6 +85,7 @@ describe('AuthRepository refresh-token rotation', () => {
       id: 'replacement',
       jti: 'new-jti',
       userId: 'user-a',
+      sessionId: 'session-a',
       tokenHash: 'hashed-token',
       expiresAt: new Date('2030-01-01T00:00:00.000Z'),
     };
@@ -94,6 +97,8 @@ describe('AuthRepository refresh-token rotation', () => {
     expect(transaction.refreshToken.updateMany).toHaveBeenCalledWith({
       where: {
         id: 'current-token',
+        sessionId: 'session-a',
+        userId: 'user-a',
         revokedAt: null,
         expiresAt: { gt: anyDate },
       },
@@ -112,11 +117,27 @@ describe('AuthRepository refresh-token rotation', () => {
         id: 'replacement',
         jti: 'new-jti',
         userId: 'user-a',
+        sessionId: 'session-a',
         tokenHash: 'hashed-token',
         expiresAt: new Date('2030-01-01T00:00:00.000Z'),
       }),
     ).resolves.toBe(false);
 
     expect(transaction.refreshToken.create).not.toHaveBeenCalled();
+  });
+
+  it('stops rotation before consuming a token if the session is revoked', async () => {
+    transaction.authSession.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      repository.rotateRefreshToken('current', {
+        id: 'next',
+        jti: 'next-jti',
+        userId: 'user-a',
+        sessionId: 'session-a',
+        tokenHash: 'hash',
+        expiresAt: new Date(),
+      }),
+    ).resolves.toBe(false);
+    expect(transaction.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 });

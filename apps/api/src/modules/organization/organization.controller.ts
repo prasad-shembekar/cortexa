@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -65,6 +66,18 @@ export class OrganizationController {
     @Param('organizationId') organizationId: string,
   ) {
     return this.organizations.listMembers(user.sub, organizationId);
+  }
+
+  @Get(':organizationId/audit')
+  @ApiOperation({
+    summary: 'List organization audit events for administrators',
+  })
+  listAudit(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+    @Query('cursor') cursor?: string,
+  ) {
+    return this.organizations.listAudit(user.sub, organizationId, cursor);
   }
 
   @Post(':organizationId/invitations')

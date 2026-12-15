@@ -1,0 +1,45 @@
+# Cortexa release deployment
+
+Use a dedicated Docker host per environment, a private R2 bucket per environment, and separately managed PostgreSQL 17 with pgvector, Redis, and OpenSearch reachable from each host. The repository supplies a non-root API, web and worker image, a migration image, and a same-origin Caddy proxy. The proxy is the only service with host ports. Budget for the host, managed data services, object storage and traffic, and metered AI/OCR calls. Size production from observed workloads and confirm provider pricing before provisioning.
+
+The Compose configuration covers application rollout on the host. Managed service provisioning, snapshots, recovery rehearsal, an approval-gated registry deploy workflow, and verification with production-equivalent provider credentials remain release gates. Use [the release matrix](./acceptance.md) to track those gates.
+
+## Prepare each environment
+
+1. Point the environment hostname to the host and allow inbound TCP 80 and 443. Restrict shell administration to the operations network.
+2. Create a database with pgvector support. Use TLS with certificate verification for managed database, Redis and OpenSearch connections, and private networking where the providers support it. Use a direct database URL with schema permissions for migrations and a separate pooled application URL with table permissions when the provider supports this. The commands below take the migration URL separately.
+3. Give the application credentials access only to its private R2 bucket. Set a separate lifecycle and backup policy per environment. Keep the host's Compose interpolation file separate from its runtime credential file. Use [the configuration template](../../.env.example) as a reference. Remove unused blank optional URL entries before loading the runtime file.
+4. Build, test, and publish the four image targets from one approved commit. Record immutable digests in a file based on [the Compose template](../../docker/.env.release.example). Images must originate from the same commit. Keep the default web build argument `NEXT_PUBLIC_API_URL=/v1` for this topology.
+5. Keep an independently restorable database backup and the preceding release's image manifest before changing an existing environment.
+
+```sh
+for component in api worker web migrate; do
+  docker build --file docker/Dockerfile --target "$component" --tag "cortexa:$component" .
+done
+```
+
+## Run the release
+
+On the intended host, set `CORTEXA_MIGRATION_DATABASE_URL` through the host's secret mechanism. Run the same sequence independently in staging and production with the appropriate digests and credentials. Record approval and staging test evidence before using the production manifest.
+
+```sh
+compose() {
+  docker compose --env-file /etc/cortexa/release.env -f docker/compose.release.yml "$@"
+}
+
+compose config --quiet
+compose --profile release pull
+DATABASE_URL="${CORTEXA_MIGRATION_DATABASE_URL:?Missing migration URL}" compose run --rm -T -e DATABASE_URL migrate
+compose up -d --wait
+compose exec -T api node -e "fetch('http://localhost:3001/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+curl --fail --show-error "https://$CORTEXA_DOMAIN/health/live"
+curl --fail --show-error "https://$CORTEXA_DOMAIN/login"
+```
+
+Confirm that the same-origin proxy routes `/v1/` to the API. Sign in with a staging account, create private content, and verify a second organization cannot read it. Upload a permitted file and verify the worker completes processing, private download works for the member, and search results and assistant citations stay within the selected workspace. Check session revocation and audit visibility with a member and an administrator.
+
+## Roll back
+
+Restore the preceding pinned image manifest and rerun `compose up -d --wait` only after confirming that those binaries support the migrated schema. Keep the same project and environment names to retain Caddy certificate volumes. For an incompatible migration, stop application writes, restore the managed backup to a separate database, validate it, and switch application configuration to the recovery database with the compatible image set. Rebuild derived indexes once the authoritative database is stable. Record the write gap and test the procedure in staging before public release.
+
+If liveness passes but readiness fails, check host-to-provider connectivity, credentials, certificates, and migration status. If readiness passes but extraction or indexing lags, inspect the worker logs and the relevant outbox runbook under [operations](../runbooks/).

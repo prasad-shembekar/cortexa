@@ -8,8 +8,7 @@ describe('AuthService refresh-token rotation', () => {
     findRefreshTokenByJti: jest.fn(),
     rotateRefreshToken: jest.fn(),
     createRefreshToken: jest.fn(),
-    revokeRefreshToken: jest.fn(),
-    revokeAllUserRefreshTokens: jest.fn(),
+    revokeSessions: jest.fn(),
   };
   const passwordService = {
     compare: jest.fn(),
@@ -42,6 +41,7 @@ describe('AuthService refresh-token rotation', () => {
     repository.findRefreshTokenByJti.mockResolvedValue({
       id: 'old-token-id',
       userId: 'user-a',
+      sessionId: 'session-a',
       revokedAt: null,
       expiresAt: new Date(Date.now() + 60_000),
       tokenHash: 'old-hash',
@@ -73,7 +73,7 @@ describe('AuthService refresh-token rotation', () => {
         id: 'new-token-id',
         jti: 'new-jti',
         userId: 'user-a',
-        tokenHash: 'new-hash',
+        sessionId: 'session-a',
       }),
     );
   });
@@ -86,6 +86,29 @@ describe('AuthService refresh-token rotation', () => {
     ).rejects.toThrow(UnauthorizedException);
 
     expect(repository.rotateRefreshToken).toHaveBeenCalledTimes(1);
+    expect(repository.revokeSessions).toHaveBeenCalledWith(
+      'user-a',
+      'session-a',
+    );
+  });
+
+  it('revokes the full session on replay of a consumed refresh token', async () => {
+    repository.findRefreshTokenByJti.mockResolvedValue({
+      id: 'old-token-id',
+      userId: 'user-a',
+      sessionId: 'session-a',
+      revokedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+      tokenHash: 'old-hash',
+    });
+    await expect(
+      service.refresh({ refreshToken: 'old-refresh' }),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(repository.revokeSessions).toHaveBeenCalledWith(
+      'user-a',
+      'session-a',
+    );
+    expect(repository.rotateRefreshToken).not.toHaveBeenCalled();
   });
 
   it('rejects a token whose signed subject does not match the stored owner', async () => {

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -17,6 +18,57 @@ const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 @Injectable()
 export class OrganizationService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async listAudit(userId: string, organizationId: string, cursor?: string) {
+    if (
+      cursor !== undefined &&
+      (typeof cursor !== 'string' || !/^[\da-f-]{36}$/i.test(cursor))
+    ) {
+      throw new BadRequestException('Invalid audit cursor');
+    }
+    const pageSize = 30;
+    return this.prisma.$transaction(
+      async (tx) => {
+        const membership = await tx.organizationMember.findUnique({
+          where: { organizationId_userId: { organizationId, userId } },
+          select: { role: true },
+        });
+        if (!membership) throw new NotFoundException('Organization not found');
+        if (membership.role === OrganizationRole.MEMBER) {
+          throw new ForbiddenException(
+            'Only organization administrators can view the audit log',
+          );
+        }
+        if (cursor) {
+          const event = await tx.auditLog.findFirst({
+            where: { id: cursor, organizationId },
+            select: { id: true },
+          });
+          if (!event) throw new NotFoundException('Audit cursor not found');
+        }
+        const items = await tx.auditLog.findMany({
+          where: { organizationId },
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: pageSize + 1,
+          select: {
+            id: true,
+            action: true,
+            resourceType: true,
+            createdAt: true,
+            actor: { select: { displayName: true } },
+          },
+        });
+        const events = items.slice(0, pageSize);
+        return {
+          events,
+          nextCursor:
+            items.length > pageSize ? (events.at(-1)?.id ?? null) : null,
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
 
   async create(userId: string, dto: CreateOrganizationDto) {
     const organizationId = randomUUID();

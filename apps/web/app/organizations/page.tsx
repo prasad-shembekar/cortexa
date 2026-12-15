@@ -1,5 +1,7 @@
 "use client";
 
+import { OrganizationAudit } from "@/components/organizations/organization-audit";
+
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -25,6 +27,7 @@ export default function OrganizationsPage() {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [members, setMembers] = useState<OrganizationMember[]>([]);
   const [invitations, setInvitations] = useState<OrganizationInvitation[]>([]);
+  const [loadedOrganizationId, setLoadedOrganizationId] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [organizationName, setOrganizationName] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
@@ -55,28 +58,35 @@ export default function OrganizationsPage() {
     }
   }, []);
 
-  const loadMembers = useCallback(async (organizationId: string) => {
+  const loadMembers = useCallback(async (organizationId: string, signal?: AbortSignal) => {
     try {
+      const role = organizations.find(({ id }) => id === organizationId)?.members[0]?.role;
       const [memberResponse, invitationResponse] = await Promise.all([
         getOrganizationMembers(organizationId),
-        getOrganizationInvitations(organizationId),
+        role === "OWNER" || role === "ADMIN"
+          ? getOrganizationInvitations(organizationId)
+          : Promise.resolve({ data: [] }),
       ]);
+      if (signal?.aborted) return;
+      setLoadedOrganizationId(organizationId);
       setMembers(memberResponse.data ?? []);
       setInvitations(invitationResponse.data ?? []);
     } catch (loadError) {
+      if (signal?.aborted) return;
       setMembers([]);
       setInvitations([]);
       setError(loadError instanceof Error ? loadError.message : "Unable to load members.");
     }
-  }, []);
+  }, [organizations]);
 
   useEffect(() => {
     void loadOrganizations();
   }, [loadOrganizations]);
 
   useEffect(() => {
-    if (selectedId) void loadMembers(selectedId);
-    else setMembers([]);
+    const controller = new AbortController();
+    if (selectedId) void loadMembers(selectedId, controller.signal);
+    return () => controller.abort();
   }, [selectedId, loadMembers]);
 
   async function handleCreateOrganization(event: React.FormEvent<HTMLFormElement>) {
@@ -237,7 +247,7 @@ export default function OrganizationsPage() {
             <div className="space-y-6">
               <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
                 <h2 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">Workspaces</h2>
-                <p className="mb-4 text-xs text-[var(--text-muted)]">Workspaces are organizational containers. Resource-level shared access is being enabled separately and is not implied by membership.</p>
+                <p className="mb-4 text-xs text-[var(--text-muted)]">Organization members can work together in these workspaces. Use the workspace selector to open one.</p>
                 <div className="mb-4 space-y-2">
                   {selected.workspaces.map((workspace) => (
                     <div key={workspace.id} className="flex items-center justify-between rounded-lg border border-[var(--border)] px-3 py-2.5">
@@ -261,7 +271,7 @@ export default function OrganizationsPage() {
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">Members</h2>
                 </div>
                 <div className="mb-5 divide-y divide-[var(--border)]">
-                  {members.map((member) => (
+                  {(loadedOrganizationId === selected.id ? members : []).map((member) => (
                     <div key={member.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-[var(--text-primary)]">{member.user.displayName}</p>
@@ -307,7 +317,7 @@ export default function OrganizationsPage() {
                     )}
                   </form>
                 )}
-                {invitations.length > 0 && (
+                {loadedOrganizationId === selected.id && invitations.length > 0 && (
                   <div className="mt-5 border-t border-[var(--border)] pt-4">
                     <h3 className="mb-2 text-xs font-semibold text-[var(--text-primary)]">Pending invitations</h3>
                     <div className="space-y-2">
@@ -326,6 +336,9 @@ export default function OrganizationsPage() {
                   </div>
                 )}
               </section>
+              {["OWNER", "ADMIN"].includes(selected.members[0]?.role ?? "") && (
+                <OrganizationAudit key={selected.id} organizationId={selected.id} />
+              )}
             </div>
           )}
         </div>

@@ -29,6 +29,7 @@ export class TokenService {
       {
         sub: payload.sub,
         email: payload.email,
+        sid: payload.sid,
       },
       {
         secret: this.configService.getOrThrow<string>('auth.accessTokenSecret'),
@@ -40,6 +41,7 @@ export class TokenService {
       {
         sub: payload.sub,
         email: payload.email,
+        sid: payload.sid,
         jti: refreshTokenJti,
       },
       {

@@ -1,0 +1,15 @@
+# Cortexa v1.0.0 release acceptance
+
+This is the working release record. Merged PRs #36 and #46 supply the baseline. The remaining requirements in [the roadmap](../roadmap.md#5-pr-2--remaining-saas-capabilities-and-production-readiness) remain mandatory. Incomplete rows are engineering blockers for final approval.
+
+| Requirement area | Status | Implementation and evidence | Remaining gate |
+| --- | --- | --- | --- |
+| Identity and session management | Implemented; external verification pending | Session-family migration, guarded access-token validation, token replay revocation, and session UI. Auth repository/service tests and PostgreSQL integration cover rotation, ownership and revocation. | Staging cookie and device acceptance. Email verification, password recovery and account deletion/export are incomplete. |
+| Organizations, knowledge and collaboration | Incomplete or failing | Team workspace foundation from #46. Scoped administrator audit viewer with cross-role integration tests. | Invitation delivery, preferences, mentions, activity, version comparison, bulk operations and full export. |
+| Document intelligence | Incomplete or failing | Existing secure upload, processing outbox, provider-configured OCR and extracted text workflows remain in use. | Production provider verification, quarantine and malware scanning, previews, batch and classification workflows, quotas, lifecycle and recovery. |
+| AI knowledge workflows | Incomplete or failing | Workspace-aware RAG and excerpt-based summaries from #46. | Persistent summaries and memory, entity and relationship graph, research execution and approval, and reproducible retrieval evaluation. |
+| Monetization and developer platform | Incomplete or failing | No new production billing or developer platform claims. | Billing lifecycle, metering, entitlements, quotas, scoped keys, signed webhooks, integration lifecycle and administrative experiences. |
+| Public and application UX | Incomplete or failing | Existing library and team journeys remain available. Session security and audit screens extend the application. | Remaining product, settings, onboarding, commercial and public journeys. |
+| Container and deployment | Implemented; external verification pending | Multi-stage targets, non-root runtime, health checks, container CI, and host deployment manifest. | Registry publication, managed service provisioning, secret management, approval-gated deployment, restore and rollback rehearsal. |
+| Security, reliability and operations | Incomplete or failing | Existing CI/security baseline passed. Session and audit changes add owner/role restrictions. | Remaining isolation review, application security, ops automation, tracing, recovery, observability, performance and cost controls. |
+| Provider acceptance and public launch | Blocked by an external prerequisite | Deployment instructions list the application host and credential requirements. | Complete the engineering gates first, then configure services and run the staging and production sign-off. |
