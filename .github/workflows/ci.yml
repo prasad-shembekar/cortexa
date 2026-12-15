@@ -57,7 +57,7 @@ jobs:
 
       - name: Upload API coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: api-coverage
           path: apps/api/coverage
@@ -191,7 +191,7 @@ jobs:
 
       - name: Upload web server logs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-browser-smoke-logs
           path: /tmp/information-os-web.log
@@ -236,7 +236,7 @@ jobs:
         run: node apps/web/e2e/accessibility.mjs
       - name: Upload web server logs on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: accessibility-web-server-logs
           path: /tmp/information-os-a11y-web.log
