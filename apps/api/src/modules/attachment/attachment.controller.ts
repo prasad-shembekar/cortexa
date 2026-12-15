@@ -3,10 +3,12 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
   Query,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -119,6 +121,21 @@ export class AttachmentController {
   })
   findChunks(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
     return this.attachmentService.findChunks(user.sub, id);
+  }
+
+  @Get(':id/download')
+  @Header('Cache-Control', 'private, no-store')
+  async download(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    const bytes = await this.attachmentService.download(user.sub, id);
+    return new StreamableFile(bytes, {
+      type: 'application/octet-stream',
+      disposition: 'attachment',
+    });
+  }
+
+  @Post(':id/retry')
+  retry(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.attachmentService.retryProcessing(user.sub, id);
   }
 
   @Get(':id')

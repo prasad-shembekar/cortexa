@@ -83,7 +83,7 @@ describe('AttachmentService', () => {
 
       const dto: CreateAttachmentDto = {
         contentId: 'content-1',
-        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        storageProvider: StorageProvider.LOCAL,
         originalFileName: 'resume.pdf',
         extension: 'pdf',
         path: 'attachments/resume.pdf',
@@ -348,6 +348,8 @@ describe('AttachmentService', () => {
       const attachment = {
         id: attachmentId,
         storageProvider: StorageProvider.CLOUDFLARE_R2,
+        contentId: 'content-1',
+        extension: 'pdf',
         path: 'attachments/user-1/content-1/attachment-1.pdf',
       };
 

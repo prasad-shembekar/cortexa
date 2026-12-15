@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   Injectable,
   NestInterceptor,
+  StreamableFile,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { Observable, map } from 'rxjs';
@@ -24,7 +25,8 @@ export class TransformResponseInterceptor implements NestInterceptor<
     const request = context.switchToHttp().getRequest<RequestWithId>();
 
     return next.handle().pipe(
-      map((response: unknown): Record<string, unknown> => {
+      map((response: unknown) => {
+        if (response instanceof StreamableFile) return response;
         const baseResponse: Record<string, unknown> = {
           success: true,
           message: 'Request successful',

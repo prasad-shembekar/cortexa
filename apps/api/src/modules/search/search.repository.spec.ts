@@ -1,4 +1,5 @@
 import { OpenSearchService } from '../../common/opensearch/opensearch.service';
+import { workspaceContext } from '../../common/workspace/workspace-context';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import type { EmbeddingProvider } from './embedding-provider.interface';
 import { SearchRepository } from './search.repository';
@@ -39,6 +40,22 @@ describe('SearchRepository tenant isolation and hybrid ranking', () => {
     expect(request.body.query.bool.filter).toContainEqual({
       term: { userId: 'user-a' },
     });
+    expect(request.body.query.bool.filter).toContainEqual({
+      bool: { must_not: { exists: { field: 'teamWorkspaceId' } } },
+    });
+  });
+
+  it('filters team lexical results by workspace instead of the author', async () => {
+    await workspaceContext.run(
+      { id: 'workspace-a', organizationId: 'org-a', userId: 'user-a' },
+      () => repository.search('user-a', 'meeting notes', 1, 10),
+    );
+    const request = searchMock.mock.calls[0]?.[0] as {
+      body: { query: { bool: { filter: unknown[] } } };
+    };
+    expect(request.body.query.bool.filter).toEqual([
+      { term: { teamWorkspaceId: 'workspace-a' } },
+    ]);
   });
 
   it('escapes wildcard operators supplied in the search phrase', async () => {

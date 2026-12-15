@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiFetch, apiRequest } from "@/lib/api/client";
 
 export interface AttachmentItem {
   id: string;
@@ -133,6 +133,26 @@ export interface AttachmentChunkItem {
   text: string;
   characterCount: number;
   metadata?: unknown;
+}
+
+export async function downloadAttachment(attachment: AttachmentItem) {
+  const response = await apiFetch(`/attachments/${encodeURIComponent(attachment.id)}/download`, {
+    requiresAuth: true,
+  });
+  if (!response.ok) throw new Error("This file could not be downloaded.");
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = attachment.originalFileName;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+export async function retryAttachment(id: string) {
+  await apiRequest(`/attachments/${encodeURIComponent(id)}/retry`, {
+    method: "POST",
+    requiresAuth: true,
+  });
 }
 
 export async function getAttachmentChunks(id: string): Promise<AttachmentChunkItem[]> {

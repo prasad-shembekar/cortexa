@@ -190,22 +190,19 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
     switch (event.entityType) {
       case SearchOutboxEntityType.CONTENT: {
         const content = await this.prisma.content.findFirst({
-          where: { id: event.entityId, userId: event.userId, deletedAt: null },
+          where: { id: event.entityId, deletedAt: null },
         });
         if (content) {
           await this.searchIndex.indexContent(content);
-          await this.synchronizeContentAttachments(
-            event.entityId,
-            event.userId,
-          );
+          await this.synchronizeContentAttachments(event.entityId);
         } else {
-          await this.deleteContentAndAttachments(event.entityId, event.userId);
+          await this.deleteContentAndAttachments(event.entityId);
         }
         return;
       }
       case SearchOutboxEntityType.FOLDER: {
         const folder = await this.prisma.folder.findFirst({
-          where: { id: event.entityId, userId: event.userId, deletedAt: null },
+          where: { id: event.entityId, deletedAt: null },
         });
         if (folder) await this.searchIndex.indexFolder(folder);
         else await this.searchIndex.deleteFolder(event.entityId);
@@ -215,7 +212,7 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
         const attachment = await this.prisma.attachment.findFirst({
           where: {
             id: event.entityId,
-            content: { userId: event.userId, deletedAt: null },
+            content: { deletedAt: null },
           },
         });
         if (attachment) await this.searchIndex.indexAttachment(attachment);
@@ -227,12 +224,11 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
 
   private async synchronizeContentAttachments(
     contentId: string,
-    userId: string,
   ): Promise<void> {
     const attachments = await this.prisma.attachment.findMany({
       where: {
         contentId,
-        content: { userId, deletedAt: null },
+        content: { deletedAt: null },
       },
     });
 
@@ -241,12 +237,9 @@ export class SearchOutboxWorker implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async deleteContentAndAttachments(
-    contentId: string,
-    userId: string,
-  ): Promise<void> {
+  private async deleteContentAndAttachments(contentId: string): Promise<void> {
     const attachments = await this.prisma.attachment.findMany({
-      where: { contentId, content: { userId } },
+      where: { contentId },
       select: { id: true },
     });
 

@@ -1,3 +1,7 @@
+import {
+  workspaceScope,
+  workspaceSelection,
+} from '../../common/workspace/workspace-context';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Content, ContentTag, Prisma, Tag } from '@prisma/client';
 
@@ -16,18 +20,18 @@ export class TagRepository extends BaseRepository {
     try {
       return await this.prisma.$transaction(async (transaction) => {
         const workspace = await transaction.workspace.findFirst({
-          where: { ownerUserId: userId, slug: 'personal' },
+          where: workspaceSelection(userId),
           select: { id: true },
         });
-        const personalWorkspace = this.throwIfNotFound(
+        const activeWorkspace = this.throwIfNotFound(
           workspace,
-          'Personal workspace not found',
+          'Workspace not found',
         );
         return transaction.tag.create({
           data: {
             id,
             userId,
-            workspaceId: personalWorkspace.id,
+            workspaceId: activeWorkspace.id,
             name: dto.name.trim(),
             color: dto.color,
           },
@@ -47,7 +51,7 @@ export class TagRepository extends BaseRepository {
 
   async findManyForUser(userId: string): Promise<Tag[]> {
     return this.prisma.tag.findMany({
-      where: { userId, workspace: { ownerUserId: userId, slug: 'personal' } },
+      where: workspaceScope(userId),
       orderBy: { name: 'asc' },
     });
   }
@@ -56,8 +60,7 @@ export class TagRepository extends BaseRepository {
     const tag = await this.prisma.tag.findFirst({
       where: {
         id,
-        userId,
-        workspace: { ownerUserId: userId, slug: 'personal' },
+        ...workspaceScope(userId),
       },
     });
 
@@ -101,7 +104,7 @@ export class TagRepository extends BaseRepository {
     const assignments = await this.prisma.contentTag.findMany({
       where: {
         contentId,
-        tag: { userId, workspaceId: content.workspaceId },
+        tag: { ...workspaceScope(userId), workspaceId: content.workspaceId },
       },
       select: { tag: true },
       orderBy: { tag: { name: 'asc' } },
@@ -157,8 +160,7 @@ export class TagRepository extends BaseRepository {
     const content = await this.prisma.content.findFirst({
       where: {
         id: contentId,
-        userId,
-        workspace: { ownerUserId: userId, slug: 'personal' },
+        ...workspaceScope(userId),
         deletedAt: null,
       },
     });

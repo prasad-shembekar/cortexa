@@ -50,6 +50,10 @@ export class SearchIndexService implements OnModuleInit {
     });
 
     if (exists.body) {
+      await client.indices.putMapping({
+        index: this.indexName,
+        body: { properties: { teamWorkspaceId: { type: 'keyword' } } },
+      });
       return;
     }
 
@@ -65,6 +69,7 @@ export class SearchIndexService implements OnModuleInit {
             entityType: { type: 'keyword' },
             entityId: { type: 'keyword' },
             userId: { type: 'keyword' },
+            teamWorkspaceId: { type: 'keyword' },
             contentId: { type: 'keyword' },
             title: { type: 'text' },
             description: { type: 'text' },
@@ -91,6 +96,7 @@ export class SearchIndexService implements OnModuleInit {
         entityType: 'CONTENT',
         entityId: content.id,
         userId: content.userId,
+        teamWorkspaceId: await this.getTeamWorkspaceId(content.workspaceId),
         title: content.title,
         description: content.description,
         contentType: content.type,
@@ -129,6 +135,7 @@ export class SearchIndexService implements OnModuleInit {
         entityType: 'FOLDER',
         entityId: folder.id,
         userId: folder.userId,
+        teamWorkspaceId: await this.getTeamWorkspaceId(folder.workspaceId),
         name: folder.name,
         description: folder.description,
         createdAt: folder.createdAt,
@@ -165,6 +172,7 @@ export class SearchIndexService implements OnModuleInit {
       },
       select: {
         userId: true,
+        workspace: { select: { id: true, organizationId: true } },
       },
     });
 
@@ -179,6 +187,9 @@ export class SearchIndexService implements OnModuleInit {
         entityType: 'ATTACHMENT',
         entityId: attachment.id,
         userId: content.userId,
+        teamWorkspaceId: content.workspace.organizationId
+          ? content.workspace.id
+          : undefined,
         contentId: attachment.contentId,
         originalFileName: attachment.originalFileName,
         extension: attachment.extension,
@@ -218,6 +229,7 @@ export class SearchIndexService implements OnModuleInit {
       select: {
         id: true,
         userId: true,
+        workspace: { select: { id: true, organizationId: true } },
         title: true,
         description: true,
         type: true,
@@ -233,6 +245,7 @@ export class SearchIndexService implements OnModuleInit {
       select: {
         id: true,
         userId: true,
+        workspace: { select: { id: true, organizationId: true } },
         name: true,
         description: true,
         createdAt: true,
@@ -257,6 +270,7 @@ export class SearchIndexService implements OnModuleInit {
         content: {
           select: {
             userId: true,
+            workspace: { select: { id: true, organizationId: true } },
           },
         },
       },
@@ -276,6 +290,9 @@ export class SearchIndexService implements OnModuleInit {
           entityType: 'CONTENT',
           entityId: content.id,
           userId: content.userId,
+          teamWorkspaceId: content.workspace.organizationId
+            ? content.workspace.id
+            : undefined,
           title: content.title,
           description: content.description,
           contentType: content.type,
@@ -297,6 +314,9 @@ export class SearchIndexService implements OnModuleInit {
           entityType: 'FOLDER',
           entityId: folder.id,
           userId: folder.userId,
+          teamWorkspaceId: folder.workspace.organizationId
+            ? folder.workspace.id
+            : undefined,
           name: folder.name,
           description: folder.description,
           createdAt: folder.createdAt,
@@ -317,6 +337,9 @@ export class SearchIndexService implements OnModuleInit {
           entityType: 'ATTACHMENT',
           entityId: attachment.id,
           userId: attachment.content.userId,
+          teamWorkspaceId: attachment.content.workspace.organizationId
+            ? attachment.content.workspace.id
+            : undefined,
           contentId: attachment.contentId,
           originalFileName: attachment.originalFileName,
           extension: attachment.extension,
@@ -335,6 +358,14 @@ export class SearchIndexService implements OnModuleInit {
       body: operations,
       refresh: true,
     });
+  }
+
+  private async getTeamWorkspaceId(id: string) {
+    const workspace = await this.prisma.workspace.findUniqueOrThrow({
+      where: { id },
+      select: { organizationId: true },
+    });
+    return workspace.organizationId ? id : undefined;
   }
 
   getIndexName(): string {

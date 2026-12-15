@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { workspaceScope } from '../../common/workspace/workspace-context';
 
 import { LoggerService } from '../../common/logger/logger.service';
 import { IdService } from '../../common/id';
@@ -42,8 +43,7 @@ export class FolderService {
     const skip = (page - 1) * limit;
 
     const where: Prisma.FolderWhereInput = {
-      userId,
-      workspace: { ownerUserId: userId, slug: 'personal' },
+      ...workspaceScope(userId),
       deletedAt: null,
     };
 

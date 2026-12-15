@@ -158,7 +158,9 @@ export class AuthController {
     const cookies = cookieHeader.split(';').map((value) => value.trim());
     const cookie =
       cookies.find((value) => value.startsWith(`${REFRESH_COOKIE_NAME}=`)) ??
-      cookies.find((value) => value.startsWith(`${LEGACY_REFRESH_COOKIE_NAME}=`));
+      cookies.find((value) =>
+        value.startsWith(`${LEGACY_REFRESH_COOKIE_NAME}=`),
+      );
 
     if (!cookie) {
       return null;

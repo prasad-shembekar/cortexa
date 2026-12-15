@@ -76,7 +76,7 @@ model Folder {
 
   contents Content[]
 
-  @@unique([userId, parentFolderId, name])
+  @@unique([workspaceId, parentFolderId, name])
 
   @@index([userId])
   @@index([workspaceId])
@@ -281,7 +281,7 @@ model Tag {
 
   contents ContentTag[]
 
-  @@unique([userId, name])
+  @@unique([workspaceId, name])
 
   @@index([userId])
   @@index([workspaceId])

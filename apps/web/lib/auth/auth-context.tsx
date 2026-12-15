@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
+import { clearActiveWorkspace } from "@/lib/api/workspace";
 
 import { getCurrentUser, logout as logoutRequest } from "./auth";
 
@@ -38,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const currentUser = await getCurrentUser();
       setUser(currentUser);
     } catch {
+      clearActiveWorkspace();
       clearTokens();
       setUser(null);
     } finally {
@@ -59,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await logoutRequest();
     } finally {
       setUser(null);
+      clearActiveWorkspace();
       clearTokens();
     }
   }

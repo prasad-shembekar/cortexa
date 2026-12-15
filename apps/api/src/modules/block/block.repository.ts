@@ -1,3 +1,4 @@
+import { workspaceScope } from '../../common/workspace/workspace-context';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Content, ContentBlock, Prisma } from '@prisma/client';
 
@@ -69,8 +70,7 @@ export class BlockRepository extends BaseRepository {
       where: {
         id: blockId,
         content: {
-          userId,
-          workspace: { ownerUserId: userId, slug: 'personal' },
+          ...workspaceScope(userId),
         },
       },
     });
@@ -105,8 +105,7 @@ export class BlockRepository extends BaseRepository {
       where: {
         contentId,
         content: {
-          userId,
-          workspace: { ownerUserId: userId, slug: 'personal' },
+          ...workspaceScope(userId),
         },
       },
       orderBy: {
@@ -325,8 +324,7 @@ export class BlockRepository extends BaseRepository {
     const content = await this.prisma.content.findFirst({
       where: {
         id: contentId,
-        userId,
-        workspace: { ownerUserId: userId, slug: 'personal' },
+        ...workspaceScope(userId),
       },
     });
 

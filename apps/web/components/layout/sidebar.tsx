@@ -1,5 +1,7 @@
 "use client";
 
+import { WorkspaceSelector } from "./workspace-selector";
+
 import {
   Archive,
   Bell,
@@ -199,7 +201,6 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             </div>
             <div className="min-w-0">
               <div className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">Cortexa</div>
-              <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">Personal knowledge system</div>
             </div>
           </button>
 
@@ -208,6 +209,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           </button>
         </div>
 
+        <WorkspaceSelector />
         <div className="px-3 pt-4">
           <button
             type="button"

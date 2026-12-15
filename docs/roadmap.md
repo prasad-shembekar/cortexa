@@ -1,8 +1,8 @@
 # Cortexa — Complete SaaS Product & Engineering Roadmap
 
 > **Product direction:** Complete AI-native knowledge SaaS. MVP is not the final destination.
-> **Delivery model:** Two consolidated implementation PRs: (1) Complete SaaS Platform, (2) Production Deployment & Enterprise Readiness.
-> **Status:** Living source of truth — 2026-11-08.
+> **Delivery model:** Two implementation PRs from the post-#36 baseline, followed by verified public deployment.
+> **Status:** First implementation PR under review.
 
 ## 1. Product vision
 
@@ -46,11 +46,13 @@ The target product includes personal knowledge management, team workspaces, docu
 
 The existence of these foundations does not mean every production operating path, provider integration, recovery drill or user journey has been verified.
 
-## 4. PR 1 — Complete SaaS Platform
+## 4. PR 1 — Team workspaces and the core knowledge lifecycle
 
-**Branch:** `saas/complete-platform`  
-**Pull request:** [#36](https://github.com/prasad-shembekar/information-os/pull/36)  
-**Status:** Draft / in progress.
+**Branch:** `codex/saas-workspaces`
+
+**Baseline:** [Merged PR #36](https://github.com/prasad-shembekar/cortexa/pull/36) and the personal workspace migration already on main.
+
+The first tranche covers isolation and the day-to-day team knowledge lifecycle. PR 2 owns the remaining product capabilities and release readiness listed below. “First half” is a split by delivery scope; it does not express estimated effort.
 
 ### 4.1 Organization and workspace control plane
 
@@ -64,11 +66,12 @@ The existence of these foundations does not mean every production operating path
 - [x] Initial authorization tests and ADR.
 - [x] Member role management and removal with last-owner protection.
 - [x] Invitation revocation and pending-invitation management.
-- [ ] Workspace selection and active-workspace context.
-- [ ] Explicit workspace ownership for content, folders and tags.
-- [ ] Tenant authorization for content, folders, blocks, tags, attachments, search, chunks and embeddings.
-- [ ] Data migration/backfill that preserves existing personal data as private personal workspaces.
-- [ ] Cross-tenant negative integration and browser tests.
+- [x] Workspace selection in the existing shell with request-level membership checks.
+- [x] Explicit workspace ownership for content, folders and tags.
+- [x] Workspace scope for content, folders, blocks, tags, attachments, search, chunks and embeddings.
+- [x] Personal workspace migration and backfill (already on main).
+- [x] Repository isolation and membership-revocation regressions, and browser coverage for workspace switching.
+- [ ] Full live cross-tenant browser journey across two authenticated users and production-equivalent services.
 - [ ] Mail delivery provider and invitation delivery workflow.
 
 **Security gate:** organization membership alone must never grant access to another user's existing personal content. Shared content is not enabled until every resource and derived index is workspace-scoped.
@@ -80,7 +83,9 @@ The existence of these foundations does not mean every production operating path
 - [x] Version listing and restore API.
 - [x] Discussion/comment schema and owner-scoped API.
 - [x] Content history frontend panel.
-- [ ] Team-shared comments, mentions and notifications after workspace authorization is complete.
+- [x] Team-shared discussions and version history. Comment authors retain edit and delete rights on their own comments.
+- [x] In-app notifications for replies to team comments.
+- [ ] Mention autocomplete, mention delivery, and workspace-aware notification links.
 - [ ] Version diff and richer block/attachment snapshots.
 - [ ] Activity feed and organization audit viewer.
 - [x] Notification schema and authenticated inbox API.
@@ -93,11 +98,13 @@ The existence of these foundations does not mean every production operating path
 - [x] Document processing outbox and worker foundation.
 - [x] Chunking and embedding pipeline foundation.
 - [ ] Production OCR provider integration and operational quotas.
-- [ ] File signature validation and malware scanning.
+- [x] Upload file signature validation (already on main).
+- [ ] Malware scanning and quarantine.
 - [ ] Thumbnail and preview generation workers.
 - [ ] Bulk ingestion and batch status.
-- [ ] Extraction metadata and classification.
-- [ ] Reprocessing UI and failure recovery.
+- [x] Extraction method, chunk counts and text preview (already on main).
+- [x] Authorized file downloads and retry of failed extraction from the attachment UI.
+- [ ] Document classification and operational recovery for dispatcher dead letters.
 - [ ] Import/export workflows.
 
 ### 4.4 AI knowledge platform
@@ -106,7 +113,8 @@ The existence of these foundations does not mean every production operating path
 - [x] Vector retrieval foundation.
 - [x] Hybrid lexical + semantic retrieval.
 - [x] RAG assistant with citations and untrusted-source handling.
-- [ ] AI summaries and configurable summarization.
+- [x] On-demand AI summaries grounded in scoped document excerpts, with citations.
+- [ ] Configurable and persistent summaries.
 - [ ] Automatic tagging and categorization.
 - [ ] Entity extraction and knowledge graph.
 - [ ] Relationship exploration UI.
@@ -133,17 +141,16 @@ The existence of these foundations does not mean every production operating path
 - [x] Invitation acceptance page.
 - [x] Notification inbox.
 - [x] Content discussion and version history panel.
-- [ ] Active workspace selector and clear personal/team context.
-- [ ] Workspace-aware content, folder and search experiences.
-- [ ] Collaboration, member, invite and role-management UI.
+- [x] Active workspace selector and workspace-aware library, search, assistant, and trash.
+- [x] Discussions, history, and existing organization member, invitation and role controls.
 - [ ] Billing, plan and usage pages.
 - [ ] Integration and API-key management.
 - [ ] AI summaries, graph and agent workflow experiences.
 - [ ] Complete loading, error, empty, responsive and accessible states.
 
-## 5. PR 2 — Production Deployment & Enterprise Readiness
+## 5. PR 2 — Remaining SaaS capabilities and production readiness
 
-**Status:** Not started. Begins after PR 1 has a stable, tested product architecture.
+**Status:** Pending. The open items under Section 4 are part of PR 2, together with every gate below. Verify the public release after PR 2 is approved and merged.
 
 ### 5.1 Deployment and infrastructure
 
@@ -211,8 +218,7 @@ Cortexa may be called production-ready only when:
 
 ## 7. Execution rules
 
-- Keep PR #36 as the single consolidated SaaS product PR.
-- Keep PR #37 (or next available number) for production deployment and enterprise readiness.
+- Keep both implementation changes consolidated in their respective PRs.
 - Implement cohesive feature groups in the existing PR; avoid tiny PR fragmentation.
 - Do not merge a draft or claim completion while acceptance criteria are outstanding.
 - Fix regressions on the same PR and rerun all affected checks.

@@ -41,9 +41,6 @@ export function AppShell({
             Cortexa
           </p>
 
-          <p className="truncate text-[9px] text-[var(--text-muted)]">
-            Personal knowledge system
-          </p>
         </div>
       </header>
 

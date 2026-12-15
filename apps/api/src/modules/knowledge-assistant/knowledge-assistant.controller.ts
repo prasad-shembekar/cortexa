@@ -1,4 +1,4 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
@@ -31,5 +31,14 @@ export class KnowledgeAssistantController {
   })
   ask(@CurrentUser() user: JwtPayload, @Body() dto: AskAssistantDto) {
     return this.assistant.ask(user.sub, dto.question);
+  }
+
+  @Post('summaries/:contentId')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  summarize(
+    @CurrentUser() user: JwtPayload,
+    @Param('contentId') contentId: string,
+  ) {
+    return this.assistant.summarize(user.sub, contentId);
   }
 }

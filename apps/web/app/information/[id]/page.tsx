@@ -19,6 +19,7 @@ import { ContentEditDialog } from "@/components/content/content-edit-dialog";
 import { BlockEditor } from "@/components/content/block-editor";
 import { ContentTagManager } from "@/components/content/content-tag-manager";
 import { DocumentExtractionPreview } from "@/components/content/document-extraction-preview";
+import { DocumentSummary } from "@/components/content/document-summary";
 import { ContentHistoryPanel } from "@/components/content/content-history-panel";
 import { AppShell } from "@/components/layout/app-shell";
 import {
@@ -30,6 +31,8 @@ import {
   deleteAttachment,
   getContentAttachments,
   uploadAttachment,
+  downloadAttachment,
+  retryAttachment,
   type AttachmentItem,
 } from "@/lib/api/attachments";
 import { getFolders, type FolderItem } from "@/lib/api/folders";
@@ -348,6 +351,9 @@ export default function ContentDetailPage() {
 
           <BlockEditor contentId={content.id} />
           <ContentTagManager contentId={content.id} />
+          {attachments.some((attachment) => attachment.processingStatus === "COMPLETED") && (
+            <DocumentSummary key={contentId} contentId={contentId} />
+          )}
           <ContentHistoryPanel
             contentId={content.id}
             onRestored={() => {
@@ -411,6 +417,31 @@ export default function ContentDetailPage() {
                       <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">{formatFileSize(attachment.size)} · {attachment.mimeType}</p>
                       <p className="mt-1 text-[9px] text-[var(--text-muted)]" role="status">{attachment.processingStatus === 'COMPLETED' ? 'Text extracted' : attachment.processingStatus === 'FAILED' ? `Processing failed: ${attachment.processingError ?? 'Unknown error'}` : attachment.processingStatus === 'PROCESSING' ? 'Extracting text…' : 'Queued for extraction'}</p>
                       <DocumentExtractionPreview attachmentId={attachment.id} processingStatus={attachment.processingStatus} />
+                      <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                        {attachment.storageProvider === "CLOUDFLARE_R2" && (
+                          <button type="button" className="underline" onClick={() => {
+                            setAttachmentError("");
+                            void downloadAttachment(attachment).catch((failure: unknown) => {
+                              setAttachmentError(failure instanceof Error ? failure.message : "Download failed.");
+                            });
+                          }}>Download</button>
+                        )}
+                        {attachment.processingStatus === "FAILED" && (
+                          <button type="button" className="underline" onClick={() => {
+                            setAttachmentError("");
+                            void retryAttachment(attachment.id).then(() => {
+                              setAttachmentReloadVersion((version) => version + 1);
+                            }).catch((failure: unknown) => {
+                              setAttachmentError(failure instanceof Error ? failure.message : "Could not queue processing.");
+                            });
+                          }}>Retry extraction</button>
+                        )}
+                        {["PENDING", "PROCESSING"].includes(attachment.processingStatus) && (
+                          <button type="button" className="underline" onClick={() => setAttachmentReloadVersion((version) => version + 1)}>
+                            Refresh status
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <button
                       type="button"

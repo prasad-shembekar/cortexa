@@ -1,7 +1,12 @@
 import {
+  teamWorkspace,
+  workspaceScope,
+} from '../../common/workspace/workspace-context';
+import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
@@ -157,6 +162,34 @@ export class SearchRepository {
     };
   }
 
+  async loadSummarySources(userId: string, contentId: string, limit: number) {
+    const content = await this.prisma.content.findFirst({
+      where: { id: contentId, ...workspaceScope(userId), deletedAt: null },
+      select: { title: true },
+    });
+    if (!content) throw new NotFoundException('Content not found');
+
+    const chunks = await this.prisma.documentChunk.findMany({
+      where: {
+        contentId,
+        attachment: {
+          contentId,
+          content: { ...workspaceScope(userId), deletedAt: null },
+        },
+      },
+      orderBy: [{ chunkIndex: 'asc' }, { attachmentId: 'asc' }],
+      take: limit,
+      select: { id: true, attachmentId: true, chunkIndex: true, text: true },
+    });
+    return chunks.map(({ id, ...chunk }) => ({
+      ...chunk,
+      chunkId: id,
+      contentId,
+      title: content.title,
+      similarity: null,
+    }));
+  }
+
   async retrieveRelevantChunks(
     userId: string,
     query: string,
@@ -173,12 +206,13 @@ export class SearchRepository {
 
     const vectorLiteral = '[' + vector.join(',') + ']';
     return this.prisma.$queryRawUnsafe<RetrievedChunk[]>(
-      'SELECT chunk."id" AS "chunkId", content."id" AS "contentId", chunk."attachmentId" AS "attachmentId", chunk."chunkIndex" AS "chunkIndex", content."title" AS "title", chunk."text" AS "text", (1 - (embedding."embedding" <=> $1::vector))::float8 AS "similarity" FROM "ChunkEmbedding" AS embedding INNER JOIN "DocumentChunk" AS chunk ON chunk."id" = embedding."chunkId" INNER JOIN "Content" AS content ON content."id" = chunk."contentId" WHERE embedding."userId" = $2 AND embedding."provider" = $3 AND embedding."model" = $4 AND content."userId" = $2 AND content."deletedAt" IS NULL ORDER BY embedding."embedding" <=> $1::vector ASC LIMIT $5',
+      'SELECT chunk."id" AS "chunkId", content."id" AS "contentId", chunk."attachmentId" AS "attachmentId", chunk."chunkIndex" AS "chunkIndex", content."title" AS "title", chunk."text" AS "text", (1 - (embedding."embedding" <=> $1::vector))::float8 AS "similarity" FROM "ChunkEmbedding" AS embedding INNER JOIN "DocumentChunk" AS chunk ON chunk."id" = embedding."chunkId" INNER JOIN "Content" AS content ON content."id" = chunk."contentId" INNER JOIN "Attachment" AS attachment ON attachment."id" = chunk."attachmentId" AND attachment."contentId" = content."id" INNER JOIN "Workspace" AS workspace ON workspace."id" = content."workspaceId" WHERE embedding."provider" = $3 AND embedding."model" = $4 AND content."deletedAt" IS NULL AND (($6::text IS NULL AND workspace."ownerUserId" = $2 AND embedding."userId" = $2) OR (workspace."id" = $6 AND EXISTS (SELECT 1 FROM "OrganizationMember" AS member WHERE member."organizationId" = workspace."organizationId" AND member."userId" = $2))) ORDER BY embedding."embedding" <=> $1::vector ASC LIMIT $5',
       vectorLiteral,
       userId,
       this.embeddingProvider.providerName,
       this.embeddingProvider.model,
       Math.max(1, Math.min(limit, 12)),
+      teamWorkspace(userId)?.id ?? null,
     );
   }
 
@@ -190,7 +224,13 @@ export class SearchRepository {
   ): Promise<LexicalSearchResult> {
     const client = this.openSearchService.getClient();
     const wildcardQuery = query.toLowerCase().replace(/([\\*?])/g, '\\$1');
-    const filters: object[] = [{ term: { userId } }];
+    const team = teamWorkspace(userId);
+    const filters: object[] = team
+      ? [{ term: { teamWorkspaceId: team.id } }]
+      : [
+          { term: { userId } },
+          { bool: { must_not: { exists: { field: 'teamWorkspaceId' } } } },
+        ];
 
     if (type) filters.push({ term: { entityType: type } });
 
@@ -266,12 +306,13 @@ export class SearchRepository {
   ): Promise<SearchResult[]> {
     const vectorLiteral = '[' + vector.join(',') + ']';
     const rows = await this.prisma.$queryRawUnsafe<SemanticSearchRow[]>(
-      'WITH ranked AS (SELECT content."id" AS "entityId", \u0027CONTENT\u0027 AS "entityType", content."userId" AS "userId", content."id" AS "contentId", content."title" AS "title", content."description" AS "description", content."type"::text AS "contentType", chunk."text" AS "snippet", content."createdAt" AS "createdAt", content."updatedAt" AS "updatedAt", embedding."embedding" <=> $1::vector AS "distance", ROW_NUMBER() OVER (PARTITION BY content."id" ORDER BY embedding."embedding" <=> $1::vector ASC) AS "contentRank" FROM "ChunkEmbedding" AS embedding INNER JOIN "DocumentChunk" AS chunk ON chunk."id" = embedding."chunkId" INNER JOIN "Content" AS content ON content."id" = chunk."contentId" WHERE embedding."userId" = $2 AND embedding."provider" = $3 AND embedding."model" = $4 AND content."userId" = $2 AND content."deletedAt" IS NULL) SELECT "entityId", "entityType", "userId", "contentId", "title", "description", "contentType", "snippet", "createdAt", "updatedAt" FROM ranked WHERE "contentRank" = 1 ORDER BY "distance" ASC LIMIT $5',
+      'WITH ranked AS (SELECT content."id" AS "entityId", \u0027CONTENT\u0027 AS "entityType", content."userId" AS "userId", content."id" AS "contentId", content."title" AS "title", content."description" AS "description", content."type"::text AS "contentType", chunk."text" AS "snippet", content."createdAt" AS "createdAt", content."updatedAt" AS "updatedAt", embedding."embedding" <=> $1::vector AS "distance", ROW_NUMBER() OVER (PARTITION BY content."id" ORDER BY embedding."embedding" <=> $1::vector ASC) AS "contentRank" FROM "ChunkEmbedding" AS embedding INNER JOIN "DocumentChunk" AS chunk ON chunk."id" = embedding."chunkId" INNER JOIN "Content" AS content ON content."id" = chunk."contentId" INNER JOIN "Attachment" AS attachment ON attachment."id" = chunk."attachmentId" AND attachment."contentId" = content."id" INNER JOIN "Workspace" AS workspace ON workspace."id" = content."workspaceId" WHERE embedding."provider" = $3 AND embedding."model" = $4 AND content."deletedAt" IS NULL AND (($6::text IS NULL AND workspace."ownerUserId" = $2 AND embedding."userId" = $2) OR (workspace."id" = $6 AND EXISTS (SELECT 1 FROM "OrganizationMember" AS member WHERE member."organizationId" = workspace."organizationId" AND member."userId" = $2)))) SELECT "entityId", "entityType", "userId", "contentId", "title", "description", "contentType", "snippet", "createdAt", "updatedAt" FROM ranked WHERE "contentRank" = 1 ORDER BY "distance" ASC LIMIT $5',
       vectorLiteral,
       userId,
       this.embeddingProvider.providerName,
       this.embeddingProvider.model,
       limit,
+      teamWorkspace(userId)?.id ?? null,
     );
 
     return rows.map((row) => ({

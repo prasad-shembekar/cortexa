@@ -1,4 +1,8 @@
 import {
+  teamWorkspace,
+  workspaceScope,
+} from '../../common/workspace/workspace-context';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -46,6 +50,8 @@ export class ContentHistoryService {
     dto: CreateCommentDto,
   ) {
     await this.requireOwnedContent(userId, contentId);
+    const team = teamWorkspace(userId);
+    let replyRecipient: string | undefined;
     if (dto.parentCommentId) {
       const parent = await this.prisma.contentComment.findFirst({
         where: {
@@ -54,9 +60,10 @@ export class ContentHistoryService {
           deletedAt: null,
           parentCommentId: null,
         },
-        select: { id: true },
+        select: { id: true, authorId: true },
       });
       if (!parent) throw new NotFoundException('Parent comment not found');
+      if (parent.authorId !== userId) replyRecipient = parent.authorId;
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -79,12 +86,35 @@ export class ContentHistoryService {
         data: {
           id: randomUUID(),
           actorId: userId,
+          organizationId: team?.organizationId,
           action: 'CONTENT_COMMENT_CREATED',
           resourceType: 'CONTENT_COMMENT',
           resourceId: comment.id,
           metadata: { contentId },
         },
       });
+
+      if (team && replyRecipient) {
+        const recipient = await tx.organizationMember.findUnique({
+          where: {
+            organizationId_userId: {
+              organizationId: team.organizationId,
+              userId: replyRecipient,
+            },
+          },
+          select: { id: true },
+        });
+        if (recipient) {
+          await tx.notification.create({
+            data: {
+              id: randomUUID(),
+              userId: replyRecipient,
+              type: 'WORKSPACE_COMMENT_REPLY',
+              title: 'New reply in a workspace discussion',
+            },
+          });
+        }
+      }
 
       return comment;
     });
@@ -191,8 +221,7 @@ export class ContentHistoryService {
     const content = await this.prisma.content.findFirst({
       where: {
         id: contentId,
-        userId,
-        workspace: { ownerUserId: userId, slug: 'personal' },
+        ...workspaceScope(userId),
         deletedAt: null,
       },
     });

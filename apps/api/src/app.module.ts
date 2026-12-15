@@ -1,6 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
@@ -30,6 +30,7 @@ import { TagModule } from './modules/tag/tag.module';
 import { UserModule } from './modules/user/user.module';
 import { OrganizationModule } from './modules/organization/organization.module';
 import { NotificationModule } from './modules/notification/notification.module';
+import { WorkspaceInterceptor } from './common/workspace/workspace.interceptor';
 
 @Module({
   imports: [
@@ -89,6 +90,7 @@ import { NotificationModule } from './modules/notification/notification.module';
     NotificationModule,
   ],
   providers: [
+    { provide: APP_INTERCEPTOR, useClass: WorkspaceInterceptor },
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,

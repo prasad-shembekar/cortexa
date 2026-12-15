@@ -80,7 +80,6 @@ describe('SearchOutboxWorker', () => {
     expect(prisma.content.findFirst).toHaveBeenCalledWith({
       where: {
         id: 'content-1',
-        userId: 'user-1',
         deletedAt: null,
       },
     });
@@ -106,7 +105,7 @@ describe('SearchOutboxWorker', () => {
     expect(prisma.attachment.findMany).toHaveBeenCalledWith({
       where: {
         contentId: event.entityId,
-        content: { userId: event.userId, deletedAt: null },
+        content: { deletedAt: null },
       },
     });
     expect(searchIndex.indexAttachment).toHaveBeenCalledWith(attachment);
@@ -133,7 +132,6 @@ describe('SearchOutboxWorker', () => {
     expect(prisma.attachment.findMany).toHaveBeenCalledWith({
       where: {
         contentId: event.entityId,
-        content: { userId: event.userId },
       },
       select: { id: true },
     });

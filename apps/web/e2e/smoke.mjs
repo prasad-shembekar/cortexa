@@ -44,7 +44,42 @@ try {
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
   }
 
-  console.log('Browser smoke journeys passed: authentication forms, registration navigation, and protected AI/search routes.');
+  await page.route('**/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let data = [];
+    if (path === '/v1/auth/refresh') data = { accessToken: 'browser-fixture' };
+    if (path === '/v1/auth/me') data = { sub: 'member', email: 'member@example.test', displayName: 'Member' };
+    if (path === '/v1/organizations') {
+      data = [{
+        id: 'team', name: 'Test organization', members: [{ role: 'MEMBER' }],
+        workspaces: [{ id: 'team-workspace', name: 'Research' }],
+      }];
+    }
+    await route.fulfill({
+      json: { success: true, data, meta: { total: 0, page: 1, limit: 20, totalPages: 0 } },
+      headers: {
+        'access-control-allow-origin': baseUrl,
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-headers': 'Authorization, Content-Type, X-Workspace-Id',
+      },
+    });
+  });
+
+  await page.goto(`${baseUrl}/information`);
+  const workspace = page.getByLabel('Workspace', { exact: true });
+  await workspace.getByRole('option', { name: 'Research' }).waitFor({ state: 'attached' });
+  const contentRequest = (id) => page.waitForRequest((request) =>
+    new URL(request.url()).pathname === '/v1/content'
+      && request.method() === 'GET'
+      && (request.headers()['x-workspace-id'] ?? '') === id,
+  );
+  await Promise.all([contentRequest('team-workspace'), workspace.selectOption('team-workspace')]);
+  await workspace.getByRole('option', { name: 'Research' }).waitFor({ state: 'attached' });
+  if (await workspace.inputValue() !== 'team-workspace') throw new Error('Workspace selection was lost across navigation.');
+  await Promise.all([contentRequest(''), workspace.selectOption('')]);
+
+  console.log('Browser smoke journeys passed, including personal and team workspace switching.');
 } finally {
   await browser.close();
 }

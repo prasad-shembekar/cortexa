@@ -1,7 +1,7 @@
 "use client";
 
 import { History, LoaderCircle, MessageCircle, RotateCcw, Send } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   createContentComment,
@@ -21,6 +21,8 @@ export function ContentHistoryPanel({ contentId, onRestored }: ContentHistoryPan
   const [comments, setComments] = useState<ContentComment[]>([]);
   const [versions, setVersions] = useState<ContentVersion[]>([]);
   const [comment, setComment] = useState("");
+  const [replyTo, setReplyTo] = useState<ContentComment | null>(null);
+  const commentInput = useRef<HTMLTextAreaElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [restoringId, setRestoringId] = useState("");
@@ -53,9 +55,14 @@ export function ContentHistoryPanel({ contentId, onRestored }: ContentHistoryPan
     setIsSubmitting(true);
     setError("");
     try {
-      const created = await createContentComment(contentId, comment.trim());
-      setComments((current) => [...current, created]);
+      const created = await createContentComment(contentId, comment.trim(), replyTo?.id);
+      setComments((current) => replyTo
+        ? current.map((item) => item.id === replyTo.id
+          ? { ...item, replies: [...(item.replies ?? []), created] }
+          : item)
+        : [...current, created]);
       setComment("");
+      setReplyTo(null);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Unable to add comment.");
     } finally {
@@ -86,9 +93,15 @@ export function ContentHistoryPanel({ contentId, onRestored }: ContentHistoryPan
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">Discussion</h2>
           <span className="text-xs text-[var(--text-muted)]">{comments.length}</span>
         </div>
+        {replyTo && (
+          <div className="mb-2 flex justify-between gap-2 text-xs">
+            <span>Replying to {replyTo.author.displayName}</span>
+            <button type="button" className="underline" disabled={isSubmitting} onClick={() => setReplyTo(null)}>Cancel reply</button>
+          </div>
+        )}
         <form onSubmit={submitComment} className="flex gap-2">
-          <label className="sr-only" htmlFor="content-comment">Add a comment</label>
-          <textarea id="content-comment" value={comment} onChange={(event) => setComment(event.target.value)} maxLength={5000} rows={2} placeholder="Write a comment…" className="min-w-0 flex-1 resize-y rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
+          <label className="sr-only" htmlFor="content-comment">{replyTo ? "Add a reply" : "Add a comment"}</label>
+          <textarea ref={commentInput} id="content-comment" value={comment} onChange={(event) => setComment(event.target.value)} maxLength={5000} rows={2} placeholder={replyTo ? "Write a reply…" : "Write a comment…"} className="min-w-0 flex-1 resize-y rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
           <button type="submit" disabled={isSubmitting || !comment.trim()} aria-label="Send comment" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--foreground)] text-[var(--background)] disabled:opacity-40">
             {isSubmitting ? <LoaderCircle size={15} className="animate-spin" /> : <Send size={15} />}
           </button>
@@ -101,6 +114,10 @@ export function ContentHistoryPanel({ contentId, onRestored }: ContentHistoryPan
                 <time className="text-[10px] text-[var(--text-muted)]">{new Date(item.createdAt).toLocaleString()}</time>
               </div>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--text-secondary)]">{item.body}</p>
+              <button type="button" disabled={isSubmitting} className="mt-2 text-xs underline" onClick={() => {
+                setReplyTo(item);
+                commentInput.current?.focus();
+              }}>Reply</button>
               {item.replies?.map((reply) => (
                 <div key={reply.id} className="ml-4 mt-3 border-l border-[var(--border)] pl-3">
                   <p className="text-xs font-medium text-[var(--text-primary)]">{reply.author.displayName}</p>

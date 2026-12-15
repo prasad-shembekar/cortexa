@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { Attachment, StorageProvider } from '@prisma/client';
 
@@ -60,6 +64,11 @@ export class AttachmentService {
    * Create attachment metadata.
    */
   async create(userId: string, dto: CreateAttachmentDto): Promise<Attachment> {
+    if (dto.storageProvider === StorageProvider.CLOUDFLARE_R2) {
+      throw new BadRequestException(
+        'Use the upload endpoint to attach a storage object.',
+      );
+    }
     this.logger.info('Creating attachment', {
       userId,
       contentId: dto.contentId,
@@ -196,6 +205,30 @@ export class AttachmentService {
     }
   }
 
+  async download(userId: string, id: string) {
+    const attachment = await this.attachmentRepository.findByIdForUser(
+      userId,
+      id,
+    );
+    if (!this.isManagedObject(attachment)) {
+      throw new NotFoundException(
+        'Download is unavailable for this attachment.',
+      );
+    }
+    return this.cloudflareR2Service.download(attachment.path);
+  }
+
+  async retryProcessing(userId: string, id: string) {
+    const attachment = await this.attachmentRepository.findByIdForUser(
+      userId,
+      id,
+    );
+    if (!this.isManagedObject(attachment)) {
+      throw new BadRequestException('Only uploaded files can be processed.');
+    }
+    return this.attachmentRepository.retryProcessing(userId, id);
+  }
+
   async findChunks(userId: string, id: string) {
     await this.attachmentRepository.findByIdForUser(userId, id);
     return this.attachmentRepository.findChunksForUser(userId, id);
@@ -272,7 +305,7 @@ export class AttachmentService {
       id,
     );
 
-    if (attachment.storageProvider === StorageProvider.CLOUDFLARE_R2) {
+    if (this.isManagedObject(attachment)) {
       await this.cloudflareR2Service.delete(attachment.path);
     }
 
@@ -282,6 +315,19 @@ export class AttachmentService {
     );
 
     return deletedAttachment;
+  }
+
+  private isManagedObject(attachment: Attachment): boolean {
+    const [prefix, uploader, content, file, extra] = attachment.path.split('/');
+    const extension = attachment.extension ? `.${attachment.extension}` : '';
+    return (
+      attachment.storageProvider === StorageProvider.CLOUDFLARE_R2 &&
+      prefix === 'attachments' &&
+      Boolean(uploader) &&
+      content === attachment.contentId &&
+      file === attachment.id + extension &&
+      extra === undefined
+    );
   }
 
   /**
