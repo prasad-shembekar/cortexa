@@ -105,12 +105,25 @@ export class AuthService {
     return this.issueTokens(user.id, user.email, user.passwordHash, userAgent);
   }
 
-  getProfile(userId: string) {
-    return this.repository.getProfile(userId);
+  async getProfile(userId: string) {
+    const profile = await this.repository.getProfile(userId);
+    return {
+      ...profile,
+      notificationEmailAvailable: this.accounts?.isMailConfigured() ?? false,
+    };
   }
 
   updateProfile(userId: string, dto: UpdateAccountProfileDto) {
-    const { displayName, bio, theme, locale, timezone } = dto;
+    const {
+      displayName,
+      bio,
+      theme,
+      locale,
+      timezone,
+      notificationEmailEnabled,
+    } = dto;
+    if (notificationEmailEnabled === null)
+      throw new BadRequestException('Email preference must be true or false.');
     if (
       displayName !== undefined &&
       (typeof displayName !== 'string' || displayName.trim().length < 2)
@@ -139,6 +152,7 @@ export class AuthService {
     return this.repository.updateProfile(userId, {
       displayName: displayName?.trim(),
       bio: bio?.trim() ?? (bio === null ? '' : undefined),
+      notificationEmailEnabled,
       theme,
       ...preferences,
     });

@@ -22,6 +22,7 @@ export class PersonalExportService {
             id: true,
             email: true,
             emailVerifiedAt: true,
+            notificationEmailEnabled: true,
             displayName: true,
             bio: true,
             locale: true,

@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -8,6 +9,10 @@ import {
 } from 'class-validator';
 
 export class UpdateAccountProfileDto {
+  @IsOptional()
+  @IsBoolean()
+  notificationEmailEnabled?: boolean;
+
   @IsOptional()
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim() : (value as unknown),

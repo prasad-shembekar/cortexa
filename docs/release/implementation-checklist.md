@@ -6,7 +6,7 @@ Statuses are **Implemented and verified**, **Implemented; external verification 
 
 ## Continuation checkpoint
 
-See [the current checkpoint](./checkpoint.md). A-08 is the next unfinished identity task. B-04 and C-02 are the next unfinished collaboration and document safety tasks. Supplemental rows track source requirements and aliases, so their raw row count is not a unique count of outstanding engineering work.
+See [the current checkpoint](./checkpoint.md). A-08 account erasure, B-04 push preferences, and C-07 thumbnails remain open. Supplemental rows track source requirements and aliases, so their raw row count is not a unique count of outstanding engineering work.
 
 ## A — Identity and account lifecycle
 
@@ -38,8 +38,8 @@ Default dependency for this group: A tenancy and identity.
 | B-01 | Autocomplete active team members in a new comment or reply. | Existing OrganizationMember model | Content history service and discussion UI | Scope candidate search to the content's selected workspace; reject revoked members | PGLite candidate and rejection coverage; real-service browser acceptance pending | Implemented; external verification pending |
 | B-02 | Notify each eligible recipient once per comment, including a reply that mentions its parent author. | `20261215140000_workspace_notifications` | Content history transaction and inbox | Membership validation and unique delivery key | PGLite verifies combined mention and reply delivery; email and push are separate open requirements | Implemented; external verification pending |
 | B-03 | Open the target discussion in its original workspace. Hide notifications after membership revocation or content deletion. | `20261215140000_workspace_notifications` | NotificationService and inbox navigation | Composite content/workspace foreign key, membership-filtered inbox and normal route authorization | PGLite verifies the target and revoked-member inbox; real-service browser acceptance pending | Implemented; external verification pending |
-| B-04 | Email and push notification preferences | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
-| B-05 | Real notification delivery adapters | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-04 | Let users control email and push notification delivery. | `20261216110000_notification_email` | Auth profile preferences, Account settings, and cancellation of opted-out email | Default off; email only to verified addresses with current workspace access | Database regression covers opt-in and cancellation; push preferences remain open | Incomplete implementation |
+| B-05 | Deliver preferences-aware email and push reliably. | Same migration | NotificationEmailWorker uses the shared Resend transport | Provider idempotency, bounded retry, same-tenant recipient filter and generic email content | Simulated mail-provider coverage; live Resend verification and the push adapter remain open | Incomplete implementation |
 | B-06 | Complete activity feed | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-07 | Organization audit and administrative controls | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-08 | Rich content, block and attachment version snapshots | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |

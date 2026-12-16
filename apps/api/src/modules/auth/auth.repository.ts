@@ -10,6 +10,7 @@ const accountProfile = {
   email: true,
   displayName: true,
   emailVerifiedAt: true,
+  notificationEmailEnabled: true,
   bio: true,
   locale: true,
   timezone: true,
@@ -60,10 +61,23 @@ export class AuthRepository extends BaseRepository {
   }
 
   updateProfile(id: string, data: UpdateAccountProfileDto) {
-    return this.prisma.user.update({
-      where: { id, deletedAt: null },
-      data,
-      select: accountProfile,
+    return this.prisma.$transaction(async (tx) => {
+      const profile = await tx.user.update({
+        where: { id, deletedAt: null },
+        data,
+        select: accountProfile,
+      });
+      if (data.notificationEmailEnabled === false) {
+        await tx.notification.updateMany({
+          where: {
+            userId: id,
+            emailAvailableAt: { not: null },
+            emailSentAt: null,
+          },
+          data: { emailAvailableAt: null, emailLastError: 'OPTED_OUT' },
+        });
+      }
+      return profile;
     });
   }
 

@@ -11,6 +11,7 @@ import { SearchOutboxWorker } from './modules/search-outbox/search-outbox.worker
 import { EmbeddingOutboxWorker } from './modules/search/embedding-outbox.worker';
 import { InvitationMailWorker } from './modules/organization/invitation-mail.worker';
 import { AccountMailWorker } from './modules/auth/account-mail.worker';
+import { NotificationEmailWorker } from './modules/notification/notification-email.worker';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { AccountMailWorker } from './modules/auth/account-mail.worker';
     EmbeddingOutboxWorker,
     InvitationMailWorker,
     AccountMailWorker,
+    NotificationEmailWorker,
   ],
 })
 export class WorkerModule {}

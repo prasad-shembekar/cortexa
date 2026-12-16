@@ -54,7 +54,13 @@ try {
     const path = new URL(route.request().url()).pathname;
     let data = [];
     if (path === '/v1/auth/refresh') data = { accessToken: 'browser-fixture' };
-    if (path === '/v1/auth/me') data = { sub: 'member', email: 'member@example.test', displayName: 'Member' };
+    if (path === '/v1/auth/me') data = {
+      sub: 'member', email: 'member@example.test', displayName: 'Member',
+      emailVerifiedAt: new Date().toISOString(), notificationEmailAvailable: true, notificationEmailEnabled: false,
+    };
+    if (path === '/v1/auth/profile' && route.request().method() === 'PATCH') {
+      data = { email: 'member@example.test', ...route.request().postDataJSON() };
+    }
     if (path === '/v1/auth/password/forgot') data = { accepted: true };
     if (path === '/v1/auth/password/reset') data = { reset: true };
     if (path === '/v1/auth/verification/confirm') data = { verified: true };
@@ -79,7 +85,7 @@ try {
       headers: {
         'access-control-allow-origin': baseUrl,
         'access-control-allow-credentials': 'true',
-        'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
+        'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
         'access-control-allow-headers': 'Authorization, Content-Type, X-Workspace-Id',
       },
     });
@@ -140,6 +146,19 @@ try {
   await otherDevice.waitFor({ state: 'hidden' });
   await page.getByText('Current session', { exact: true }).waitFor();
 
+  await page.goto(`${baseUrl}/settings/account`);
+  await page.getByRole('heading', { name: 'Account settings' }).waitFor();
+  await page.getByRole('checkbox', { name: /Email workspace replies and mentions/ }).check();
+  await Promise.all([
+    page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/v1/auth/profile'
+      && request.method() === 'PATCH'
+      && request.postDataJSON()?.notificationEmailEnabled === true,
+    ),
+    page.getByRole('button', { name: 'Save preferences' }).click(),
+  ]);
+  await page.getByText('Account preferences saved.').waitFor();
+
   await page.goto(`${baseUrl}/invitations/accept`);
   await Promise.all([
     page.waitForRequest((request) =>
@@ -149,7 +168,7 @@ try {
     page.getByRole('button', { name: 'Accept invitation' }).click(),
   ]);
   await page.getByText('You have joined Test organization as member.').waitFor();
-  console.log('Browser smoke journeys passed, including workspace switching, session revocation, and invitation acceptance.');
+  console.log('Browser smoke journeys passed, including recovery, workspace switching, session revocation, and notification preferences.');
 } finally {
   await browser.close();
 }

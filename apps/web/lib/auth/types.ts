@@ -11,6 +11,8 @@ export interface AuthUser {
   timezone?: string;
   theme?: "system" | "light" | "dark";
   emailVerifiedAt?: string | null;
+  notificationEmailEnabled?: boolean;
+  notificationEmailAvailable?: boolean;
 }
 
 export interface RegisterResponse {

@@ -34,6 +34,7 @@ import { accountActionToken } from '../src/modules/auth/account-action-token';
 import { PasswordService } from '../src/common/security/password.service';
 import { PersonalExportService } from '../src/modules/auth/personal-export.service';
 import { NotificationService } from '../src/modules/notification/notification.service';
+import { NotificationEmailWorker } from '../src/modules/notification/notification-email.worker';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
@@ -491,6 +492,10 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         }),
       ),
     ).rejects.toThrow('active team members');
+    await prisma.user.update({
+      where: { id: member },
+      data: { emailVerifiedAt: new Date(), notificationEmailEnabled: true },
+    });
     await inTeam(owner, () =>
       history.createComment(owner, shared.id, {
         body: 'Thanks, @Integration B',
@@ -505,6 +510,45 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       unreadOnly: true,
     });
     expect(inbox.meta.total).toBe(2);
+    const worker = new NotificationEmailWorker(prisma, mailConfig, logger);
+    const deliverMail = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    try {
+      await worker['poll']();
+      const delivery = deliverMail.mock.calls[0]?.[1];
+      expect(new Headers(delivery?.headers).get('idempotency-key')).toMatch(
+        /^cortexa-notification\//,
+      );
+      if (typeof delivery?.body !== 'string')
+        throw new Error('Expected notification email JSON');
+      expect(delivery.body).toContain('https://app.example.test/notifications');
+      expect(delivery.body).not.toContain('Thanks, @Integration B');
+      expect(
+        await prisma.notification.count({
+          where: { userId: member, emailSentAt: { not: null } },
+        }),
+      ).toBe(1);
+
+      await inTeam(owner, () =>
+        history.createComment(owner, shared.id, {
+          body: 'Please review, @Integration B',
+          mentionUserIds: [member],
+        }),
+      );
+      await new AuthRepository(prisma).updateProfile(member, {
+        notificationEmailEnabled: false,
+      });
+      await worker['poll']();
+      expect(deliverMail).toHaveBeenCalledTimes(1);
+      expect(
+        await prisma.notification.count({
+          where: { userId: member, emailLastError: 'OPTED_OUT' },
+        }),
+      ).toBe(1);
+    } finally {
+      deliverMail.mockRestore();
+    }
     expect(
       inbox.data.filter((item) => item.type === 'WORKSPACE_COMMENT_MENTION'),
     ).toMatchObject([

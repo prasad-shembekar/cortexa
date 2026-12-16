@@ -21,13 +21,16 @@ function AccountSettings({ user }: { user: AuthUser }) {
     event.preventDefault();
     if (pending) return;
     const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+    const body = section === "profile"
+      ? { ...data, notificationEmailEnabled: data.notificationEmailEnabled === "on" }
+      : data;
     setPending(section);
     setMessage("");
     setError("");
     try {
       const response = await apiRequest<{ data: Omit<AuthUser, "sub"> }>(section === "profile" ? "/auth/profile" : "/auth/password/change", {
         method: section === "profile" ? "PATCH" : "POST",
-        body: JSON.stringify(data),
+        body: JSON.stringify(body),
         requiresAuth: true,
       });
       if (section === "password") {
@@ -93,6 +96,14 @@ function AccountSettings({ user }: { user: AuthUser }) {
         </label>
         <label className="text-sm sm:col-span-2">Bio
           <textarea className={input} name="bio" rows={3} maxLength={500} defaultValue={user.bio ?? ""} />
+        </label>
+        <label className="flex items-start gap-3 text-sm sm:col-span-2">
+          <input name="notificationEmailEnabled" type="checkbox" defaultChecked={user.notificationEmailEnabled ?? false} />
+          <span>Email workspace replies and mentions<span className="mt-1 block text-xs text-[var(--text-secondary)]">
+            {user.notificationEmailAvailable === false
+              ? "Email delivery is unavailable. Workspace notifications still appear in your inbox."
+              : "Messages go to your verified address and link to your inbox."}
+          </span></span>
         </label>
         <button type="submit" disabled={pending !== null} className={button + " w-fit"}>
           {pending === "profile" ? "Saving…" : "Save preferences"}

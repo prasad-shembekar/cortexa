@@ -162,6 +162,10 @@ export class AccountLifecycleService {
     });
   }
 
+  isMailConfigured() {
+    return Boolean(this.mailKey());
+  }
+
   private mailKey() {
     const key = this.config.get<string>('INVITATION_MAIL_TOKEN_KEY');
     return this.config.get<string>('INVITATION_MAIL_API_KEY') && key

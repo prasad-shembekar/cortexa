@@ -15,6 +15,7 @@ model User {
   bio          String?
 
   emailVerifiedAt DateTime?
+  notificationEmailEnabled Boolean @default(false)
   requiresEmailVerification Boolean @default(false)
   accountActions AccountAction[]
   lastLoginAt     DateTime?
@@ -692,11 +693,16 @@ model Notification {
   contentId String?
   content Content? @relation(fields: [contentId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
   dedupeKey String? @unique
+  emailAvailableAt DateTime?
+  emailSentAt DateTime?
+  emailAttempts Int @default(0)
+  emailLastError String?
   readAt     DateTime?
   createdAt  DateTime @default(now())
 
   @@index([userId, readAt, createdAt])
   @@index([workspaceId, contentId])
+  @@index([emailAvailableAt])
 }
 
 model AuditLog {

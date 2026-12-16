@@ -151,7 +151,16 @@ export class ContentHistoryService {
             userId: { in: [...recipients] },
             user: { deletedAt: null },
           },
-          select: { userId: true, user: { select: { displayName: true } } },
+          select: {
+            userId: true,
+            user: {
+              select: {
+                displayName: true,
+                emailVerifiedAt: true,
+                notificationEmailEnabled: true,
+              },
+            },
+          },
         });
         const validMentions = members.filter(
           (member) =>
@@ -171,6 +180,11 @@ export class ContentHistoryService {
               workspaceId: team.id,
               contentId,
               dedupeKey: `discussion/${comment.id}/${member.userId}`,
+              emailAvailableAt:
+                member.user.notificationEmailEnabled &&
+                member.user.emailVerifiedAt
+                  ? new Date()
+                  : null,
               type: mentioned.has(member.userId)
                 ? 'WORKSPACE_COMMENT_MENTION'
                 : 'WORKSPACE_COMMENT_REPLY',

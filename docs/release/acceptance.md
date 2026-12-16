@@ -17,6 +17,8 @@ This is the working release record. [The implementation checklist](./implementat
 | B-01 Mention autocomplete | Implemented; external verification pending | Workspace-scoped suggestions and membership validation passed in PGLite. Real-service browser acceptance pending. |
 | B-02 Deduplicated in-app delivery | Implemented and verified | PGLite verified one delivery when a reply also mentions its parent author. Other channels remain separate open tasks. |
 | B-03 Workspace-aware notification links | Implemented; external verification pending | PGLite verified target scope and revoked-member inbox filtering. Real-service browser acceptance pending. |
+| B-04 Notification preferences | Incomplete implementation | Email opt-in is available in Account settings. Opting out cancels pending deliveries. Push preferences remain open. |
+| B-05 Notification delivery adapters | Incomplete implementation | Resend worker leases messages, rechecks membership and email preferences, and sends generic inbox links with a stable delivery key. Live email and push remain open. |
 | C-01 Configurable upload maximum | Implemented and verified | Unit coverage rejects uploads above the operator limit before writing to R2. |
 | C-02 ClamAV integration | Implemented; external verification pending | TCP protocol contract verified with a simulated daemon. A real daemon and its active signature database remain prerequisites. |
 | C-03 Quarantine transitions | Implemented; external verification pending | Worker tests exercise simulated detection and verify extraction and embedding are skipped. |
