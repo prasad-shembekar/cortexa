@@ -1654,6 +1654,74 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     });
   });
 
+  it('expires quarantined bytes without removing recent quarantines or losing the audit state', async () => {
+    const user = 'integration-user-a';
+    const now = new Date();
+    const document = await contentRepository.create(
+      'quarantine-retention',
+      user,
+      {
+        title: 'Quarantine retention',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+    const expired = 'quarantine-expired';
+    const recent = 'quarantine-recent';
+    const objectPath = (id: string) =>
+      `attachments/${user}/${document.id}/${id}.pdf`;
+    for (const id of [expired, recent]) {
+      await attachmentRepository.createUploaded(user, id, {
+        contentId: document.id,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        path: objectPath(id),
+        extension: 'pdf',
+        originalFileName: 'document.pdf',
+        mimeType: 'application/pdf',
+        size: 100,
+      });
+      await prisma.attachment.update({
+        where: { id },
+        data: {
+          scanState: 'QUARANTINED',
+          quarantinedAt:
+            id === recent ? now : new Date(now.getTime() - 31 * 86_400_000),
+          processingStatus: 'FAILED',
+        },
+      });
+    }
+    const deleteObject = jest.fn().mockResolvedValue(undefined);
+    const worker = new ManagedObjectDeletionWorker(
+      prisma,
+      { delete: deleteObject } as unknown as CloudflareR2Service,
+      logger,
+    );
+    await expect(worker.scheduleExpiredQuarantine(now)).resolves.toBe(true);
+    await expect(worker.scheduleExpiredQuarantine(now)).resolves.toBe(false);
+    expect(deleteObject).not.toHaveBeenCalled();
+    const queued = await prisma.managedObjectDeletion.findUnique({
+      where: { key: objectPath(expired) },
+    });
+    expect(queued?.reservedBytes).toBe(100);
+    await expect(worker.processNext()).resolves.toBe(true);
+    expect(deleteObject).toHaveBeenCalledWith(
+      objectPath(expired),
+      expect.any(AbortSignal),
+    );
+    expect(
+      await prisma.attachment.findUnique({ where: { id: expired } }),
+    ).toMatchObject({
+      scanState: 'QUARANTINED',
+      quarantineCleanupAt: now,
+    });
+    expect(
+      await prisma.attachment.findUnique({ where: { id: recent } }),
+    ).toMatchObject({
+      scanState: 'QUARANTINED',
+      quarantineCleanupAt: null,
+    });
+  });
+
   it('restricts object deletion to the workspace and retries storage outages durably', async () => {
     const owner = 'integration-user-a';
     const id = 'pending-object-deletion';

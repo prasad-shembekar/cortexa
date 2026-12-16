@@ -1,8 +1,15 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleDestroy,
+  OnModuleInit,
+  Optional,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 import { LoggerService } from '../../common/logger/logger.service';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { isManagedObject } from './managed-object';
 
 interface Claim {
   key: string;
@@ -21,6 +28,7 @@ export class ManagedObjectDeletionWorker
     private readonly prisma: PrismaService,
     private readonly storage: CloudflareR2Service,
     private readonly logger: LoggerService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   onModuleInit() {
@@ -37,6 +45,7 @@ export class ManagedObjectDeletionWorker
     if (this.stopping) return;
     this.timer = setTimeout(() => {
       this.active = this.processNext()
+        .then((processed) => processed || this.scheduleExpiredQuarantine())
         .then((processed) => this.schedule(processed ? 100 : 3_000))
         .catch(() => {
           this.logger.error(
@@ -45,6 +54,67 @@ export class ManagedObjectDeletionWorker
           this.schedule(3_000);
         });
     }, delay);
+  }
+
+  async scheduleExpiredQuarantine(now = new Date()): Promise<boolean> {
+    const days =
+      this.config?.get<number>('QUARANTINED_ATTACHMENT_RETENTION_DAYS') ?? 30;
+    if (days === 0) return false;
+    const cutoff = new Date(now.getTime() - days * 86_400_000);
+    return this.prisma.$transaction(async (tx) => {
+      const [job] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT attachment."id" FROM "Attachment" attachment
+        WHERE attachment."scanState" = 'QUARANTINED'
+          AND attachment."quarantineCleanupAt" IS NULL
+          AND attachment."quarantinedAt" < ${cutoff}
+          AND NOT EXISTS (
+            SELECT 1 FROM "ContentVersionFile" retained
+            WHERE retained."storageKey" = attachment."path"
+              AND retained."quarantinedAt" IS NULL
+          )
+        ORDER BY attachment."quarantinedAt", attachment."id"
+        FOR UPDATE OF attachment SKIP LOCKED LIMIT 1
+      `;
+      if (!job) return false;
+      const attachment = await tx.attachment.findUniqueOrThrow({
+        where: { id: job.id },
+        include: { content: { select: { workspaceId: true } } },
+      });
+      if (isManagedObject(attachment)) {
+        await tx.contentVersionFile.deleteMany({
+          where: {
+            attachmentId: attachment.id,
+            storageKey: attachment.path,
+            quarantinedAt: { not: null },
+          },
+        });
+        const retained = await tx.contentVersionFile.count({
+          where: { storageKey: attachment.path },
+        });
+        if (retained) return false;
+        const reservation =
+          attachment.size > 0
+            ? {
+                quotaWorkspaceId: attachment.content.workspaceId,
+                reservedBytes: attachment.size,
+              }
+            : {};
+        await tx.managedObjectDeletion.upsert({
+          where: { key: attachment.path },
+          create: { key: attachment.path, ...reservation },
+          update: reservation,
+        });
+      }
+      await tx.attachmentVisualPreview.deleteMany({
+        where: { attachmentId: job.id },
+      });
+      await tx.documentChunk.deleteMany({ where: { attachmentId: job.id } });
+      await tx.attachment.update({
+        where: { id: job.id },
+        data: { quarantineCleanupAt: now },
+      });
+      return true;
+    });
   }
 
   async processNext(): Promise<boolean> {

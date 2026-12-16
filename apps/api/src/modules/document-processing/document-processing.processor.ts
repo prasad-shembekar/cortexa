@@ -98,7 +98,9 @@ export class DocumentProcessingProcessor extends WorkerHost {
           data: {
             scanState,
             scanDigest: scanState === 'CLEAN' ? checksum : null,
-            ...(scanState === 'QUARANTINED' ? { classification: null } : {}),
+            ...(scanState === 'QUARANTINED'
+              ? { classification: null, quarantinedAt: new Date() }
+              : {}),
             ...(scanState === 'QUARANTINED'
               ? {
                   processingStatus: DocumentProcessingStatus.FAILED,

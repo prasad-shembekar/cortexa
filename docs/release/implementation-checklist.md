@@ -70,9 +70,9 @@ Default dependency for this group: B resource access.
 | C-12 | Processing and storage quotas | Workspace quota migration | Shared upload, retry and restore budget; attachment panel usage | Concurrent reservations serialize per workspace | Database and browser regression | Implemented; external verification pending |
 | C-13 | Retry and failure recovery | Existing outbox and queue | Dispatcher backoff, BullMQ bounded retries, and workspace-scoped retry for failed processing | Quarantined attachments cannot be retried | Dispatcher, processor and batch regression | Implemented; external verification pending |
 | C-14 | Dead-letter inspection and replay | Existing outbox and replay audit | Operator CLI lists bounded event metadata and replays one eligible event | Reject quarantine, deleted content and duplicate replay | Database replay and audit regression | Implemented; external verification pending |
-| C-15 | Storage lifecycle management | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-16 | Derived-data cleanup after deletion | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-17 | Complete document management frontend | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-15 | Storage lifecycle management | Quarantine retention migration | Worker queues expired quarantines for durable R2 cleanup and preserves quarantine status | Managed keys only; protects retained unquarantined versions | Database retention and retry regression | Implemented; external verification pending |
+| C-16 | Derived-data cleanup after deletion | Attachment/chunk/preview foreign keys | Database cascade, search outbox and private object cleanup | Trash and quarantine block retrieval | Preview deletion, attachment deletion and tenant erasure regressions | Implemented; external verification pending |
+| C-17 | Complete document management frontend | See C-06 through C-16 | Uploads and batches, extraction and visual previews, classification, retry, quarantine and quota status | Private download and preview controls | Browser attachment and import flows | Implemented; external verification pending |
 
 ## D — AI knowledge platform
 

@@ -11,6 +11,7 @@ export interface AttachmentItem {
   processingStatus: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
   classification?: "INVOICE" | "AGREEMENT" | "RESEARCH" | "MEETING_NOTES" | "DATASET" | "IMAGE" | "MEDIA" | "GENERAL" | null;
   scanState?: 'PENDING' | 'CLEAN' | 'QUARANTINED';
+  quarantineCleanupAt?: string | null;
   processingError?: string | null;
   processedAt?: string | null;
   path: string;

@@ -64,6 +64,11 @@ export const envValidationSchema = Joi.object({
     .min(1)
     .max(100_000)
     .default(250),
+  QUARANTINED_ATTACHMENT_RETENTION_DAYS: Joi.number()
+    .integer()
+    .min(0)
+    .max(365)
+    .default(30),
 
   DOCUMENT_OCR_ENGINE: Joi.string().valid('http', 'tesseract').default('http'),
   DOCUMENT_OCR_LANGUAGE: Joi.string()

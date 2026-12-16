@@ -267,12 +267,18 @@ describe('DocumentProcessingProcessor', () => {
     expect(calls[0][0].data.quarantinedAt).toBeInstanceOf(Date);
     expect(archiveDelete).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
     expect(archiveCleanup).toHaveBeenCalledTimes(1);
+    const verdicts = transactionAttachmentUpdateMany.mock.calls as Array<
+      [{ data: { quarantinedAt?: Date } }]
+    >;
+    const quarantinedAt = verdicts.at(-1)?.[0].data.quarantinedAt;
+    expect(quarantinedAt).toBeInstanceOf(Date);
     expect(transactionAttachmentUpdateMany).toHaveBeenCalledWith({
       where: { id: 'attachment-1', scanState: { not: 'QUARANTINED' } },
       data: {
         scanState: 'QUARANTINED',
         scanDigest: null,
         classification: null,
+        quarantinedAt,
         processingStatus: DocumentProcessingStatus.FAILED,
         processingError:
           'The attachment was quarantined by the malware scanner.',

@@ -61,6 +61,7 @@ async function attachmentStorage(
         JOIN "Content" content ON content."id" = attachment."contentId"
         WHERE content."workspaceId" = ${workspaceId}
           AND attachment."storageProvider" = 'CLOUDFLARE_R2'
+          AND attachment."quarantineCleanupAt" IS NULL
         UNION ALL
         SELECT file."storageKey", file."size" FROM "ContentVersionFile" file
         JOIN "ContentVersion" version ON version."id" = file."versionId"

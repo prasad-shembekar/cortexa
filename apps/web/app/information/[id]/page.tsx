@@ -446,7 +446,13 @@ export default function ContentDetailPage() {
                         </p>
                       )}
                       <p className="mt-1 text-[9px] text-[var(--text-muted)]" role="status">{attachment.processingStatus === 'COMPLETED' ? 'Text extracted' : attachment.processingStatus === 'FAILED' ? `Processing failed: ${attachment.processingError ?? 'Unknown error'}` : attachment.processingStatus === 'PROCESSING' ? 'Extracting text…' : 'Queued for extraction'}</p>
-                      {attachment.scanState === "QUARANTINED" && <p role="status" className="mt-1 text-xs text-[var(--danger)]">Quarantined. Download and extraction are blocked.</p>}
+                      {attachment.scanState === "QUARANTINED" && (
+                        <p role="status" className="mt-1 text-xs text-[var(--danger)]">
+                          {attachment.quarantineCleanupAt
+                            ? "Quarantined. Storage cleanup scheduled."
+                            : "Quarantined. Download and extraction are blocked."}
+                        </p>
+                      )}
                       {attachment.scanState === "PENDING" && attachment.processingStatus !== "FAILED" && <p role="status" className="mt-1 text-xs text-[var(--text-secondary)]">Waiting for malware scan clearance.</p>}
                       {attachment.scanState === "CLEAN" && <DocumentExtractionPreview attachmentId={attachment.id} processingStatus={attachment.processingStatus} />}
                       {attachment.scanState === "CLEAN" &&
