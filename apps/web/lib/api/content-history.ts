@@ -57,10 +57,24 @@ export async function createContentComment(
   contentId: string,
   body: string,
   parentCommentId?: string,
+  mentionUserIds?: string[],
 ): Promise<ContentComment> {
   const response = await apiRequest<ApiEnvelope<ContentComment>>(
     `/content/${encodeURIComponent(contentId)}/comments`,
-    { method: "POST", body: JSON.stringify({ body, parentCommentId }), requiresAuth: true },
+    { method: "POST", body: JSON.stringify({ body, parentCommentId, mentionUserIds }), requiresAuth: true },
+  );
+  return response.data;
+}
+
+export interface MentionCandidate {
+  id: string;
+  displayName: string;
+}
+
+export async function getMentionCandidates(contentId: string, query: string, signal: AbortSignal) {
+  const response = await apiRequest<ApiEnvelope<MentionCandidate[]>>(
+    `/content/${encodeURIComponent(contentId)}/mention-candidates?q=${encodeURIComponent(query)}`,
+    { requiresAuth: true, signal },
   );
   return response.data;
 }

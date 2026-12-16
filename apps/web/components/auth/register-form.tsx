@@ -24,13 +24,13 @@ export function RegisterForm() {
     setIsSubmitting(true);
 
     try {
-      await register({
+      const account = await register({
         displayName,
         email,
         password,
       });
 
-      router.push("/login");
+      router.push(account.verificationRequired ? "/verify-email" : "/login");
     } catch (error) {
       if (error instanceof ApiError) {
         setError(error.message);

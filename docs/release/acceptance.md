@@ -1,11 +1,27 @@
 # Cortexa v1.0.0 release acceptance
 
-This is the working release record. Merged PRs #36 and #46 supply the baseline. The remaining requirements in [the roadmap](../roadmap.md#5-pr-2--remaining-saas-capabilities-and-production-readiness) remain mandatory. Incomplete rows are engineering blockers for final approval.
+This is the working release record. [The implementation checklist](./implementation-checklist.md) tracks the roadmap and original brief at requirement level. [The checkpoint](./checkpoint.md) records the exact next unfinished task.
+
+| Requirement | Status | Evidence |
+| --- | --- | --- |
+| A-01 Email verification | Implemented; external verification pending | Account migration, delivery worker, verification screen. PGLite with simulated mail tested delivery and confirmation. |
+| A-02 Token expiration, hashing and single use | Implemented and verified | PGLite exercised expired, forged, wrong-purpose and concurrently reused tokens. |
+| A-03 Verification resend | Implemented; external verification pending | Persisted cooldown and endpoint throttling. PGLite verified cooldown; live delivery pending. |
+| A-04 Forgot password | Implemented; external verification pending | Recovery screen, durable action and generic response. PGLite tested nonexistent accounts; live delivery pending. |
+| A-05 Secure password reset | Implemented and verified | PGLite rejected unusable links and checked the new password hash. |
+| A-06 Session revocation | Implemented and verified | PGLite verified password-reset session revocation and rejection of a later sign-in using the old password hash. |
+| A-07 Account settings | Implemented; external verification pending | Account screen, profile allowlist, theme, locale, time zone and password change. Authenticated real-service acceptance pending. |
+| A-08 Account deletion | Incomplete implementation | Erasure and private object cleanup remain open. |
+| A-09 Personal data export | Incomplete implementation | PGLite verified a bounded personal JSON export, with team data and password hashes excluded. File archive and large exports remain open. |
+| A-10 Organization deletion and ownership transfer | Incomplete implementation | Verified transfer and audit in PGLite. Organization deletion remains open. |
+| B-01 Mention autocomplete | Implemented; external verification pending | Workspace-scoped suggestions and membership validation passed in PGLite. Real-service browser acceptance pending. |
+| B-02 Deduplicated in-app delivery | Implemented and verified | PGLite verified one delivery when a reply also mentions its parent author. Other channels remain separate open tasks. |
+| B-03 Workspace-aware notification links | Implemented; external verification pending | PGLite verified target scope and revoked-member inbox filtering. Real-service browser acceptance pending. |
 
 | Requirement area | Status | Implementation and evidence | Remaining gate |
 | --- | --- | --- | --- |
-| Identity and session management | Implemented; external verification pending | Session-family migration, guarded access-token validation, token replay revocation, and session UI. Auth repository/service tests and PostgreSQL integration cover rotation, ownership and revocation. | Staging cookie and device acceptance. Email verification, password recovery and account deletion/export are incomplete. |
-| Organizations, knowledge and collaboration | Incomplete or failing | Team workspace foundation from #46, scoped administrator audit viewer, asynchronous invitation mail, author comment controls and metadata version comparison. | Live mail verification, preferences, mentions, activity, richer snapshots, bulk operations and full export. |
+| Identity and session management | Incomplete implementation | Account recovery and verification, profile preferences and session management are implemented. | Account erasure, full export, and live staging verification remain open. |
+| Organizations, knowledge and collaboration | Incomplete implementation | Team workspaces, administrator audit, invitation mail, author controls, metadata version comparison and workspace-aware in-app mentions. | Organization deletion, delivery preferences, activity, richer snapshots, bulk operations and full export. |
 | Document intelligence | Incomplete or failing | Existing secure upload, processing outbox, provider-configured OCR and extracted text workflows remain in use. | Production provider verification, quarantine and malware scanning, previews, batch and classification workflows, quotas, lifecycle and recovery. |
 | AI knowledge workflows | Incomplete or failing | Workspace-aware RAG and excerpt-based summaries from #46. | Persistent summaries and memory, entity and relationship graph, research execution and approval, and reproducible retrieval evaluation. |
 | Monetization and developer platform | Incomplete or failing | No new production billing or developer platform claims. | Billing lifecycle, metering, entitlements, quotas, scoped keys, signed webhooks, integration lifecycle and administrative experiences. |

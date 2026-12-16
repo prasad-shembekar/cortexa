@@ -55,6 +55,9 @@ try {
     let data = [];
     if (path === '/v1/auth/refresh') data = { accessToken: 'browser-fixture' };
     if (path === '/v1/auth/me') data = { sub: 'member', email: 'member@example.test', displayName: 'Member' };
+    if (path === '/v1/auth/password/forgot') data = { accepted: true };
+    if (path === '/v1/auth/password/reset') data = { reset: true };
+    if (path === '/v1/auth/verification/confirm') data = { verified: true };
     if (path === '/v1/auth/sessions') {
       const date = new Date().toISOString();
       data = [
@@ -81,6 +84,31 @@ try {
       },
     });
   });
+
+  await page.goto(`${baseUrl}/login`);
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await page.getByRole('textbox', { name: 'Email' }).fill('member@example.test');
+  const [forgotResponse] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/v1/auth/password/forgot'
+      && response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Send email' }).click(),
+  ]);
+  if (!forgotResponse.ok()) throw new Error(`Password recovery returned HTTP ${forgotResponse.status()}`);
+  await page.getByText('If that address is eligible, a link will be sent.', { exact: false }).waitFor();
+  const resetToken = 'c'.repeat(64);
+  await page.goto(`${baseUrl}/reset-password#token=${resetToken}`);
+  await page.getByLabel('New password').fill('replacement browser password');
+  await Promise.all([
+    page.waitForRequest((request) => new URL(request.url()).pathname === '/v1/auth/password/reset'
+      && request.method() === 'POST' && request.postDataJSON()?.token === resetToken),
+    page.getByRole('button', { name: 'Reset password' }).click(),
+  ]);
+  await page.getByRole('status').filter({ hasText: 'previous sessions were revoked' }).waitFor();
+  if (new URL(page.url()).hash !== '') throw new Error('Used password reset fragment remained in history');
+  await page.goto(`${baseUrl}/verify-email#token=${'d'.repeat(64)}`);
+  await page.getByRole('button', { name: 'Verify your email' }).click();
+  await page.getByRole('status').filter({ hasText: 'Your email is verified' }).waitFor();
 
   await page.goto(`${baseUrl}/information`);
   const workspace = page.getByLabel('Workspace', { exact: true });

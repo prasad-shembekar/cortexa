@@ -86,7 +86,8 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Content history frontend panel.
 - [x] Team-shared discussions and version history. Comment authors retain edit and delete rights on their own comments.
 - [x] In-app notifications for replies to team comments.
-- [ ] Mention autocomplete, mention delivery, and workspace-aware notification links.
+- [x] Team mention autocomplete, deduplicated in-app delivery, and workspace-aware links.
+- [ ] Full live browser acceptance for mentions and linked notifications across separate organizations.
 - [x] Field-by-field comparison of stored version details with the current record.
 - [ ] Richer block and attachment snapshots and restoration.
 - [ ] Activity feed and organization audit viewer.

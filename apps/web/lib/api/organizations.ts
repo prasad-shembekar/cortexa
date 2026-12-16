@@ -1,6 +1,14 @@
 import { apiRequest } from "@/lib/api/client";
 
 export type OrganizationRole = "OWNER" | "ADMIN" | "MEMBER";
+
+export async function transferOrganizationOwnership(organizationId: string, memberId: string, currentPassword: string) {
+  return apiRequest(`/organizations/${encodeURIComponent(organizationId)}/ownership/${encodeURIComponent(memberId)}`, {
+    method: "POST",
+    body: JSON.stringify({ currentPassword }),
+    requiresAuth: true,
+  });
+}
 export type InvitationMailStatus = "MANUAL" | "QUEUED" | "SENDING" | "SENT" | "FAILED";
 
 export interface OrganizationWorkspace {

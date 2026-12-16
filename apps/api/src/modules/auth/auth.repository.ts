@@ -1,8 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { RefreshToken, User } from '@prisma/client';
+import { Prisma, RefreshToken, User } from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import type { UpdateAccountProfileDto } from './dto/account-profile.dto';
+
+const accountProfile = {
+  id: true,
+  email: true,
+  displayName: true,
+  emailVerifiedAt: true,
+  bio: true,
+  locale: true,
+  timezone: true,
+  theme: true,
+} satisfies Prisma.UserSelect;
 
 interface StoredRefreshToken {
   id: string;
@@ -37,14 +49,63 @@ export class AuthRepository extends BaseRepository {
     return this.throwIfNotFound(user, `User '${id}' not found`);
   }
 
-  async createUser(data: {
-    id: string;
-    email: string;
-    displayName: string;
-    passwordHash: string;
-  }): Promise<User> {
+  async getProfile(id: string) {
+    return this.throwIfNotFound(
+      await this.prisma.user.findFirst({
+        where: { id, deletedAt: null },
+        select: accountProfile,
+      }),
+      'Account not found',
+    );
+  }
+
+  updateProfile(id: string, data: UpdateAccountProfileDto) {
+    return this.prisma.user.update({
+      where: { id, deletedAt: null },
+      data,
+      select: accountProfile,
+    });
+  }
+
+  async changePassword(id: string, previousHash: string, passwordHash: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const changed = await tx.user.updateMany({
+        where: { id, deletedAt: null, passwordHash: previousHash },
+        data: { passwordHash },
+      });
+      if (changed.count !== 1) return false;
+      const now = new Date();
+      await tx.authSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.accountAction.updateMany({
+        where: { userId: id, purpose: 'RESET_PASSWORD', consumedAt: null },
+        data: { consumedAt: now, availableAt: null },
+      });
+      return true;
+    });
+  }
+
+  async createUser(
+    data: {
+      id: string;
+      email: string;
+      displayName: string;
+      passwordHash: string;
+    },
+    verification?: Prisma.AccountActionCreateWithoutUserInput,
+  ): Promise<User> {
     return this.prisma.$transaction(async (transaction) => {
-      const user = await transaction.user.create({ data });
+      const user = await transaction.user.create({
+        data: verification
+          ? {
+              ...data,
+              requiresEmailVerification: true,
+              accountActions: { create: verification },
+            }
+          : data,
+      });
       await transaction.workspace.create({
         data: {
           id: `personal-${data.id}`,
@@ -58,8 +119,19 @@ export class AuthRepository extends BaseRepository {
     });
   }
 
-  async createRefreshToken(data: StoredRefreshToken, userAgent?: string) {
+  async createRefreshToken(
+    data: StoredRefreshToken,
+    userAgent?: string,
+    passwordHash?: string,
+  ) {
     return this.prisma.$transaction(async (transaction) => {
+      if (passwordHash !== undefined) {
+        const updated = await transaction.user.updateMany({
+          where: { id: data.userId, passwordHash, deletedAt: null },
+          data: { lastLoginAt: new Date() },
+        });
+        if (updated.count !== 1) return null;
+      }
       await transaction.authSession.create({
         data: {
           id: data.sessionId,

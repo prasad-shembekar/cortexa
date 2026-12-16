@@ -313,12 +313,24 @@ export class OrganizationService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true },
+      select: { id: true, email: true, emailVerifiedAt: true, deletedAt: true },
     });
 
-    if (!user || user.email.toLowerCase() !== invitation.email) {
+    if (
+      !user ||
+      user.deletedAt ||
+      user.email.toLowerCase() !== invitation.email
+    ) {
       throw new ForbiddenException(
         'Sign in with the email address that received this invitation',
+      );
+    }
+    if (
+      this.config?.get<boolean>('REQUIRE_EMAIL_VERIFICATION', false) &&
+      !user.emailVerifiedAt
+    ) {
+      throw new ForbiddenException(
+        'Verify your email before accepting this invitation.',
       );
     }
 
@@ -517,6 +529,85 @@ export class OrganizationService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+  }
+
+  async transferOwnership(
+    actorId: string,
+    organizationId: string,
+    memberId: string,
+  ) {
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const actor = await tx.organizationMember.findUnique({
+            where: {
+              organizationId_userId: { organizationId, userId: actorId },
+            },
+          });
+          if (actor?.role !== OrganizationRole.OWNER) {
+            throw new ForbiddenException(
+              'Only an owner can transfer ownership',
+            );
+          }
+          const recipient = await tx.organizationMember.findFirst({
+            where: { id: memberId, organizationId, user: { deletedAt: null } },
+            select: {
+              id: true,
+              role: true,
+              user: { select: { emailVerifiedAt: true } },
+            },
+          });
+          if (!recipient)
+            throw new NotFoundException('Organization member not found');
+          if (recipient.role === OrganizationRole.OWNER) {
+            throw new ConflictException(
+              'Choose a member who is not already an owner',
+            );
+          }
+          if (
+            this.config?.get<boolean>('REQUIRE_EMAIL_VERIFICATION', false) &&
+            !recipient.user.emailVerifiedAt
+          ) {
+            throw new ConflictException(
+              'The new owner must verify their email first',
+            );
+          }
+          await tx.organizationMember.update({
+            where: { id: recipient.id },
+            data: { role: 'OWNER' },
+          });
+          await tx.organizationMember.update({
+            where: { id: actor.id },
+            data: { role: 'ADMIN' },
+          });
+          await tx.auditLog.create({
+            data: {
+              id: randomUUID(),
+              actorId,
+              organizationId,
+              action: 'ORGANIZATION_OWNERSHIP_TRANSFERRED',
+              resourceType: 'ORGANIZATION_MEMBER',
+              resourceId: recipient.id,
+            },
+          });
+          return {
+            ownerMemberId: recipient.id,
+            previousOwnerMemberId: actor.id,
+          };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        throw new ConflictException(
+          'Membership changed during transfer. Reload and try again.',
+        );
+      }
+      throw error;
+    }
   }
 
   async removeMember(

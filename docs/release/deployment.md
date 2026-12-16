@@ -14,6 +14,8 @@ The Compose configuration covers application rollout on the host. Managed servic
 
 For invitation email, configure Resend with a verified sending domain and set all four invitation mail variables together. The token key must be 32 random bytes represented as 64 hexadecimal characters. Keep the sending identity, application origin, and token key stable while deliveries are pending. The worker retries transient failures under [Resend's idempotency key](https://resend.com/changelog/idempotency-keys) within a 20-hour delivery window. A failed delivery can be remediated by revoking the invitation and creating a new one.
 
+The same configuration delivers account verification and password recovery mail. Production requires email verification for registrations. If mail is unavailable, new registrations return an explicit service-unavailable response. Accounts present before the account-lifecycle migration retain their existing sign-in access. Verification links expire after one hour, recovery links after 30 minutes, and the originating browser never sends the email-link fragment in its page request. Rotate the token key during a maintenance window and request fresh links for messages still queued under the old key.
+
 ```sh
 for component in api worker web migrate; do
   docker build --file docker/Dockerfile --target "$component" --tag "cortexa:$component" .

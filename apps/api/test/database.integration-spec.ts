@@ -28,6 +28,12 @@ import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
 import { AuthRepository } from '../src/modules/auth/auth.repository';
 import { OrganizationService } from '../src/modules/organization/organization.service';
 import { InvitationMailWorker } from '../src/modules/organization/invitation-mail.worker';
+import { AccountLifecycleService } from '../src/modules/auth/account-lifecycle.service';
+import { AccountMailWorker } from '../src/modules/auth/account-mail.worker';
+import { accountActionToken } from '../src/modules/auth/account-action-token';
+import { PasswordService } from '../src/common/security/password.service';
+import { PersonalExportService } from '../src/modules/auth/personal-export.service';
+import { NotificationService } from '../src/modules/notification/notification.service';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
@@ -167,6 +173,193 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(auth.listSessions(userId)).resolves.toEqual([]);
   });
 
+  it('delivers account action mail, enforces single use and revokes access after password recovery', async () => {
+    const key = 'd'.repeat(64);
+    const config = new ConfigService({
+      REQUIRE_EMAIL_VERIFICATION: true,
+      INVITATION_MAIL_API_KEY: 'test-provider-key',
+      INVITATION_MAIL_TOKEN_KEY: key,
+      INVITATION_MAIL_FROM: 'mail@example.test',
+      INVITATION_MAIL_ORIGIN: 'https://app.example.test',
+    });
+    const passwords = new PasswordService();
+    const accounts = new AccountLifecycleService(prisma, config, passwords);
+    const auth = new AuthRepository(prisma);
+    const email = 'new-account@example.test';
+    const user = await auth.createUser(
+      {
+        id: 'account-lifecycle-user',
+        email,
+        displayName: 'Account Lifecycle',
+        passwordHash: 'old-password-hash',
+      },
+      accounts.prepareRegistration(email),
+    );
+    expect(user.requiresEmailVerification).toBe(true);
+    expect(user.emailVerifiedAt).toBeNull();
+
+    const verifyKey = {
+      userId_purpose: { userId: user.id, purpose: 'VERIFY_EMAIL' as const },
+    };
+    const action = await prisma.accountAction.findUniqueOrThrow({
+      where: verifyKey,
+    });
+    await accounts.requestAction(email, 'VERIFY_EMAIL');
+    expect(
+      (await prisma.accountAction.findUniqueOrThrow({ where: verifyKey })).id,
+    ).toBe(action.id);
+    const token = accountActionToken(action.id, 'VERIFY_EMAIL', key);
+    expect(action.tokenHash).not.toBe(token);
+    await expect(accounts.verifyEmail('0'.repeat(64))).rejects.toThrow(
+      'invalid, expired or already used',
+    );
+    await expect(
+      accounts.resetPassword(token, 'replacement secret'),
+    ).rejects.toThrow('invalid, expired or already used');
+
+    const send = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    try {
+      await new AccountMailWorker(prisma, config, logger)['poll']();
+      const payload = send.mock.calls[0]?.[1]?.body;
+      if (typeof payload !== 'string')
+        throw new Error('Expected account email JSON');
+      expect(payload).toContain(
+        `https://app.example.test/verify-email#token=${token}`,
+      );
+      expect(
+        (await prisma.accountAction.findUniqueOrThrow({ where: verifyKey }))
+          .sentAt,
+      ).not.toBeNull();
+    } finally {
+      send.mockRestore();
+    }
+
+    const raced = await Promise.allSettled([
+      accounts.verifyEmail(token),
+      accounts.verifyEmail(token),
+    ]);
+    expect(raced.filter(({ status }) => status === 'fulfilled')).toHaveLength(
+      1,
+    );
+    expect((await auth.findUserById(user.id)).emailVerifiedAt).not.toBeNull();
+    await expect(
+      accounts.requestAction('missing@example.test', 'RESET_PASSWORD'),
+    ).resolves.toEqual({ accepted: true });
+    await auth.createRefreshToken({
+      id: 'recovery-session-token',
+      sessionId: 'recovery-session',
+      jti: 'recovery-jti',
+      userId: user.id,
+      tokenHash: 'test-hash',
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await accounts.requestAction(email, 'RESET_PASSWORD');
+    const resetKey = {
+      userId_purpose: { userId: user.id, purpose: 'RESET_PASSWORD' as const },
+    };
+    const reset = await prisma.accountAction.findUniqueOrThrow({
+      where: resetKey,
+    });
+    const resetToken = accountActionToken(reset.id, 'RESET_PASSWORD', key);
+    await prisma.accountAction.update({
+      where: resetKey,
+      data: { expiresAt: new Date(0) },
+    });
+    await expect(
+      accounts.resetPassword(resetToken, 'replacement secret'),
+    ).rejects.toThrow('invalid, expired or already used');
+    expect(await auth.isActiveSession(user.id, 'recovery-session')).toBe(true);
+    await prisma.accountAction.update({
+      where: resetKey,
+      data: { expiresAt: new Date(Date.now() + 60_000) },
+    });
+    await expect(
+      accounts.resetPassword(resetToken, 'replacement secret'),
+    ).resolves.toEqual({ reset: true });
+    await expect(
+      accounts.resetPassword(resetToken, 'another replacement'),
+    ).rejects.toThrow('invalid, expired or already used');
+    const updated = await auth.findUserById(user.id);
+    expect(
+      await passwords.compare('replacement secret', updated.passwordHash),
+    ).toBe(true);
+    expect(await auth.isActiveSession(user.id, 'recovery-session')).toBe(false);
+    await expect(
+      auth.createRefreshToken(
+        {
+          id: 'racing-login-token',
+          sessionId: 'racing-login',
+          jti: 'racing-login-jti',
+          userId: user.id,
+          tokenHash: 'test-hash',
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+        'browser',
+        'old-password-hash',
+      ),
+    ).resolves.toBeNull();
+  });
+
+  it('transfers ownership only from an owner to a verified member of the same organization', async () => {
+    const ownerId = 'integration-user-a';
+    const recipientId = 'integration-user-b';
+    const organizations = new OrganizationService(
+      prisma,
+      new ConfigService({ REQUIRE_EMAIL_VERIFICATION: true }),
+    );
+    const organization = await organizations.create(ownerId, {
+      name: 'Transfer Test',
+    });
+    const recipient = await prisma.organizationMember.create({
+      data: {
+        organizationId: organization.id,
+        userId: recipientId,
+        id: 'transfer-recipient',
+        role: 'MEMBER',
+      },
+    });
+    await expect(
+      organizations.transferOwnership(
+        recipientId,
+        organization.id,
+        recipient.id,
+      ),
+    ).rejects.toThrow('Only an owner');
+    await expect(
+      organizations.transferOwnership(
+        ownerId,
+        organization.id,
+        'another-organization-seat',
+      ),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      organizations.transferOwnership(ownerId, organization.id, recipient.id),
+    ).rejects.toThrow('verify their email');
+    await prisma.user.update({
+      where: { id: recipientId },
+      data: { emailVerifiedAt: new Date() },
+    });
+    await expect(
+      organizations.transferOwnership(ownerId, organization.id, recipient.id),
+    ).resolves.toMatchObject({ ownerMemberId: recipient.id });
+    const roles = await prisma.organizationMember.findMany({
+      where: { organizationId: organization.id },
+    });
+    expect(roles.find(({ userId }) => userId === recipientId)?.role).toBe(
+      'OWNER',
+    );
+    expect(roles.find(({ userId }) => userId === ownerId)?.role).toBe('ADMIN');
+    await expect(
+      organizations.transferOwnership(ownerId, organization.id, recipient.id),
+    ).rejects.toThrow('Only an owner');
+    const audit = await organizations.listAudit(recipientId, organization.id);
+    expect(audit.events.map((event) => event.action)).toContain(
+      'ORGANIZATION_OWNERSHIP_TRANSFERRED',
+    );
+  });
+
   it('shares team content and history with members while isolating personal data, sibling workspaces, and revoked users', async () => {
     const owner = 'integration-user-a';
     const member = 'integration-user-b';
@@ -205,6 +398,16 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     const shared = await inTeam(owner, () =>
       contentRepository.create('workspace-team-note', owner, dto),
     );
+    const exported = await inTeam(owner, () =>
+      new PersonalExportService(prisma).export(owner),
+    );
+    const bundle: unknown = JSON.parse(exported.toString('utf8'));
+    expect(bundle).toMatchObject({
+      account: { id: owner },
+      contents: [{ id: personal.id }],
+    });
+    expect(exported.toString('utf8')).not.toContain(shared.id);
+    expect(exported.toString('utf8')).not.toContain('passwordHash');
     const tags = new TagRepository(prisma);
     const tag = await inTeam(owner, () =>
       tags.create(owner, 'team-tag', { name: 'Shared tag' }),
@@ -276,6 +479,38 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       }),
     ).toBe(1);
     await expect(
+      inTeam(owner, () =>
+        history.mentionCandidates(owner, shared.id, 'Integration B'),
+      ),
+    ).resolves.toEqual([{ id: member, displayName: 'Integration B' }]);
+    await expect(
+      inTeam(owner, () =>
+        history.createComment(owner, shared.id, {
+          body: '@Unrelated user do not notify',
+          mentionUserIds: ['nonmember'],
+        }),
+      ),
+    ).rejects.toThrow('active team members');
+    await inTeam(owner, () =>
+      history.createComment(owner, shared.id, {
+        body: 'Thanks, @Integration B',
+        parentCommentId: comment.id,
+        mentionUserIds: [member],
+      }),
+    );
+    const notifications = new NotificationService(prisma);
+    const inbox = await notifications.list(member, {
+      page: 1,
+      limit: 20,
+      unreadOnly: true,
+    });
+    expect(inbox.meta.total).toBe(2);
+    expect(
+      inbox.data.filter((item) => item.type === 'WORKSPACE_COMMENT_MENTION'),
+    ).toMatchObject([
+      { contentId: shared.id, workspaceId: shared.workspaceId },
+    ]);
+    await expect(
       inTeam(member, () => contentRepository.findById(member, personal.id)),
     ).rejects.toThrow(NotFoundException);
     await expect(
@@ -343,6 +578,9 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       attachmentRepository.findByIdForUser(owner, attachment.id),
     ).rejects.toThrow(NotFoundException);
     await prisma.organizationMember.delete({ where: { id: 'seat-member' } });
+    await expect(
+      notifications.list(member, { page: 1, limit: 20, unreadOnly: true }),
+    ).resolves.toMatchObject({ data: [], meta: { unreadCount: 0 } });
     await expect(
       organizations.listAudit(member, organizationId),
     ).rejects.toThrow(NotFoundException);

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Patch,
   Param,
   Post,
   Req,
@@ -26,6 +27,11 @@ import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import type { JwtPayload } from './interfaces/jwt-payload.interface';
+import { assertAuthOrigin } from './auth-origin';
+import {
+  ChangePasswordDto,
+  UpdateAccountProfileDto,
+} from './dto/account-profile.dto';
 
 const REFRESH_COOKIE_NAME = 'cortexa_refresh';
 // Continue accepting the previous cookie name so active sessions survive the rename.
@@ -99,8 +105,36 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Current authenticated user' })
   @ApiResponse({ status: 200 })
-  me(@CurrentUser() user: JwtPayload) {
-    return user;
+  async me(@CurrentUser() user: JwtPayload) {
+    return { ...(await this.authService.getProfile(user.sub)), sub: user.sub };
+  }
+
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  updateProfile(
+    @CurrentUser() user: JwtPayload,
+    @Req() request: Request,
+    @Body() dto: UpdateAccountProfileDto,
+  ) {
+    this.assertSameOrigin(request);
+    return this.authService.updateProfile(user.sub, dto);
+  }
+
+  @Post('password/change')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  async changePassword(
+    @CurrentUser() user: JwtPayload,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    this.assertSameOrigin(request);
+    await this.authService.changePassword(user.sub, dto);
+    this.clearRefreshCookie(response);
+    return { changed: true };
   }
 
   @Get('sessions')
@@ -161,16 +195,7 @@ export class AuthController {
   }
 
   private assertSameOrigin(request: Request): void {
-    const origin = request.headers.origin;
-    const configuredOrigins = this.configService.get<string>('CORS_ORIGINS');
-    const normalizedOrigins = (configuredOrigins ?? 'http://localhost:3000')
-      .split(',')
-      .map((value) => value.trim())
-      .filter(Boolean);
-
-    if (!origin || !normalizedOrigins.includes(origin)) {
-      throw new UnauthorizedException('Invalid request origin');
-    }
+    assertAuthOrigin(request, this.configService);
   }
 
   private readRefreshCookie(request: Request): string | null {

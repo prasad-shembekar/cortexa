@@ -6,6 +6,7 @@ import {
   Archive,
   Bell,
   ShieldCheck,
+  UserRound,
   Bot,
   Building2,
   ChevronDown,
@@ -243,6 +244,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <SidebarItem icon={<Bot size={17} strokeWidth={1.7} />} label="Knowledge assistant" active={pathname === "/assistant"} onClick={() => navigate("/assistant")} />
               <SidebarItem icon={<Bell size={17} strokeWidth={1.7} />} label="Notifications" active={pathname === "/notifications"} onClick={() => navigate("/notifications")} />
               <SidebarItem icon={<ShieldCheck size={17} strokeWidth={1.7} />} label="Session security" active={pathname === "/settings/security"} onClick={() => navigate("/settings/security")} />
+              <SidebarItem icon={<UserRound size={17} strokeWidth={1.7} />} label="Account settings" active={pathname === "/settings/account"} onClick={() => navigate("/settings/account")} />
             </div>
           </div>
 

@@ -2,6 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 
+import { sendTransactionalMail } from '../../common/mail/transactional-mail';
 import { LoggerService } from '../../common/logger/logger.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { invitationMailToken } from './invitation-mail';
@@ -117,45 +118,22 @@ export class InvitationMailWorker implements OnModuleInit, OnModuleDestroy {
       this.config.getOrThrow<string>('INVITATION_MAIL_ORIGIN'),
     );
     link.hash = new URLSearchParams({ token }).toString();
-    let retryable = true;
-    let error = 'PROVIDER_UNREACHABLE';
-    try {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        redirect: 'error',
-        headers: {
-          Authorization:
-            'Bearer ' +
-            this.config.getOrThrow<string>('INVITATION_MAIL_API_KEY'),
-          'Content-Type': 'application/json',
-          'Idempotency-Key': 'cortexa-invitation/' + job.id,
-        },
-        body: JSON.stringify({
-          from: this.config.getOrThrow<string>('INVITATION_MAIL_FROM'),
-          to: [job.email],
-          subject: 'You have a Cortexa invitation',
-          text:
-            'Sign in with this email address and accept your Cortexa invitation:\n\n' +
-            link.href,
-        }),
-        signal: AbortSignal.timeout(10_000),
+    const result = await sendTransactionalMail(this.config, {
+      idempotencyKey: 'cortexa-invitation/' + job.id,
+      to: job.email,
+      subject: 'You have a Cortexa invitation',
+      text:
+        'Sign in with this email address and accept your Cortexa invitation:\n\n' +
+        link.href,
+    });
+    if (result.accepted) {
+      await this.prisma.organizationInvitation.updateMany({
+        where,
+        data: { mailStatus: 'SENT', mailAvailableAt: null, mailError: null },
       });
-      await response.body?.cancel();
-      if (response.ok) {
-        await this.prisma.organizationInvitation.updateMany({
-          where,
-          data: { mailStatus: 'SENT', mailAvailableAt: null, mailError: null },
-        });
-        return;
-      }
-      retryable =
-        [408, 409, 429].includes(response.status) || response.status >= 500;
-      error = 'PROVIDER_HTTP_' + response.status;
-    } catch {
-      // An ambiguous network or database failure can retry under the same key.
+      return;
     }
-
-    const retry = retryable && job.mailAttempts < MAX_ATTEMPTS;
+    const retry = result.retryable && job.mailAttempts < MAX_ATTEMPTS;
     await this.prisma.organizationInvitation.updateMany({
       where,
       data: {
@@ -163,7 +141,7 @@ export class InvitationMailWorker implements OnModuleInit, OnModuleDestroy {
         mailAvailableAt: retry
           ? new Date(Date.now() + 30_000 * 2 ** (job.mailAttempts - 1))
           : null,
-        mailError: error,
+        mailError: result.error,
       },
     });
   }

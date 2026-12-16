@@ -7,6 +7,8 @@ export interface NotificationItem {
   body: string | null;
   resourceType: string | null;
   resourceId: string | null;
+  workspaceId: string | null;
+  contentId: string | null;
   readAt: string | null;
   createdAt: string;
 }

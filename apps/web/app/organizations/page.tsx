@@ -18,6 +18,7 @@ import {
   revokeOrganizationInvitation,
   updateOrganizationMemberRole,
   removeOrganizationMember,
+  transferOrganizationOwnership,
   type OrganizationInvitation,
   type Organization,
   type OrganizationMember,
@@ -46,6 +47,8 @@ export default function OrganizationsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [transfer, setTransfer] = useState<{ organizationId: string; member: OrganizationMember } | null>(null);
+  const [transferPassword, setTransferPassword] = useState("");
 
   const selected = organizations.find((item) => item.id === selectedId);
 
@@ -175,6 +178,24 @@ export default function OrganizationsPage() {
     }
   }
 
+  async function handleTransfer(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!transfer || transfer.organizationId !== selectedId || isSaving) return;
+    setIsSaving(true);
+    setError("");
+    try {
+      await transferOrganizationOwnership(selectedId, transfer.member.id, transferPassword);
+      setTransfer(null);
+      await loadOrganizations();
+      setNotice("Ownership transferred. You are now an administrator.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not transfer ownership.");
+    } finally {
+      setTransferPassword("");
+      setIsSaving(false);
+    }
+  }
+
   async function handleRevokeInvitation(invitationId: string) {
     if (!selectedId) return;
     try {
@@ -298,10 +319,34 @@ export default function OrganizationsPage() {
                         {selected.members[0]?.role === "OWNER" && member.role !== "OWNER" && (
                           <button type="button" onClick={() => void handleRemoveMember(member.id)} className="rounded-md px-2 py-1 text-[10px] text-[var(--danger)] hover:bg-[var(--surface-subtle)]">Remove</button>
                         )}
+                        {selected.members[0]?.role === "OWNER" && member.role !== "OWNER" && (
+                          <button type="button" disabled={isSaving} onClick={() => {
+                            setTransfer({ organizationId: selected.id, member });
+                            setTransferPassword("");
+                          }} className="rounded-md px-2 py-1 text-xs underline">Transfer ownership</button>
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
+                {transfer?.organizationId === selected.id && selected.members[0]?.role === "OWNER" && (
+                  <form onSubmit={(event) => void handleTransfer(event)} className="mb-5 space-y-3 rounded-md border border-[var(--border-strong)] p-4">
+                    <h3 className="text-sm font-medium">Transfer ownership to {transfer.member.user.displayName}</h3>
+                    <p className="text-sm text-[var(--text-secondary)]">The new owner will manage ownership and roles. Your role will become administrator.</p>
+                    <label className="block text-sm">Current password
+                      <input type="password" autoComplete="current-password" required maxLength={100}
+                        value={transferPassword} onChange={(event) => setTransferPassword(event.target.value)}
+                        className="mt-1 block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2" />
+                    </label>
+                    <div className="flex flex-wrap gap-3">
+                      <button className="rounded-md bg-[var(--foreground)] px-3 py-2 text-sm text-[var(--background)]" type="submit" disabled={isSaving}>Confirm ownership transfer</button>
+                      <button type="button" disabled={isSaving} className="text-sm underline" onClick={() => {
+                        setTransfer(null);
+                        setTransferPassword("");
+                      }}>Cancel</button>
+                    </div>
+                  </form>
+                )}
                 {selected.members[0]?.role !== "MEMBER" && (
                   <form onSubmit={handleInvite} className="space-y-3 border-t border-[var(--border)] pt-4">
                     <h3 className="text-xs font-semibold text-[var(--text-primary)]">Invite a teammate</h3>

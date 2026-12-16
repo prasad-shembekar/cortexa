@@ -5,11 +5,20 @@ import { AuthService } from './auth.service';
 import { AuthRepository } from './auth.repository';
 
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { AccountLifecycleController } from './account-lifecycle.controller';
+import { AccountLifecycleService } from './account-lifecycle.service';
+import { PersonalExportService } from './personal-export.service';
 
 @Module({
-  controllers: [AuthController],
+  controllers: [AuthController, AccountLifecycleController],
 
-  providers: [AuthService, AuthRepository, JwtStrategy],
+  providers: [
+    AuthService,
+    AuthRepository,
+    JwtStrategy,
+    AccountLifecycleService,
+    PersonalExportService,
+  ],
 
   exports: [AuthService],
 })

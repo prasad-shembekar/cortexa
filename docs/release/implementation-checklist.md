@@ -1,0 +1,798 @@
+# Cortexa v1.0.0 implementation checklist
+
+PR [#47](https://github.com/prasad-shembekar/cortexa/pull/47) · existing branch `codex/cortexa-v1-production-release`.
+
+Statuses are **Implemented and verified**, **Implemented; external verification pending**, **Incomplete implementation**, **Failing verification**, and **External prerequisite blocked**. A dash means evidence or an implementation link has yet to be recorded. Open rows include tasks whose existing implementation still needs reconciliation against the feature completion gate. Verification and release gates are tracked separately from their product implementation. Supplemental rows preserve additional source wording where it is not an exact duplicate.
+
+## Continuation checkpoint
+
+See [the current checkpoint](./checkpoint.md). A-08 is the next unfinished identity task. B-04 and C-02 are the next unfinished collaboration and document safety tasks. Supplemental rows track source requirements and aliases, so their raw row count is not a unique count of outstanding engineering work.
+
+## A — Identity and account lifecycle
+
+Default dependency for this group: Existing session model.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| A-01 | Email verification. New production registrations enter a verification-required state. Redeeming the email-bound link enables sign-in. | `20261215130000_account_lifecycle` | Account lifecycle API and mail worker; verify/recovery routes | Origin and endpoint limits; user/purpose checks, only hashes persisted, transactional consume | Targeted tests authored; hosted verification and configured Resend remain pending | Implemented; external verification pending |
+| A-02 | Verification token expiration, hashing and single-use enforcement. Store only a hash, bind purpose and current email, expire on schedule, consume transactionally, reject replay. | `20261215130000_account_lifecycle` | Account lifecycle API and mail worker; verify/recovery routes | Origin and endpoint limits; user/purpose checks, only hashes persisted, transactional consume | Targeted tests authored; hosted verification and configured Resend remain pending | Implemented; external verification pending |
+| A-03 | Verification email resend with rate limiting. Resend an eligible account’s link after a per-account cooldown. Return a generic response and replace the prior token. | `20261215130000_account_lifecycle` | Account lifecycle API and mail worker; verify/recovery routes | Origin and endpoint limits; user/purpose checks, only hashes persisted, transactional consume | Targeted tests authored; hosted verification and configured Resend remain pending | Implemented; external verification pending |
+| A-04 | Forgot-password workflow. Request recovery without revealing account existence. Queue a time-limited link for an eligible account. | `20261215130000_account_lifecycle` | Account lifecycle API and mail worker; verify/recovery routes | Origin and endpoint limits; user/purpose checks, only hashes persisted, transactional consume | Targeted tests authored; hosted verification and configured Resend remain pending | Implemented; external verification pending |
+| A-05 | Secure password reset. Require the reset-purpose token and a server-validated password. Reject invalid, expired, wrong-purpose and replayed links. | `20261215130000_account_lifecycle` | Account lifecycle API and mail worker; verify/recovery routes | Origin and endpoint limits; user/purpose checks, only hashes persisted, transactional consume | Targeted tests authored; hosted verification and configured Resend remain pending | Implemented; external verification pending |
+| A-06 | Session revocation after password changes. Revoke every previous session and reject a sign-in racing with the password update. | `20261215130000_account_lifecycle` | Account lifecycle API and mail worker; verify/recovery routes | Origin and endpoint limits; user/purpose checks, only hashes persisted, transactional consume | Targeted tests authored; hosted verification and configured Resend remain pending | Implemented; external verification pending |
+| A-07 | Edit account profile and preferences; change password with reauthentication and session revocation. | Existing User and AuthSession models | Auth profile and password routes; Account settings page and theme tokens | JWT subject scope, strict DTOs and origin check | Local build and typecheck; authenticated real-service browser verification pending | Implemented; external verification pending |
+| A-08 | Account deletion | — | Account migration; auth services and controllers | Verify where applicable | — | Incomplete implementation |
+| A-09 | Export personal data, including large libraries and original file contents. | Existing User and Workspace models | PersonalExportService and Account settings export | Restricted to the authenticated user's personal workspace even with a selected team; rejects oversized exports | PGLite verifies no team content or password hashes. Bounded JSON and file metadata export complete; streamed archive with originals pending | Incomplete implementation |
+| A-10 | Delete organizations safely and transfer ownership without orphaning a team. | Existing OrganizationMember and AuditLog models | OrganizationService transfer and organization membership UI | Owner reauthentication; verified recipient in production; serializable role swap and audit event | PGLite verifies role transition and rejection of a non-owner, foreign seat, and unverified recipient. Organization deletion pending | Incomplete implementation |
+| A-11 | Secure session cookies and CSRF protection | `20261215110000_auth_sessions` | Auth controller/repository and session security page | Cookie and origin checks; session owner validation and replay coverage | Verified at `8baa5aba`; staging browser/device acceptance pending | Implemented; external verification pending |
+| A-12 | Existing refresh-token family and replay protections | `20261215110000_auth_sessions` | Auth controller/repository and session security page | Cookie and origin checks; session owner validation and replay coverage | Verified at `8baa5aba`; staging browser/device acceptance pending | Implemented; external verification pending |
+| A-13 | Session and device management | `20261215110000_auth_sessions` | Auth controller/repository and session security page | Cookie and origin checks; session owner validation and replay coverage | Verified at `8baa5aba`; staging browser/device acceptance pending | Implemented; external verification pending |
+| A-14 | Authentication and recovery abuse protections | — | Account migration; auth services and controllers | Verify where applicable | — | Incomplete implementation |
+
+## B — Knowledge and collaboration
+
+Default dependency for this group: A tenancy and identity.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| B-01 | Autocomplete active team members in a new comment or reply. | Existing OrganizationMember model | Content history service and discussion UI | Scope candidate search to the content's selected workspace; reject revoked members | PGLite candidate and rejection coverage; real-service browser acceptance pending | Implemented; external verification pending |
+| B-02 | Notify each eligible recipient once per comment, including a reply that mentions its parent author. | `20261215140000_workspace_notifications` | Content history transaction and inbox | Membership validation and unique delivery key | PGLite verifies combined mention and reply delivery; email and push are separate open requirements | Implemented; external verification pending |
+| B-03 | Open the target discussion in its original workspace. Hide notifications after membership revocation or content deletion. | `20261215140000_workspace_notifications` | NotificationService and inbox navigation | Composite content/workspace foreign key, membership-filtered inbox and normal route authorization | PGLite verifies the target and revoked-member inbox; real-service browser acceptance pending | Implemented; external verification pending |
+| B-04 | Email and push notification preferences | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-05 | Real notification delivery adapters | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-06 | Complete activity feed | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-07 | Organization audit and administrative controls | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-08 | Rich content, block and attachment version snapshots | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-09 | Meaningful version comparison and restoration | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-10 | Bulk content operations | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-11 | Content relationships and backlinks | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-12 | Import and export workflows | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-13 | Universal capture and browser-extension workflows required by the original roadmap | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-14 | Complete workspace and organization settings | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+
+## C — Document intelligence
+
+Default dependency for this group: B resource access.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| C-01 | Upload validation and configurable file limits | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-02 | Malware scanning integration | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-03 | Quarantine state machine | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-04 | Safe release of successfully scanned files | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-05 | Blocking of unscanned and quarantined files from downloads, previews and AI processing | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-06 | Production OCR provider integration | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-07 | Document thumbnail generation | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-08 | Document preview generation | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-09 | Bulk ingestion | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-10 | Batch processing status | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-11 | Automatic document classification | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-12 | Processing and storage quotas | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-13 | Retry and failure recovery | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-14 | Dead-letter inspection and replay | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-15 | Storage lifecycle management | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-16 | Derived-data cleanup after deletion | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-17 | Complete document management frontend | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+
+## D — AI knowledge platform
+
+Default dependency for this group: C trusted ingestion; B tenancy.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| D-01 | Persisted summaries | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-02 | Configurable summary settings | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-03 | Summary regeneration | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-04 | Source provenance | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-05 | Citation navigation | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-06 | Workspace authorization | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-07 | Stale-summary handling when source content changes | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-08 | Automatic tagging | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-09 | Automatic categorization | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-10 | User review and correction | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-11 | Idempotent background processing | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-12 | Entity extraction | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-13 | Relationship extraction | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-14 | Entity and relationship persistence | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-15 | Entity deduplication | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-16 | Workspace-scoped graph queries | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-17 | Interactive graph visualization | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-18 | Relationship exploration | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-19 | Source navigation | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-20 | Graph updates and cleanup when source documents change | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-21 | Workspace-scoped memory | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-22 | User-controlled memory settings | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-23 | Memory inspection | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-24 | Memory editing and deletion | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-25 | Provenance | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-26 | Retention controls | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-27 | Privacy safeguards | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-28 | Tenant isolation | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-29 | Appropriate memory retrieval within assistant workflows | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-30 | Multi-step research execution | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-31 | Persisted workflow and execution state | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-32 | Asynchronous execution | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-33 | Execution history | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-34 | Tool permission boundaries | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-35 | Approval gates | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-36 | Cancellation | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-37 | Timeouts and retry limits | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-38 | Execution audit trails | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-39 | Token and cost budgets | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-40 | Grounded research outputs | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-41 | Source citations | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-42 | User-facing workflow and execution interfaces | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-43 | Recall@K | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-44 | Precision@K | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-45 | Mean Reciprocal Rank | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-46 | nDCG@K | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-47 | Citation correctness | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-48 | Retrieval latency | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-49 | Grounded response quality | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+
+## E — Billing and monetization
+
+Default dependency for this group: A organization roles.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| E-01 | Configurable plans and pricing | — | — | Verify where applicable | — | Incomplete implementation |
+| E-02 | Free and paid entitlements | — | — | Verify where applicable | — | Incomplete implementation |
+| E-03 | Trial lifecycle | — | — | Verify where applicable | — | Incomplete implementation |
+| E-04 | Checkout | — | — | Verify where applicable | — | Incomplete implementation |
+| E-05 | Subscription creation | — | — | Verify where applicable | — | Incomplete implementation |
+| E-06 | Renewal | — | — | Verify where applicable | — | Incomplete implementation |
+| E-07 | Upgrade and downgrade | — | — | Verify where applicable | — | Incomplete implementation |
+| E-08 | Customer billing portal | — | — | Verify where applicable | — | Incomplete implementation |
+| E-09 | Payment failure handling | — | — | Verify where applicable | — | Incomplete implementation |
+| E-10 | Secure webhook signature verification | — | — | Verify where applicable | — | Incomplete implementation |
+| E-11 | Idempotent webhook processing | — | — | Verify where applicable | — | Incomplete implementation |
+| E-12 | Duplicate and out-of-order event handling | — | — | Verify where applicable | — | Incomplete implementation |
+| E-13 | Server-side feature gating | — | — | Verify where applicable | — | Incomplete implementation |
+| E-14 | Usage metering | — | — | Verify where applicable | — | Incomplete implementation |
+| E-15 | Storage usage tracking | — | — | Verify where applicable | — | Incomplete implementation |
+| E-16 | AI token and cost tracking | — | — | Verify where applicable | — | Incomplete implementation |
+| E-17 | Document processing quotas | — | — | Verify where applicable | — | Incomplete implementation |
+| E-18 | Organization-level consumption limits | — | — | Verify where applicable | — | Incomplete implementation |
+| E-19 | Billing history | — | — | Verify where applicable | — | Incomplete implementation |
+| E-20 | Subscription management UI | — | — | Verify where applicable | — | Incomplete implementation |
+| E-21 | Usage and quota dashboards | — | — | Verify where applicable | — | Incomplete implementation |
+| E-22 | Authorized administrative billing visibility | — | — | Verify where applicable | — | Incomplete implementation |
+
+## F — Developer platform
+
+Default dependency for this group: A tenancy; E entitlements where applicable.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| F-01 | Scoped API keys | — | — | Verify where applicable | — | Incomplete implementation |
+| F-02 | Cryptographically secure key generation | — | — | Verify where applicable | — | Incomplete implementation |
+| F-03 | Secure key hashing | — | — | Verify where applicable | — | Incomplete implementation |
+| F-04 | Expiration | — | — | Verify where applicable | — | Incomplete implementation |
+| F-05 | Rotation | — | — | Verify where applicable | — | Incomplete implementation |
+| F-06 | Revocation | — | — | Verify where applicable | — | Incomplete implementation |
+| F-07 | API key usage tracking | — | — | Verify where applicable | — | Incomplete implementation |
+| F-08 | Server-side scope enforcement | — | — | Verify where applicable | — | Incomplete implementation |
+| F-09 | Developer API documentation | — | — | Verify where applicable | — | Incomplete implementation |
+| F-10 | OpenAPI documentation | — | — | Verify where applicable | — | Incomplete implementation |
+| F-11 | Signed outgoing webhooks | — | — | Verify where applicable | — | Incomplete implementation |
+| F-12 | Webhook delivery retries | — | — | Verify where applicable | — | Incomplete implementation |
+| F-13 | Replay protection | — | — | Verify where applicable | — | Incomplete implementation |
+| F-14 | Delivery history | — | — | Verify where applicable | — | Incomplete implementation |
+| F-15 | Third-party integration management | — | — | Verify where applicable | — | Incomplete implementation |
+| F-16 | Encrypted integration credentials | — | — | Verify where applicable | — | Incomplete implementation |
+| F-17 | Integration synchronization status | — | — | Verify where applicable | — | Incomplete implementation |
+| F-18 | Integration health monitoring | — | — | Verify where applicable | — | Incomplete implementation |
+| F-19 | Credential revocation and disconnect workflows | — | — | Verify where applicable | — | Incomplete implementation |
+| F-20 | Administrative integration analytics | — | — | Verify where applicable | — | Incomplete implementation |
+| F-21 | Corresponding frontend management interfaces | — | — | Verify where applicable | — | Incomplete implementation |
+
+## G — Application and public frontend
+
+Default dependency for this group: Matching service and API.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| G-01 | Public marketing website | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-02 | Product capabilities and pricing | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-03 | Product documentation | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-04 | Authentication and recovery | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-05 | Onboarding | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-06 | Dashboard | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-07 | Personal and team workspaces | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-08 | Knowledge library and editor | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-09 | Search and AI assistant | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-10 | Document intelligence | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-11 | Knowledge graph | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-12 | Persistent AI memory | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-13 | Research workflows | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-14 | Collaboration | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-15 | Notifications | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-16 | Version history | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-17 | Billing and usage | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-18 | API key management | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-19 | Integrations | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-20 | Account settings | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-21 | Organization administration | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-22 | Security settings | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-23 | Audit and activity views | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-24 | Authorized administrative experiences | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+
+## H — Security and privacy
+
+Default dependency for this group: Matching service and threat model.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| H-01 | Repository-level tenant authorization | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-02 | Role-based permissions | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-03 | Cross-tenant access rejection | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-04 | Membership revocation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-05 | Session and refresh-token security | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-06 | CSRF protection | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-07 | Secure cookie attributes | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-08 | Restrictive production CORS | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-09 | Content Security Policy | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-10 | Security headers | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-11 | Input validation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-12 | XSS and injection protections | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-13 | SSRF protections for external integrations and resource ingestion | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-14 | Secure file handling | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-15 | Malware quarantine | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-16 | Rate limiting by user, organization and expensive operation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-17 | API key security | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-18 | Webhook signature verification | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-19 | Integration credential encryption | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-20 | Secret rotation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-21 | Sensitive log redaction | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-22 | PII handling | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-23 | Retention and deletion | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-24 | Account and organization data export | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-25 | AI memory privacy | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-26 | Prompt-injection and untrusted-document handling | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-27 | Security incident response | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-28 | Access-review runbooks | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-29 | CodeQL findings review | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-30 | Dependency vulnerability remediation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+
+## I — Infrastructure and deployment
+
+Default dependency for this group: Application and worker readiness.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| I-01 | Complete production-equivalent application startup | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-02 | API, frontend, worker and migration integration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-03 | Managed service provisioning configuration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-04 | PostgreSQL and pgvector initialization | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-05 | Database TLS and connection pooling | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-06 | Secure OpenSearch configuration and snapshots | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-07 | Secure Redis authentication, TLS, persistence and network isolation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-08 | Private R2 storage policies | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-09 | Storage lifecycle configuration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-10 | Secret manager integration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-11 | Environment validation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-12 | Staging and production configuration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-13 | Domain and HTTPS setup | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-14 | Immutable image versioning | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-15 | Container registry publication | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-16 | Container vulnerability scanning | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-17 | Software bill of materials | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-18 | Release artifact generation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-19 | Automated migration execution | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-20 | Approval-gated staging and production deployment workflows | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-21 | Post-deployment smoke tests | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-22 | Rollback automation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-23 | Complete infrastructure and deployment documentation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+
+## J — Reliability and operations
+
+Default dependency for this group: I reproducible environment.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| J-01 | Structured logging | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-02 | Correlation IDs | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-03 | Distributed tracing | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-04 | Error tracking | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-05 | Application and worker metrics | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-06 | Operational dashboards | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-07 | Readiness and liveness probes | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-08 | Dependency health monitoring | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-09 | Worker concurrency controls | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-10 | Graceful shutdown | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-11 | Backpressure | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-12 | Queue retries | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-13 | Dead-letter retention automation | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-14 | Outbox lag monitoring | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-15 | Search-index reconciliation | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-16 | Search-index rebuilding | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-17 | Vector re-embedding | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-18 | Backup automation | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-19 | Restore tooling | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-20 | Disaster recovery procedures | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-21 | Recovery-time and recovery-point objectives | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-22 | Alerting | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-23 | Incident-response runbooks | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-24 | Operational maintenance commands | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-25 | Performance budgets | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-26 | Infrastructure and AI cost monitoring | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+
+## Q — Test categories
+
+Default dependency for this group: Matching implementation.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| Q-01 | Unit tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-02 | Repository tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-03 | API integration tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-04 | API HTTP E2E tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-05 | Database migration tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-06 | API contract tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-07 | Real PostgreSQL and pgvector integration | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-08 | Real OpenSearch integration | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-09 | Real Redis integration | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-10 | R2-compatible object storage integration | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-11 | Worker and queue integration | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-12 | Provider contract and sandbox tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-13 | Frontend component tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-14 | Authenticated browser E2E tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-15 | Accessibility regression tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-16 | Responsive layout tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-17 | AI retrieval and citation evaluation | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-18 | Security and authorization tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-19 | Load tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-20 | Soak tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-21 | Failure-injection tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-22 | Backup and restore tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-23 | Rollback tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-24 | Production container smoke tests | — | — | Verify where applicable | — | Incomplete implementation |
+
+## U — Authenticated acceptance journeys
+
+Default dependency for this group: Matching product workflows and test services.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| U-01 | Registration, verification and login | — | — | Verify where applicable | — | Incomplete implementation |
+| U-02 | Password recovery | — | — | Verify where applicable | — | Incomplete implementation |
+| U-03 | Personal knowledge creation | — | — | Verify where applicable | — | Incomplete implementation |
+| U-04 | Organization creation and invitations | — | — | Verify where applicable | — | Incomplete implementation |
+| U-05 | Team workspace collaboration | — | — | Verify where applicable | — | Incomplete implementation |
+| U-06 | Mentions and notifications | — | — | Verify where applicable | — | Incomplete implementation |
+| U-07 | Version history and restoration | — | — | Verify where applicable | — | Incomplete implementation |
+| U-08 | Document upload, scanning and processing | — | — | Verify where applicable | — | Incomplete implementation |
+| U-09 | Document previews and bulk ingestion | — | — | Verify where applicable | — | Incomplete implementation |
+| U-10 | Search and grounded AI assistance | — | — | Verify where applicable | — | Incomplete implementation |
+| U-11 | Persistent summaries and automatic organization | — | — | Verify where applicable | — | Incomplete implementation |
+| U-12 | Knowledge graph exploration | — | — | Verify where applicable | — | Incomplete implementation |
+| U-13 | AI memory management | — | — | Verify where applicable | — | Incomplete implementation |
+| U-14 | Multi-step research execution and approvals | — | — | Verify where applicable | — | Incomplete implementation |
+| U-15 | Billing lifecycle and entitlement enforcement | — | — | Verify where applicable | — | Incomplete implementation |
+| U-16 | Usage metering and quota enforcement | — | — | Verify where applicable | — | Incomplete implementation |
+| U-17 | Webhook and integration management | — | — | Verify where applicable | — | Incomplete implementation |
+| U-18 | Membership and session revocation | — | — | Verify where applicable | — | Incomplete implementation |
+| U-19 | Data export and deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| U-20 | Operational failure and recovery | — | — | Verify where applicable | — | Incomplete implementation |
+
+## R — Deployment handover
+
+Default dependency for this group: I deployment and J operations.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| R-01 | Selected deployment architecture | — | — | Verify where applicable | — | Incomplete implementation |
+| R-02 | Required hosting and managed services | — | — | Verify where applicable | — | Incomplete implementation |
+| R-03 | Required provider accounts | — | — | Verify where applicable | — | Incomplete implementation |
+| R-04 | Infrastructure cost assumptions | — | — | Verify where applicable | — | Incomplete implementation |
+| R-05 | Environment variable inventory | — | — | Verify where applicable | — | Incomplete implementation |
+| R-06 | Required and optional credentials | — | — | Verify where applicable | — | Incomplete implementation |
+| R-07 | Secret configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| R-08 | DNS configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| R-09 | Infrastructure provisioning commands | — | — | Verify where applicable | — | Incomplete implementation |
+| R-10 | Container registry configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| R-11 | Database initialization and migrations | — | — | Verify where applicable | — | Incomplete implementation |
+| R-12 | Staging deployment | — | — | Verify where applicable | — | Incomplete implementation |
+| R-13 | Staging acceptance | — | — | Verify where applicable | — | Incomplete implementation |
+| R-14 | Production deployment | — | — | Verify where applicable | — | Incomplete implementation |
+| R-15 | Production smoke verification | — | — | Verify where applicable | — | Incomplete implementation |
+| R-16 | Backup and restore | — | — | Verify where applicable | — | Incomplete implementation |
+| R-17 | Rollback | — | — | Verify where applicable | — | Incomplete implementation |
+| R-18 | Monitoring and alerts | — | — | Verify where applicable | — | Incomplete implementation |
+| R-19 | Troubleshooting | — | — | Verify where applicable | — | Incomplete implementation |
+| R-20 | Operational handover | — | — | Verify where applicable | — | Incomplete implementation |
+
+## M — Supplemental original release brief
+
+Default dependency for this group: Matching main workstream.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M-01 | Registration, authentication and logout | — | — | Verify where applicable | — | Incomplete implementation |
+| M-02 | Email verification and password recovery | — | — | Verify where applicable | — | Incomplete implementation |
+| M-03 | Secure session lifecycle | — | — | Verify where applicable | — | Incomplete implementation |
+| M-04 | Personal workspaces | — | — | Verify where applicable | — | Incomplete implementation |
+| M-05 | Team and organization workspaces | — | — | Verify where applicable | — | Incomplete implementation |
+| M-06 | Workspace creation, switching and management | — | — | Verify where applicable | — | Incomplete implementation |
+| M-07 | Organization settings and administration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-08 | OWNER, ADMIN and MEMBER authorization | — | — | Verify where applicable | — | Incomplete implementation |
+| M-09 | Invitation creation, delivery, acceptance, expiration and revocation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-10 | Real email provider integration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-11 | Member management and role changes | — | — | Verify where applicable | — | Incomplete implementation |
+| M-12 | Last-owner protection | — | — | Verify where applicable | — | Incomplete implementation |
+| M-13 | Account settings and preferences | — | — | Verify where applicable | — | Incomplete implementation |
+| M-14 | Personal data export and account deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| M-15 | Content creation, editing and deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| M-16 | Existing block-based editor | — | — | Verify where applicable | — | Incomplete implementation |
+| M-17 | Folder hierarchy and organization | — | — | Verify where applicable | — | Incomplete implementation |
+| M-18 | Tags and categorization | — | — | Verify where applicable | — | Incomplete implementation |
+| M-19 | Attachments and document management | — | — | Verify where applicable | — | Incomplete implementation |
+| M-20 | Search, filtering, sorting and pagination | — | — | Verify where applicable | — | Incomplete implementation |
+| M-21 | Trash, restoration and permanent deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| M-22 | Version comparison and visual diffs | — | — | Verify where applicable | — | Incomplete implementation |
+| M-23 | Richer block and attachment snapshots | — | — | Verify where applicable | — | Incomplete implementation |
+| M-24 | Import and export | — | — | Verify where applicable | — | Incomplete implementation |
+| M-25 | Universal capture and browser-extension workflows where required by the roadmap | — | — | Verify where applicable | — | Incomplete implementation |
+| M-26 | Consistent personal and team workspace behavior | — | — | Verify where applicable | — | Incomplete implementation |
+| M-27 | Real invitation email delivery | — | — | Verify where applicable | — | Incomplete implementation |
+| M-28 | Threaded discussions and replies | — | — | Verify where applicable | — | Incomplete implementation |
+| M-29 | Mention notifications | — | — | Verify where applicable | — | Incomplete implementation |
+| M-30 | In-app notification inbox | — | — | Verify where applicable | — | Incomplete implementation |
+| M-31 | Read and unread notification state | — | — | Verify where applicable | — | Incomplete implementation |
+| M-32 | Email and push notification delivery preferences | — | — | Verify where applicable | — | Incomplete implementation |
+| M-33 | Content activity history | — | — | Verify where applicable | — | Incomplete implementation |
+| M-34 | Organization activity feed | — | — | Verify where applicable | — | Incomplete implementation |
+| M-35 | Organization audit viewer | — | — | Verify where applicable | — | Incomplete implementation |
+| M-36 | Version comparison | — | — | Verify where applicable | — | Incomplete implementation |
+| M-37 | Author-specific comment editing and deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| M-38 | Organization administration and collaboration controls | — | — | Verify where applicable | — | Incomplete implementation |
+| M-39 | Secure file upload and validation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-40 | File signature and MIME-type validation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-41 | Configurable upload size and storage limits | — | — | Verify where applicable | — | Incomplete implementation |
+| M-42 | Malware scanning and quarantine | — | — | Verify where applicable | — | Incomplete implementation |
+| M-43 | Text extraction from supported document formats | — | — | Verify where applicable | — | Incomplete implementation |
+| M-44 | Document thumbnail and preview generation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-45 | Asynchronous processing and status tracking | — | — | Verify where applicable | — | Incomplete implementation |
+| M-46 | Text chunking and embedding generation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-47 | Processing quotas | — | — | Verify where applicable | — | Incomplete implementation |
+| M-48 | Failed processing retries | — | — | Verify where applicable | — | Incomplete implementation |
+| M-49 | Dispatcher dead-letter inspection and recovery | — | — | Verify where applicable | — | Incomplete implementation |
+| M-50 | Secure authenticated downloads | — | — | Verify where applicable | — | Incomplete implementation |
+| M-51 | Attachment deletion and derived-data cleanup | — | — | Verify where applicable | — | Incomplete implementation |
+| M-52 | Lexical retrieval | — | — | Verify where applicable | — | Incomplete implementation |
+| M-53 | Semantic vector retrieval | — | — | Verify where applicable | — | Incomplete implementation |
+| M-54 | Hybrid retrieval and ranking | — | — | Verify where applicable | — | Incomplete implementation |
+| M-55 | Workspace-aware search and retrieval | — | — | Verify where applicable | — | Incomplete implementation |
+| M-56 | Grounded assistant responses | — | — | Verify where applicable | — | Incomplete implementation |
+| M-57 | Source citations and source navigation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-58 | Relevant document excerpts | — | — | Verify where applicable | — | Incomplete implementation |
+| M-59 | Citation verification | — | — | Verify where applicable | — | Incomplete implementation |
+| M-60 | Retrieval confidence and insufficient-evidence behavior | — | — | Verify where applicable | — | Incomplete implementation |
+| M-61 | Prompt-injection and untrusted-document protections | — | — | Verify where applicable | — | Incomplete implementation |
+| M-62 | Provider error handling and fallback behavior | — | — | Verify where applicable | — | Incomplete implementation |
+| M-63 | Configurable persistent AI summaries | — | — | Verify where applicable | — | Incomplete implementation |
+| M-64 | Summary regeneration and provenance | — | — | Verify where applicable | — | Incomplete implementation |
+| M-65 | Knowledge graph persistence | — | — | Verify where applicable | — | Incomplete implementation |
+| M-66 | Interactive knowledge graph visualization | — | — | Verify where applicable | — | Incomplete implementation |
+| M-67 | Relationship exploration and source navigation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-68 | Memory provenance and source references | — | — | Verify where applicable | — | Incomplete implementation |
+| M-69 | Memory inspection, editing and deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| M-70 | Memory retention controls | — | — | Verify where applicable | — | Incomplete implementation |
+| M-71 | Privacy and tenant isolation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-72 | Multi-step research workflows | — | — | Verify where applicable | — | Incomplete implementation |
+| M-73 | Agent execution lifecycle | — | — | Verify where applicable | — | Incomplete implementation |
+| M-74 | Workflow status and execution history | — | — | Verify where applicable | — | Incomplete implementation |
+| M-75 | Explicit approval gates for sensitive actions | — | — | Verify where applicable | — | Incomplete implementation |
+| M-76 | Cancellation, timeouts and retry limits | — | — | Verify where applicable | — | Incomplete implementation |
+| M-77 | Protection against unauthorized tool execution | — | — | Verify where applicable | — | Incomplete implementation |
+| M-78 | Grounded research outputs with citations | — | — | Verify where applicable | — | Incomplete implementation |
+| M-79 | Real billing provider adapter | — | — | Verify where applicable | — | Incomplete implementation |
+| M-80 | Configurable pricing plans | — | — | Verify where applicable | — | Incomplete implementation |
+| M-81 | Free and paid plan entitlements | — | — | Verify where applicable | — | Incomplete implementation |
+| M-82 | Checkout integration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-83 | Subscription upgrades and downgrades | — | — | Verify where applicable | — | Incomplete implementation |
+| M-84 | Cancellation and renewal behavior | — | — | Verify where applicable | — | Incomplete implementation |
+| M-85 | Billing status and subscription history | — | — | Verify where applicable | — | Incomplete implementation |
+| M-86 | Webhook replay protection | — | — | Verify where applicable | — | Incomplete implementation |
+| M-87 | Server-side entitlement enforcement | — | — | Verify where applicable | — | Incomplete implementation |
+| M-88 | Organization-level usage limits | — | — | Verify where applicable | — | Incomplete implementation |
+| M-89 | Billing and usage management UI | — | — | Verify where applicable | — | Incomplete implementation |
+| M-90 | Administrative subscription visibility | — | — | Verify where applicable | — | Incomplete implementation |
+| M-91 | Secure API key generation and hashing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-92 | Key expiration, rotation and revocation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-93 | Webhook retries and replay controls | — | — | Verify where applicable | — | Incomplete implementation |
+| M-94 | Webhook delivery history | — | — | Verify where applicable | — | Incomplete implementation |
+| M-95 | Secure encrypted integration credential storage | — | — | Verify where applicable | — | Incomplete implementation |
+| M-96 | Integration health and synchronization status | — | — | Verify where applicable | — | Incomplete implementation |
+| M-97 | Integration disconnect and credential revocation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-98 | Marketing landing page | — | — | Verify where applicable | — | Incomplete implementation |
+| M-99 | Product capabilities | — | — | Verify where applicable | — | Incomplete implementation |
+| M-100 | Pricing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-101 | Contact or support entry point | — | — | Verify where applicable | — | Incomplete implementation |
+| M-102 | Privacy policy and terms templates requiring owner approval where appropriate | — | — | Verify where applicable | — | Incomplete implementation |
+| M-103 | Appropriate SEO metadata | — | — | Verify where applicable | — | Incomplete implementation |
+| M-104 | Social sharing metadata | — | — | Verify where applicable | — | Incomplete implementation |
+| M-105 | Favicon and consistent branding | — | — | Verify where applicable | — | Incomplete implementation |
+| M-106 | Login | — | — | Verify where applicable | — | Incomplete implementation |
+| M-107 | Registration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-108 | Initial onboarding | — | — | Verify where applicable | — | Incomplete implementation |
+| M-109 | Personal and organization workspace setup | — | — | Verify where applicable | — | Incomplete implementation |
+| M-110 | Knowledge library | — | — | Verify where applicable | — | Incomplete implementation |
+| M-111 | Content editor | — | — | Verify where applicable | — | Incomplete implementation |
+| M-112 | Folder and tag management | — | — | Verify where applicable | — | Incomplete implementation |
+| M-113 | Search | — | — | Verify where applicable | — | Incomplete implementation |
+| M-114 | AI assistant | — | — | Verify where applicable | — | Incomplete implementation |
+| M-115 | Document processing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-116 | Document previews | — | — | Verify where applicable | — | Incomplete implementation |
+| M-117 | AI memory | — | — | Verify where applicable | — | Incomplete implementation |
+| M-118 | Trash and recovery | — | — | Verify where applicable | — | Incomplete implementation |
+| M-119 | Pricing and subscription management | — | — | Verify where applicable | — | Incomplete implementation |
+| M-120 | Billing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-121 | Usage and quota management | — | — | Verify where applicable | — | Incomplete implementation |
+| M-122 | Integration management | — | — | Verify where applicable | — | Incomplete implementation |
+| M-123 | Organization settings | — | — | Verify where applicable | — | Incomplete implementation |
+| M-124 | Member management | — | — | Verify where applicable | — | Incomplete implementation |
+| M-125 | Security and session management | — | — | Verify where applicable | — | Incomplete implementation |
+| M-126 | Activity and audit views | — | — | Verify where applicable | — | Incomplete implementation |
+| M-127 | Authorized administrative interfaces | — | — | Verify where applicable | — | Incomplete implementation |
+| M-128 | Consistent design tokens | — | — | Verify where applicable | — | Incomplete implementation |
+| M-129 | Professional typography | — | — | Verify where applicable | — | Incomplete implementation |
+| M-130 | Consistent spacing and visual hierarchy | — | — | Verify where applicable | — | Incomplete implementation |
+| M-131 | Reusable accessible components | — | — | Verify where applicable | — | Incomplete implementation |
+| M-132 | Responsive desktop, tablet and mobile layouts | — | — | Verify where applicable | — | Incomplete implementation |
+| M-133 | Consistent navigation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-134 | Purposeful, performant animations | — | — | Verify where applicable | — | Incomplete implementation |
+| M-135 | Clear loading, empty, success and error states | — | — | Verify where applicable | — | Incomplete implementation |
+| M-136 | Keyboard accessibility | — | — | Verify where applicable | — | Incomplete implementation |
+| M-137 | Visible focus indicators | — | — | Verify where applicable | — | Incomplete implementation |
+| M-138 | Reduced-motion support | — | — | Verify where applicable | — | Incomplete implementation |
+| M-139 | Accessible dialogs and interactive components | — | — | Verify where applicable | — | Incomplete implementation |
+| M-140 | WCAG 2.2 AA target | — | — | Verify where applicable | — | Incomplete implementation |
+| M-141 | Secure HttpOnly cookie design | — | — | Verify where applicable | — | Incomplete implementation |
+| M-142 | Appropriate Secure and SameSite attributes | — | — | Verify where applicable | — | Incomplete implementation |
+| M-143 | Refresh-token rotation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-144 | Refresh-token family tracking | — | — | Verify where applicable | — | Incomplete implementation |
+| M-145 | Refresh-token reuse detection | — | — | Verify where applicable | — | Incomplete implementation |
+| M-146 | Session expiration and revocation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-147 | Secure password recovery | — | — | Verify where applicable | — | Incomplete implementation |
+| M-148 | Authentication rate limiting | — | — | Verify where applicable | — | Incomplete implementation |
+| M-149 | Role-based access control | — | — | Verify where applicable | — | Incomplete implementation |
+| M-150 | Membership revocation enforcement | — | — | Verify where applicable | — | Incomplete implementation |
+| M-151 | Workspace-aware cache keys | — | — | Verify where applicable | — | Incomplete implementation |
+| M-152 | Workspace-aware search and vector retrieval | — | — | Verify where applicable | — | Incomplete implementation |
+| M-153 | Workspace-aware file access | — | — | Verify where applicable | — | Incomplete implementation |
+| M-154 | Workspace-aware worker processing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-155 | Protection against insecure direct object references | — | — | Verify where applicable | — | Incomplete implementation |
+| M-156 | Input validation and output encoding | — | — | Verify where applicable | — | Incomplete implementation |
+| M-157 | SQL injection protection | — | — | Verify where applicable | — | Incomplete implementation |
+| M-158 | XSS protection | — | — | Verify where applicable | — | Incomplete implementation |
+| M-159 | SSRF protections for external resource ingestion and integrations | — | — | Verify where applicable | — | Incomplete implementation |
+| M-160 | Secure upload and download behavior | — | — | Verify where applicable | — | Incomplete implementation |
+| M-161 | Rate limiting by user, organization and expensive AI operation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-162 | API key hashing and scopes | — | — | Verify where applicable | — | Incomplete implementation |
+| M-163 | Webhook signature verification and replay prevention | — | — | Verify where applicable | — | Incomplete implementation |
+| M-164 | Secure integration credential encryption | — | — | Verify where applicable | — | Incomplete implementation |
+| M-165 | Content Security Policy appropriate to the frontend | — | — | Verify where applicable | — | Incomplete implementation |
+| M-166 | Data retention | — | — | Verify where applicable | — | Incomplete implementation |
+| M-167 | Data export | — | — | Verify where applicable | — | Incomplete implementation |
+| M-168 | Account and organization deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| M-169 | Security audit events | — | — | Verify where applicable | — | Incomplete implementation |
+| M-170 | Security incident response runbook | — | — | Verify where applicable | — | Incomplete implementation |
+| M-171 | Access-review runbook | — | — | Verify where applicable | — | Incomplete implementation |
+| M-172 | CodeQL finding review | — | — | Verify where applicable | — | Incomplete implementation |
+| M-173 | Code scanning publication where repository settings permit | — | — | Verify where applicable | — | Incomplete implementation |
+| M-174 | Production Dockerfiles for web, API and worker | — | — | Verify where applicable | — | Incomplete implementation |
+| M-175 | Multi-stage builds | — | — | Verify where applicable | — | Incomplete implementation |
+| M-176 | Non-root runtime containers | — | — | Verify where applicable | — | Incomplete implementation |
+| M-177 | Reproducible dependency installation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-178 | Production container health checks | — | — | Verify where applicable | — | Incomplete implementation |
+| M-179 | Local development environment | — | — | Verify where applicable | — | Incomplete implementation |
+| M-180 | Staging environment configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-181 | Production environment configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-182 | Infrastructure-as-code or equivalent reproducible deployment configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-183 | Managed PostgreSQL configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-184 | pgvector extension initialization | — | — | Verify where applicable | — | Incomplete implementation |
+| M-185 | Database backup policy | — | — | Verify where applicable | — | Incomplete implementation |
+| M-186 | Secure OpenSearch configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-187 | OpenSearch access controls and snapshots | — | — | Verify where applicable | — | Incomplete implementation |
+| M-188 | Secure Redis authentication, TLS and persistence | — | — | Verify where applicable | — | Incomplete implementation |
+| M-189 | Network isolation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-190 | Cloudflare R2 private bucket configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-191 | Object lifecycle and encryption settings | — | — | Verify where applicable | — | Incomplete implementation |
+| M-192 | Secret rotation procedures | — | — | Verify where applicable | — | Incomplete implementation |
+| M-193 | Domain and DNS configuration instructions | — | — | Verify where applicable | — | Incomplete implementation |
+| M-194 | HTTPS and reverse proxy configuration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-195 | Secure production headers | — | — | Verify where applicable | — | Incomplete implementation |
+| M-196 | Environment variable validation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-197 | Database migration execution | — | — | Verify where applicable | — | Incomplete implementation |
+| M-198 | Safe migration sequencing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-199 | Rollback procedures | — | — | Verify where applicable | — | Incomplete implementation |
+| M-200 | Release versioning | — | — | Verify where applicable | — | Incomplete implementation |
+| M-201 | Automated deployment smoke tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-202 | Frozen-lockfile installation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-203 | Prisma generation and validation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-204 | Lint | — | — | Verify where applicable | — | Incomplete implementation |
+| M-205 | Type checking | — | — | Verify where applicable | — | Incomplete implementation |
+| M-206 | Unit tests and coverage | — | — | Verify where applicable | — | Incomplete implementation |
+| M-207 | Database integration tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-208 | OpenSearch integration tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-209 | Browser smoke tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-210 | Accessibility checks | — | — | Verify where applicable | — | Incomplete implementation |
+| M-211 | CodeQL | — | — | Verify where applicable | — | Incomplete implementation |
+| M-212 | Dependency vulnerability audit | — | — | Verify where applicable | — | Incomplete implementation |
+| M-213 | Application builds | — | — | Verify where applicable | — | Incomplete implementation |
+| M-214 | Production container builds | — | — | Verify where applicable | — | Incomplete implementation |
+| M-215 | Release artifact creation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-216 | Staging smoke and acceptance checks | — | — | Verify where applicable | — | Incomplete implementation |
+| M-217 | Production deployment with approval gates | — | — | Verify where applicable | — | Incomplete implementation |
+| M-218 | Post-deployment verification | — | — | Verify where applicable | — | Incomplete implementation |
+| M-219 | Rollback execution | — | — | Verify where applicable | — | Incomplete implementation |
+| M-220 | Structured application logs | — | — | Verify where applicable | — | Incomplete implementation |
+| M-221 | Request and execution correlation IDs | — | — | Verify where applicable | — | Incomplete implementation |
+| M-222 | Sensitive-data redaction | — | — | Verify where applicable | — | Incomplete implementation |
+| M-223 | Worker concurrency limits | — | — | Verify where applicable | — | Incomplete implementation |
+| M-224 | Dead-letter inspection | — | — | Verify where applicable | — | Incomplete implementation |
+| M-225 | Dead-letter replay and retention | — | — | Verify where applicable | — | Incomplete implementation |
+| M-226 | Search indexing reconciliation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-227 | Search index rebuild procedures | — | — | Verify where applicable | — | Incomplete implementation |
+| M-228 | Vector re-embedding procedures | — | — | Verify where applicable | — | Incomplete implementation |
+| M-229 | Tested restore procedures | — | — | Verify where applicable | — | Incomplete implementation |
+| M-230 | Disaster recovery | — | — | Verify where applicable | — | Incomplete implementation |
+| M-231 | Documented recovery-time and recovery-point objectives | — | — | Verify where applicable | — | Incomplete implementation |
+| M-232 | On-call and incident response runbooks | — | — | Verify where applicable | — | Incomplete implementation |
+| M-233 | AI and infrastructure cost monitoring | — | — | Verify where applicable | — | Incomplete implementation |
+| M-234 | Resource quota enforcement | — | — | Verify where applicable | — | Incomplete implementation |
+| M-235 | HTTP E2E tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-236 | Authentication and authorization tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-237 | Session rotation and reuse detection tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-238 | Cross-tenant isolation tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-239 | Membership revocation tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-240 | File upload and quarantine tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-241 | Notification delivery tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-242 | Billing webhook and idempotency tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-243 | Entitlement and quota tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-244 | API key lifecycle tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-245 | Integration credential security tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-246 | Agent permission and approval tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-247 | PostgreSQL and pgvector | — | — | Verify where applicable | — | Incomplete implementation |
+| M-248 | OpenSearch | — | — | Verify where applicable | — | Incomplete implementation |
+| M-249 | Redis | — | — | Verify where applicable | — | Incomplete implementation |
+| M-250 | R2-compatible object storage | — | — | Verify where applicable | — | Incomplete implementation |
+| M-251 | Worker and queue infrastructure | — | — | Verify where applicable | — | Incomplete implementation |
+| M-252 | Configured provider sandbox environments | — | — | Verify where applicable | — | Incomplete implementation |
+| M-253 | Retrieval evaluation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-254 | Workspace isolation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-255 | Prompt-injection resistance | — | — | Verify where applicable | — | Incomplete implementation |
+| M-256 | Agent tool permission boundaries | — | — | Verify where applicable | — | Incomplete implementation |
+| M-257 | Provider failure handling | — | — | Verify where applicable | — | Incomplete implementation |
+| M-258 | Token and cost limits | — | — | Verify where applicable | — | Incomplete implementation |
+| M-259 | Component tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-260 | Form validation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-261 | Responsive layout regression | — | — | Verify where applicable | — | Incomplete implementation |
+| M-262 | Keyboard navigation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-263 | Accessibility regression | — | — | Verify where applicable | — | Incomplete implementation |
+| M-264 | Authenticated browser E2E | — | — | Verify where applicable | — | Incomplete implementation |
+| M-265 | Loading, empty and error states | — | — | Verify where applicable | — | Incomplete implementation |
+| M-266 | Complete user journeys | — | — | Verify where applicable | — | Incomplete implementation |
+| M-267 | Load testing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-268 | Soak testing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-269 | Failure-injection testing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-270 | Performance regression testing | — | — | Verify where applicable | — | Incomplete implementation |
+| M-271 | Backup and restore drills | — | — | Verify where applicable | — | Incomplete implementation |
+| M-272 | Rollback drills | — | — | Verify where applicable | — | Incomplete implementation |
+| M-273 | README | — | — | Verify where applicable | — | Incomplete implementation |
+| M-274 | Product overview | — | — | Verify where applicable | — | Incomplete implementation |
+| M-275 | Architecture documentation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-276 | Architecture decision records | — | — | Verify where applicable | — | Incomplete implementation |
+| M-277 | Developer setup guide | — | — | Verify where applicable | — | Incomplete implementation |
+| M-278 | API documentation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-279 | User documentation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-280 | Environment variable reference | — | — | Verify where applicable | — | Incomplete implementation |
+| M-281 | Deployment guide | — | — | Verify where applicable | — | Incomplete implementation |
+| M-282 | Infrastructure architecture | — | — | Verify where applicable | — | Incomplete implementation |
+| M-283 | Security documentation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-284 | Accessibility documentation | — | — | Verify where applicable | — | Incomplete implementation |
+| M-285 | Backup and recovery guide | — | — | Verify where applicable | — | Incomplete implementation |
+| M-286 | Operational runbooks | — | — | Verify where applicable | — | Incomplete implementation |
+| M-287 | Troubleshooting guide | — | — | Verify where applicable | — | Incomplete implementation |
+| M-288 | Research evaluation methodology | — | — | Verify where applicable | — | Incomplete implementation |
+| M-289 | Actual benchmark results | — | — | Verify where applicable | — | Incomplete implementation |
+| M-290 | Known limitations | — | — | Verify where applicable | — | Incomplete implementation |
+| M-291 | Third-party dependencies and licenses | — | — | Verify where applicable | — | Incomplete implementation |
+| M-292 | Release notes and changelog | — | — | Verify where applicable | — | Incomplete implementation |
+| M-293 | Selected hosting architecture | — | — | Verify where applicable | — | Incomplete implementation |
+| M-294 | Required infrastructure services | — | — | Verify where applicable | — | Incomplete implementation |
+| M-295 | Estimated infrastructure cost assumptions | — | — | Verify where applicable | — | Incomplete implementation |
+| M-296 | Required environment variables | — | — | Verify where applicable | — | Incomplete implementation |
+| M-297 | Secret configuration instructions | — | — | Verify where applicable | — | Incomplete implementation |
+| M-298 | DNS and domain setup | — | — | Verify where applicable | — | Incomplete implementation |
+| M-299 | Database initialization and migration commands | — | — | Verify where applicable | — | Incomplete implementation |
+| M-300 | Staging deployment commands | — | — | Verify where applicable | — | Incomplete implementation |
+| M-301 | Staging acceptance checks | — | — | Verify where applicable | — | Incomplete implementation |
+| M-302 | Production deployment commands | — | — | Verify where applicable | — | Incomplete implementation |
+| M-303 | Post-deployment smoke checks | — | — | Verify where applicable | — | Incomplete implementation |
+| M-304 | Backup and restore commands | — | — | Verify where applicable | — | Incomplete implementation |
+| M-305 | Rollback commands | — | — | Verify where applicable | — | Incomplete implementation |
+| M-306 | Monitoring and alerting setup | — | — | Verify where applicable | — | Incomplete implementation |
+| M-307 | Troubleshooting instructions | — | — | Verify where applicable | — | Incomplete implementation |
+| M-308 | Completed and verified engineering work | — | — | Verify where applicable | — | Incomplete implementation |
+| M-309 | Completed engineering work awaiting real-provider verification | — | — | Verify where applicable | — | Incomplete implementation |
+| M-310 | External infrastructure and credential prerequisites | — | — | Verify where applicable | — | Incomplete implementation |
+| M-311 | Actual unresolved engineering defects | — | — | Verify where applicable | — | Incomplete implementation |
+
+## P — Supplemental roadmap requirements
+
+Default dependency for this group: Matching roadmap workstream.
+
+| ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| P-01 | Full live cross-tenant browser journey across two authenticated users and production-equivalent services | — | — | Verify where applicable | — | Incomplete implementation |
+| P-02 | Live invitation delivery verification with a verified sending domain | — | — | Verify where applicable | — | Incomplete implementation |
+| P-03 | Mention autocomplete, mention delivery, and workspace-aware notification links | — | — | Verify where applicable | — | Incomplete implementation |
+| P-04 | Richer block and attachment snapshots and restoration | — | — | Verify where applicable | — | Incomplete implementation |
+| P-05 | Activity feed and organization audit viewer | — | — | Verify where applicable | — | Incomplete implementation |
+| P-06 | Production OCR provider integration and operational quotas | — | — | Verify where applicable | — | Incomplete implementation |
+| P-07 | Thumbnail and preview generation workers | — | — | Verify where applicable | — | Incomplete implementation |
+| P-08 | Bulk ingestion and batch status | — | — | Verify where applicable | — | Incomplete implementation |
+| P-09 | Document classification and operational recovery for dispatcher dead letters | — | — | Verify where applicable | — | Incomplete implementation |
+| P-10 | Import/export workflows | — | — | Verify where applicable | — | Incomplete implementation |
+| P-11 | Configurable and persistent summaries | — | — | Verify where applicable | — | Incomplete implementation |
+| P-12 | Automatic tagging and categorization | — | — | Verify where applicable | — | Incomplete implementation |
+| P-13 | Entity extraction and knowledge graph | — | — | Verify where applicable | — | Incomplete implementation |
+| P-14 | Relationship exploration UI | — | — | Verify where applicable | — | Incomplete implementation |
+| P-15 | Persistent AI memory with user controls and provenance | — | — | Verify where applicable | — | Incomplete implementation |
+| P-16 | Research workflows and multi-step agents | — | — | Verify where applicable | — | Incomplete implementation |
+| P-17 | Agent tool permissions, approval gates, audit and cost controls | — | — | Verify where applicable | — | Incomplete implementation |
+| P-18 | Retrieval evaluation dataset and quality regression suite | — | — | Verify where applicable | — | Incomplete implementation |
+| P-19 | Billing provider integration and webhook verification | — | — | Verify where applicable | — | Incomplete implementation |
+| P-20 | Plans, trials, subscriptions and cancellation lifecycle | — | — | Verify where applicable | — | Incomplete implementation |
+| P-21 | Entitlements and feature gating | — | — | Verify where applicable | — | Incomplete implementation |
+| P-22 | API keys with scoped permissions and rotation | — | — | Verify where applicable | — | Incomplete implementation |
+| P-23 | Webhooks with signing, retries and replay protection | — | — | Verify where applicable | — | Incomplete implementation |
+| P-24 | Third-party integrations and integration credentials | — | — | Verify where applicable | — | Incomplete implementation |
+| P-25 | Developer API documentation and admin analytics | — | — | Verify where applicable | — | Incomplete implementation |
+| P-26 | Organization-level settings and administration | — | — | Verify where applicable | — | Incomplete implementation |
+| P-27 | Billing, plan and usage pages | — | — | Verify where applicable | — | Incomplete implementation |
+| P-28 | Integration and API-key management | — | — | Verify where applicable | — | Incomplete implementation |
+| P-29 | AI summaries, graph and agent workflow experiences | — | — | Verify where applicable | — | Incomplete implementation |
+| P-30 | Complete loading, error, empty, responsive and accessible states | — | — | Verify where applicable | — | Incomplete implementation |
+| P-31 | Production Dockerfiles and non-root runtime images for web, API and worker | — | — | Verify where applicable | — | Incomplete implementation |
+| P-32 | Staging and production environments | — | — | Verify where applicable | — | Incomplete implementation |
+| P-33 | Cloud deployment architecture and infrastructure as code | — | — | Verify where applicable | — | Incomplete implementation |
+| P-34 | Managed PostgreSQL with TLS, connection pooling and backup policy | — | — | Verify where applicable | — | Incomplete implementation |
+| P-35 | OpenSearch production security, access controls and snapshots | — | — | Verify where applicable | — | Incomplete implementation |
+| P-36 | Redis authentication, TLS, persistence and network isolation | — | — | Verify where applicable | — | Incomplete implementation |
+| P-37 | R2 production bucket policies, lifecycle and encryption settings | — | — | Verify where applicable | — | Incomplete implementation |
+| P-38 | Secret manager integration and secret rotation | — | — | Verify where applicable | — | Incomplete implementation |
+| P-39 | Domain, TLS, reverse proxy and secure headers | — | — | Verify where applicable | — | Incomplete implementation |
+| P-40 | CI/CD deployment gates, migrations and rollback strategy | — | — | Verify where applicable | — | Incomplete implementation |
+| P-41 | Release versioning and deployment smoke tests | — | — | Verify where applicable | — | Incomplete implementation |
+| P-42 | HttpOnly/Secure/SameSite cookie session design and CSRF protection | — | — | Verify where applicable | — | Incomplete implementation |
+| P-43 | Tenant isolation review across every API, query, index and worker | — | — | Verify where applicable | — | Incomplete implementation |
+| P-44 | Upload content validation, malware scanning and safe download headers | — | — | Verify where applicable | — | Incomplete implementation |
+| P-45 | Rate limits by user, organization and expensive AI operation | — | — | Verify where applicable | — | Incomplete implementation |
+| P-46 | API key hashing, scopes, rotation and revocation | — | — | Verify where applicable | — | Incomplete implementation |
+| P-47 | PII handling, retention, deletion and export workflows | — | — | Verify where applicable | — | Incomplete implementation |
+| P-48 | Security incident response and access-review runbooks | — | — | Verify where applicable | — | Incomplete implementation |
+| P-49 | Review CodeQL findings and publish code scanning results where enabled | — | — | Verify where applicable | — | Incomplete implementation |
+| P-50 | Worker concurrency, graceful shutdown and backpressure | — | — | Verify where applicable | — | Incomplete implementation |
+| P-51 | Queue retries, dead-letter inspection, replay and retention automation | — | — | Verify where applicable | — | Incomplete implementation |
+| P-52 | Outbox lag and indexing reconciliation dashboards | — | — | Verify where applicable | — | Incomplete implementation |
+| P-53 | Database backup and tested restore | — | — | Verify where applicable | — | Incomplete implementation |
+| P-54 | Disaster recovery and recovery-time objectives | — | — | Verify where applicable | — | Incomplete implementation |
+| P-55 | OpenSearch rebuild and vector re-embedding runbooks | — | — | Verify where applicable | — | Incomplete implementation |
+| P-56 | Structured logs, error tracking, metrics and distributed tracing | — | — | Verify where applicable | — | Incomplete implementation |
+| P-57 | Readiness/liveness probes and dependency health | — | — | Verify where applicable | — | Incomplete implementation |
+| P-58 | Alerting and on-call runbooks | — | — | Verify where applicable | — | Incomplete implementation |
+| P-59 | Load, soak and failure-injection tests | — | — | Verify where applicable | — | Incomplete implementation |
+| P-60 | Performance budgets and cost monitoring | — | — | Verify where applicable | — | Incomplete implementation |
+| P-61 | Full authenticated E2E suite across personal and team workspaces | — | — | Verify where applicable | — | Incomplete implementation |
+| P-62 | Cross-tenant isolation tests across all data and AI retrieval paths | — | — | Verify where applicable | — | Incomplete implementation |
+| P-63 | Frontend component tests and accessibility regression suite | — | — | Verify where applicable | — | Incomplete implementation |
+| P-64 | API unit, integration and contract coverage | — | — | Verify where applicable | — | Incomplete implementation |
+| P-65 | Staging deployment and acceptance walkthrough | — | — | Verify where applicable | — | Incomplete implementation |
+| P-66 | Backup/restore and rollback drills | — | — | Verify where applicable | — | Incomplete implementation |
+| P-67 | Production secrets and provider credentials verified | — | — | Verify where applicable | — | Incomplete implementation |
+| P-68 | Production smoke test and operational handover | — | — | Verify where applicable | — | Incomplete implementation |
+| P-69 | Public release notes and user documentation | — | — | Verify where applicable | — | Incomplete implementation |

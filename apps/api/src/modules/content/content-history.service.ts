@@ -22,6 +22,29 @@ export class ContentHistoryService {
     private readonly contentRepository: ContentRepository,
   ) {}
 
+  async mentionCandidates(userId: string, contentId: string, query?: string) {
+    await this.requireOwnedContent(userId, contentId);
+    const team = teamWorkspace(userId);
+    if (!team || typeof query !== 'string') return [];
+    const name = query.trim();
+    if (name.length < 2 || name.length > 50) return [];
+    const matches = await this.prisma.organizationMember.findMany({
+      where: {
+        organizationId: team.organizationId,
+        organization: { members: { some: { userId } } },
+        userId: { not: userId },
+        user: {
+          deletedAt: null,
+          displayName: { contains: name, mode: 'insensitive' },
+        },
+      },
+      select: { user: { select: { id: true, displayName: true } } },
+      orderBy: [{ user: { displayName: 'asc' } }, { userId: 'asc' }],
+      take: 8,
+    });
+    return matches.map(({ user }) => user);
+  }
+
   async listComments(userId: string, contentId: string) {
     await this.requireOwnedContent(userId, contentId);
     return this.prisma.contentComment.findMany({
@@ -51,6 +74,12 @@ export class ContentHistoryService {
   ) {
     await this.requireOwnedContent(userId, contentId);
     const team = teamWorkspace(userId);
+    const mentioned = new Set(dto.mentionUserIds ?? []);
+    if (mentioned.size && (!team || mentioned.has(userId))) {
+      throw new BadRequestException(
+        'Mentions must identify other members of this team workspace.',
+      );
+    }
     let replyRecipient: string | undefined;
     if (dto.parentCommentId) {
       const parent = await this.prisma.contentComment.findFirst({
@@ -67,6 +96,24 @@ export class ContentHistoryService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      if (team) {
+        const [membership] = await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "OrganizationMember"
+          WHERE "organizationId" = ${team.organizationId} AND "userId" = ${userId}
+          FOR KEY SHARE
+        `;
+        const current =
+          membership &&
+          (await tx.content.findFirst({
+            where: {
+              id: contentId,
+              ...workspaceScope(userId),
+              deletedAt: null,
+            },
+            select: { id: true },
+          }));
+        if (!current) throw new NotFoundException('Content not found');
+      }
       const comment = await tx.contentComment.create({
         data: {
           id: randomUUID(),
@@ -94,24 +141,44 @@ export class ContentHistoryService {
         },
       });
 
-      if (team && replyRecipient) {
-        const recipient = await tx.organizationMember.findUnique({
+      if (team && (mentioned.size || replyRecipient)) {
+        const recipients = new Set(mentioned);
+        if (replyRecipient) recipients.add(replyRecipient);
+        const members = await tx.organizationMember.findMany({
           where: {
-            organizationId_userId: {
-              organizationId: team.organizationId,
-              userId: replyRecipient,
-            },
+            organizationId: team.organizationId,
+            organization: { members: { some: { userId } } },
+            userId: { in: [...recipients] },
+            user: { deletedAt: null },
           },
-          select: { id: true },
+          select: { userId: true, user: { select: { displayName: true } } },
         });
-        if (recipient) {
-          await tx.notification.create({
-            data: {
+        const validMentions = members.filter(
+          (member) =>
+            mentioned.has(member.userId) &&
+            comment.body.includes('@' + member.user.displayName),
+        );
+        if (validMentions.length !== mentioned.size) {
+          throw new BadRequestException(
+            'One or more mentions no longer match active team members.',
+          );
+        }
+        if (members.length) {
+          await tx.notification.createMany({
+            data: members.map((member) => ({
               id: randomUUID(),
-              userId: replyRecipient,
-              type: 'WORKSPACE_COMMENT_REPLY',
-              title: 'New reply in a workspace discussion',
-            },
+              userId: member.userId,
+              workspaceId: team.id,
+              contentId,
+              dedupeKey: `discussion/${comment.id}/${member.userId}`,
+              type: mentioned.has(member.userId)
+                ? 'WORKSPACE_COMMENT_MENTION'
+                : 'WORKSPACE_COMMENT_REPLY',
+              title: mentioned.has(member.userId)
+                ? 'You were mentioned in a workspace discussion'
+                : 'New reply in a workspace discussion',
+            })),
+            skipDuplicates: true,
           });
         }
       }

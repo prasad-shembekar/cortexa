@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -31,6 +32,18 @@ export class ContentHistoryController {
     @Param('contentId') contentId: string,
   ) {
     return this.history.listComments(user.sub, contentId);
+  }
+
+  @Get('mention-candidates')
+  @ApiOperation({
+    summary: 'Find eligible teammates to mention on this content',
+  })
+  mentionCandidates(
+    @CurrentUser() user: JwtPayload,
+    @Param('contentId') contentId: string,
+    @Query('q') query?: string,
+  ) {
+    return this.history.mentionCandidates(user.sub, contentId, query);
   }
 
   @Post('comments')

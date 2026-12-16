@@ -98,12 +98,9 @@ export function LoginForm() {
             Password
           </label>
 
-          <button
-            type="button"
-            className="text-[10px] text-[var(--text-muted)]"
-          >
+          <Link href="/forgot-password" className="text-xs text-[var(--text-secondary)] underline">
             Forgot password?
-          </button>
+          </Link>
         </div>
 
         <input
@@ -144,6 +141,9 @@ export function LoginForm() {
         >
           Create one
         </Link>
+      </p>
+      <p className="text-center text-xs text-[var(--text-secondary)]">
+        <Link href="/verify-email" className="underline">Resend verification email</Link>
       </p>
     </form>
   );

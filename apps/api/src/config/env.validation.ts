@@ -72,6 +72,11 @@ export const envValidationSchema = Joi.object({
 
   THROTTLER_TTL: Joi.number().integer().min(1000).default(60000),
   THROTTLER_LIMIT: Joi.number().integer().min(1).default(300),
+  REQUIRE_EMAIL_VERIFICATION: Joi.boolean().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.boolean().valid(true).default(true),
+    otherwise: Joi.boolean().default(false),
+  }),
   INVITATION_MAIL_API_KEY: Joi.string().optional(),
   INVITATION_MAIL_FROM: Joi.string().email({ tlds: false }).optional(),
   INVITATION_MAIL_ORIGIN: Joi.string()

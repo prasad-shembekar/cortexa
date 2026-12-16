@@ -10,6 +10,7 @@ import { SearchModule } from './modules/search/search.module';
 import { SearchOutboxWorker } from './modules/search-outbox/search-outbox.worker';
 import { EmbeddingOutboxWorker } from './modules/search/embedding-outbox.worker';
 import { InvitationMailWorker } from './modules/organization/invitation-mail.worker';
+import { AccountMailWorker } from './modules/auth/account-mail.worker';
 
 @Module({
   imports: [
@@ -21,6 +22,11 @@ import { InvitationMailWorker } from './modules/organization/invitation-mail.wor
     SearchModule,
     DocumentProcessingWorkerModule,
   ],
-  providers: [SearchOutboxWorker, EmbeddingOutboxWorker, InvitationMailWorker],
+  providers: [
+    SearchOutboxWorker,
+    EmbeddingOutboxWorker,
+    InvitationMailWorker,
+    AccountMailWorker,
+  ],
 })
 export class WorkerModule {}

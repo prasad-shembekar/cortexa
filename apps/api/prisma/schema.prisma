@@ -15,6 +15,8 @@ model User {
   bio          String?
 
   emailVerifiedAt DateTime?
+  requiresEmailVerification Boolean @default(false)
+  accountActions AccountAction[]
   lastLoginAt     DateTime?
 
   timezone String @default("Asia/Kolkata")
@@ -129,7 +131,9 @@ model Content {
   tags ContentTag[]
   comments ContentComment[]
   versions ContentVersion[]
+  notifications Notification[]
 
+  @@unique([id, workspaceId])
   @@index([userId])
   @@index([workspaceId])
   @@index([folderId])
@@ -298,6 +302,30 @@ model ContentTag {
   tag Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([contentId, tagId])
+}
+
+enum AccountActionPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model AccountAction {
+  id          String @id
+  userId      String
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email       String
+  purpose     AccountActionPurpose
+  tokenHash   String @unique
+  issuedAt    DateTime @default(now())
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  attempts    Int @default(0)
+  availableAt DateTime?
+  sentAt      DateTime?
+  lastError   String?
+
+  @@unique([userId, purpose])
+  @@index([availableAt, expiresAt])
 }
 
 model RefreshToken {
@@ -565,6 +593,7 @@ model Workspace {
   contents       Content[]
   folders        Folder[]
   tags           Tag[]
+  notifications  Notification[]
 
   @@unique([organizationId, slug])
   @@unique([ownerUserId, slug])
@@ -650,10 +679,16 @@ model Notification {
   body       String?
   resourceType String?
   resourceId String?
+  workspaceId String?
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contentId String?
+  content Content? @relation(fields: [contentId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  dedupeKey String? @unique
   readAt     DateTime?
   createdAt  DateTime @default(now())
 
   @@index([userId, readAt, createdAt])
+  @@index([workspaceId, contentId])
 }
 
 model AuditLog {

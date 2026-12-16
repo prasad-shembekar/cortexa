@@ -3,6 +3,7 @@
 import { History, LoaderCircle, MessageCircle, RotateCcw, Send } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
+import { activeWorkspaceId } from "@/lib/api/workspace";
 
 import {
   createContentComment,
@@ -10,9 +11,11 @@ import {
   deleteContentComment,
   getContentComments,
   getContentVersions,
+  getMentionCandidates,
   restoreContentVersion,
   type ContentComment,
   type ContentVersion,
+  type MentionCandidate,
 } from "@/lib/api/content-history";
 
 interface ContentHistoryPanelProps {
@@ -36,6 +39,9 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
   const [comment, setComment] = useState("");
   const [replyTo, setReplyTo] = useState<ContentComment | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [mentions, setMentions] = useState<MentionCandidate[]>([]);
+  const [candidates, setCandidates] = useState<MentionCandidate[]>([]);
+  const [candidateError, setCandidateError] = useState(false);
   const commentInput = useRef<HTMLTextAreaElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -63,6 +69,35 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
     void load();
   }, [load]);
 
+  const mentionQuery = editingId || mentions.length >= 10
+    ? undefined
+    : comment.match(/(?:^|\s)@([^\s@]{2,40})$/u)?.[1];
+
+  useEffect(() => {
+    if (!mentionQuery || !activeWorkspaceId()) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      void getMentionCandidates(contentId, mentionQuery, controller.signal).then(
+        (items) => {
+          if (!controller.signal.aborted) {
+            setCandidates(items);
+            setCandidateError(false);
+          }
+        },
+        () => {
+          if (!controller.signal.aborted) {
+            setCandidates([]);
+            setCandidateError(true);
+          }
+        },
+      );
+    }, 180);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [contentId, mentionQuery]);
+
   async function submitComment(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (comment.trim().length < 1 || isSubmitting) return;
@@ -79,7 +114,8 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
         setComment("");
         return;
       }
-      const created = await createContentComment(contentId, comment.trim(), replyTo?.id);
+      const mentionUserIds = mentions.filter(({ displayName }) => comment.includes("@" + displayName)).map(({ id }) => id);
+      const created = await createContentComment(contentId, comment.trim(), replyTo?.id, mentionUserIds);
       setComments((current) => replyTo
         ? current.map((item) => item.id === replyTo.id
           ? { ...item, replies: [...(item.replies ?? []), created] }
@@ -87,6 +123,7 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
         : [...current, created]);
       setComment("");
       setReplyTo(null);
+      setMentions([]);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Unable to add comment.");
     } finally {
@@ -120,6 +157,7 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
         <button type="button" disabled={isSubmitting} className="underline" onClick={() => {
           setReplyTo(null);
           setEditingId(item.id);
+          setMentions([]);
           setComment(item.body);
           commentInput.current?.focus();
         }}>Edit</button>
@@ -144,7 +182,7 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
   }
 
   return (
-    <section className="mt-12 grid gap-8 border-t border-[var(--border)] pt-8 lg:grid-cols-2">
+    <section id="discussion" className="mt-12 grid gap-8 border-t border-[var(--border)] pt-8 lg:grid-cols-2">
       <div>
         <div className="mb-4 flex items-center gap-2">
           <MessageCircle size={16} className="text-[var(--text-muted)]" />
@@ -168,11 +206,30 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
         )}
         <form onSubmit={submitComment} className="flex gap-2">
           <label className="sr-only" htmlFor="content-comment">{editingId ? "Edit comment" : replyTo ? "Add a reply" : "Add a comment"}</label>
-          <textarea ref={commentInput} id="content-comment" value={comment} onChange={(event) => setComment(event.target.value)} maxLength={5000} rows={2} placeholder={replyTo ? "Write a reply…" : "Write a comment…"} className="min-w-0 flex-1 resize-y rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
+          <textarea ref={commentInput} id="content-comment" value={comment} onChange={(event) => {
+            setComment(event.target.value);
+            setCandidates([]);
+            setCandidateError(false);
+          }} maxLength={5000} rows={2} placeholder={replyTo ? "Write a reply…" : "Write a comment…"} className="min-w-0 flex-1 resize-y rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
           <button type="submit" disabled={isSubmitting || !comment.trim()} aria-label={editingId ? "Save comment" : "Send comment"} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--foreground)] text-[var(--background)] disabled:opacity-40">
             {isSubmitting ? <LoaderCircle size={15} className="animate-spin" /> : <Send size={15} />}
           </button>
         </form>
+        {mentionQuery && candidateError && <p role="status" className="mt-2 text-xs">Could not load mention suggestions.</p>}
+        {mentionQuery && candidates.length > 0 && (
+          <ul aria-label="Mention suggestions" className="mt-2 rounded-md border border-[var(--border)] bg-[var(--surface)]">
+            {candidates.filter((candidate) => !mentions.some(({ id }) => id === candidate.id)).map((candidate) => (
+              <li key={candidate.id}>
+                <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-[var(--surface-subtle)]" onClick={() => {
+                  setComment((text) => text.slice(0, -(mentionQuery.length + 1)) + "@" + candidate.displayName + " ");
+                  setMentions((current) => [...current, candidate]);
+                  setCandidates([]);
+                  commentInput.current?.focus();
+                }}>{candidate.displayName}</button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="mt-4 space-y-3">
           {isLoading ? <p className="text-xs text-[var(--text-muted)]">Loading discussion…</p> : comments.length === 0 ? <p className="py-4 text-xs text-[var(--text-muted)]">No comments yet.</p> : comments.map((item) => (
             <article key={item.id} className="rounded-lg border border-[var(--border)] p-3">

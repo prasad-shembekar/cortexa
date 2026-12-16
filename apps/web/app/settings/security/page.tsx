@@ -16,7 +16,12 @@ interface Session {
 }
 
 function SecuritySettings() {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+  const dateTime = new Intl.DateTimeFormat(user?.locale, {
+    timeZone: user?.timezone,
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -82,10 +87,10 @@ function SecuritySettings() {
                 {session.userAgent || "Browser details unavailable"}
               </p>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Last renewed <time dateTime={session.lastSeenAt}>{new Date(session.lastSeenAt).toLocaleString()}</time>
+                Last renewed <time dateTime={session.lastSeenAt}>{dateTime.format(new Date(session.lastSeenAt))}</time>
               </p>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Expires <time dateTime={session.expiresAt}>{new Date(session.expiresAt).toLocaleString()}</time>
+                Expires <time dateTime={session.expiresAt}>{dateTime.format(new Date(session.expiresAt))}</time>
               </p>
             </div>
             <button type="button" disabled={pending !== null}

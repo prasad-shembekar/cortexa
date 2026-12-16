@@ -21,13 +21,37 @@ import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
 import { UpdateOrganizationMemberRoleDto } from './dto/update-member-role.dto';
 import { OrganizationService } from './organization.service';
+import { AuthService } from '../auth/auth.service';
+import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 
 @ApiTags('Organizations')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller({ path: 'organizations', version: '1' })
 export class OrganizationController {
-  constructor(private readonly organizations: OrganizationService) {}
+  constructor(
+    private readonly organizations: OrganizationService,
+    private readonly auth: AuthService,
+  ) {}
+
+  @Post(':organizationId/ownership/:memberId')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Transfer ownership to an existing organization member',
+  })
+  async transferOwnership(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+    @Param('memberId') memberId: string,
+    @Body() dto: TransferOwnershipDto,
+  ) {
+    await this.auth.confirmPassword(user.sub, dto.currentPassword);
+    return this.organizations.transferOwnership(
+      user.sub,
+      organizationId,
+      memberId,
+    );
+  }
 
   @Post()
   @ApiOperation({ summary: 'Create an organization and its default workspace' })
