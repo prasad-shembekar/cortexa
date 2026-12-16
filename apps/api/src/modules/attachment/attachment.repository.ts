@@ -18,6 +18,7 @@ import { lockActiveAccount } from '../auth/active-account-lock';
 import { CreateAttachmentDto } from './dto/create-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
 import { isManagedObject } from './managed-object';
+import { recordWorkspaceActivity } from '../content/workspace-activity';
 
 interface CreateUploadedAttachmentInput {
   contentId: string;
@@ -55,7 +56,7 @@ export class AttachmentRepository extends BaseRepository {
           ...workspaceScope(userId),
           deletedAt: null,
         },
-        select: { id: true, userId: true },
+        select: { id: true, userId: true, workspaceId: true },
       });
       const owner = this.throwIfNotFound(
         content,
@@ -78,6 +79,12 @@ export class AttachmentRepository extends BaseRepository {
         },
       });
       await this.enqueue(transaction, attachment.id, owner.userId);
+      await recordWorkspaceActivity(
+        transaction,
+        owner,
+        userId,
+        'ATTACHMENT_ADDED',
+      );
       return attachment;
     });
   }
@@ -114,7 +121,7 @@ export class AttachmentRepository extends BaseRepository {
           ...workspaceScope(userId),
           deletedAt: null,
         },
-        select: { id: true, userId: true },
+        select: { id: true, userId: true, workspaceId: true },
       });
       const owner = this.throwIfNotFound(
         content,
@@ -145,6 +152,12 @@ export class AttachmentRepository extends BaseRepository {
           userId: owner.userId,
         },
       });
+      await recordWorkspaceActivity(
+        transaction,
+        owner,
+        userId,
+        'ATTACHMENT_ADDED',
+      );
       return attachment;
     });
   }
@@ -371,7 +384,9 @@ export class AttachmentRepository extends BaseRepository {
       };
       const existing = await transaction.attachment.findFirst({
         where,
-        select: { content: { select: { userId: true } } },
+        select: {
+          content: { select: { id: true, workspaceId: true, userId: true } },
+        },
       });
       const owner = this.throwIfNotFound(
         existing,
@@ -389,6 +404,12 @@ export class AttachmentRepository extends BaseRepository {
         id,
         owner.content.userId,
         SearchOutboxOperation.DELETE,
+      );
+      await recordWorkspaceActivity(
+        transaction,
+        owner.content,
+        userId,
+        'ATTACHMENT_REMOVED',
       );
       return attachment;
     });

@@ -20,6 +20,8 @@ This is the working release record. [The implementation checklist](./implementat
 | B-03 Workspace-aware notification links | Implemented; external verification pending | PGLite verified target scope and revoked-member inbox filtering. Real-service browser acceptance pending. |
 | B-04 Notification preferences | Implemented; external verification pending | Account settings support independent email and browser push opt-in. Browser opt-out removes subscriptions and their outstanding deliveries. |
 | B-05 Notification delivery adapters | Implemented; external verification pending | Workers send generic inbox alerts through Resend and encrypted Web Push. Database and simulated provider coverage exercise routing, preferences and revocation. Live delivery remains pending. |
+| B-06 Activity feed | Implemented; external verification pending | Workspace and organization scope, source links, keyset pagination and revoked-member redaction are covered. |
+| B-07 Audit and administrative controls | Implemented; external verification pending | Scoped audit, invitations, roles, ownership, deletion and name settings use existing organization pages. Database regressions cover role and foreign-workspace checks. |
 | C-01 Configurable upload maximum | Implemented and verified | Unit coverage rejects uploads above the operator limit before writing to R2. |
 | C-02 ClamAV integration | Implemented; external verification pending | TCP protocol contract verified with a simulated daemon. A real daemon and its active signature database remain prerequisites. |
 | C-03 Quarantine transitions | Implemented; external verification pending | Worker tests exercise simulated detection and verify extraction and embedding are skipped. |

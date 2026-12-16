@@ -12,6 +12,7 @@ import { ContentType, Visibility } from '@prisma/client';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { ContentRepository } from './content.repository';
+import { recordWorkspaceActivity } from './workspace-activity';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { UpdateCommentDto } from './dto/update-comment.dto';
 
@@ -72,7 +73,7 @@ export class ContentHistoryService {
     contentId: string,
     dto: CreateCommentDto,
   ) {
-    await this.requireOwnedContent(userId, contentId);
+    const content = await this.requireOwnedContent(userId, contentId);
     const team = teamWorkspace(userId);
     const mentioned = new Set(dto.mentionUserIds ?? []);
     if (mentioned.size && (!team || mentioned.has(userId))) {
@@ -218,6 +219,7 @@ export class ContentHistoryService {
         }
       }
 
+      await recordWorkspaceActivity(tx, content, userId, 'COMMENT_ADDED');
       return comment;
     });
   }
@@ -228,41 +230,46 @@ export class ContentHistoryService {
     commentId: string,
     dto: UpdateCommentDto,
   ) {
-    await this.requireOwnedContent(userId, contentId);
-    const updated = await this.prisma.contentComment.updateMany({
-      where: {
-        id: commentId,
-        contentId,
-        authorId: userId,
-        deletedAt: null,
-      },
-      data: { body: dto.body.trim(), editedAt: new Date() },
-    });
-    if (updated.count !== 1) throw new NotFoundException('Comment not found');
-
-    return this.prisma.contentComment.findUnique({
-      where: { id: commentId },
-      include: {
-        author: {
-          select: { id: true, displayName: true, avatarUrl: true },
+    const content = await this.requireOwnedContent(userId, contentId);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.contentComment.updateMany({
+        where: {
+          id: commentId,
+          contentId,
+          authorId: userId,
+          deletedAt: null,
+          content: { ...workspaceScope(userId), deletedAt: null },
         },
-      },
+        data: { body: dto.body.trim(), editedAt: new Date() },
+      });
+      if (updated.count !== 1) throw new NotFoundException('Comment not found');
+      await recordWorkspaceActivity(tx, content, userId, 'COMMENT_EDITED');
+      return tx.contentComment.findUnique({
+        where: { id: commentId },
+        include: {
+          author: { select: { id: true, displayName: true, avatarUrl: true } },
+        },
+      });
     });
   }
 
   async deleteComment(userId: string, contentId: string, commentId: string) {
-    await this.requireOwnedContent(userId, contentId);
-    const deleted = await this.prisma.contentComment.updateMany({
-      where: {
-        id: commentId,
-        contentId,
-        authorId: userId,
-        deletedAt: null,
-      },
-      data: { deletedAt: new Date() },
+    const content = await this.requireOwnedContent(userId, contentId);
+    return this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.contentComment.updateMany({
+        where: {
+          id: commentId,
+          contentId,
+          authorId: userId,
+          deletedAt: null,
+          content: { ...workspaceScope(userId), deletedAt: null },
+        },
+        data: { deletedAt: new Date() },
+      });
+      if (deleted.count !== 1) throw new NotFoundException('Comment not found');
+      await recordWorkspaceActivity(tx, content, userId, 'COMMENT_REMOVED');
+      return { id: commentId, deleted: true };
     });
-    if (deleted.count !== 1) throw new NotFoundException('Comment not found');
-    return { id: commentId, deleted: true };
   }
 
   async listVersions(userId: string, contentId: string) {

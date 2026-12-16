@@ -17,7 +17,7 @@ export function switchWorkspace(id: string) {
   window.location.assign("/information");
 }
 
-export function openWorkspaceContent(workspaceId: string, contentId: string) {
+export function openWorkspaceContent(workspaceId: string, contentId: string, discussion = true) {
   window.sessionStorage.setItem(WORKSPACE_KEY, workspaceId);
-  window.location.assign(`/information/${encodeURIComponent(contentId)}#discussion`);
+  window.location.assign(`/information/${encodeURIComponent(contentId)}${discussion ? "#discussion" : ""}`);
 }

@@ -11,7 +11,7 @@ import {
   StorageProvider,
   Visibility,
 } from '@prisma/client';
-import { createECDH, createHash } from 'node:crypto';
+import { createECDH, createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
 
@@ -30,6 +30,7 @@ import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-proc
 import { SearchIndexService } from '../src/modules/search/search-index.service';
 import { workspaceContext } from '../src/common/workspace/workspace-context';
 import { ContentHistoryService } from '../src/modules/content/content-history.service';
+import { WorkspaceActivityService } from '../src/modules/content/workspace-activity';
 import { TagRepository } from '../src/modules/tag/tag.repository';
 import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
@@ -559,6 +560,48 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       }),
     );
     const notifications = new NotificationService(prisma);
+    const activity = new WorkspaceActivityService(prisma);
+    const sibling = await inTeam(
+      owner,
+      () => contentRepository.create('activity-sibling', owner, dto),
+      'team-other',
+    );
+    const sharedActivity = await inTeam(member, () => activity.list(member));
+    expect(sharedActivity.events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'COMMENT_ADDED',
+          actor: { displayName: 'Integration A' },
+          content: { id: shared.id, title: shared.title },
+        }),
+      ]),
+    );
+    expect(JSON.stringify(sharedActivity)).not.toContain(
+      'Thanks, @Integration B',
+    );
+    expect(
+      sharedActivity.events.some(({ content }) => content?.id === sibling.id),
+    ).toBe(false);
+    const organizationActivity = await inTeam(member, () =>
+      activity.list(member, undefined, 'organization'),
+    );
+    expect(
+      organizationActivity.events.map(({ content }) => content?.id),
+    ).toEqual(expect.arrayContaining([shared.id, sibling.id]));
+    expect(
+      organizationActivity.events.some(
+        ({ content }) => content?.id === personal.id,
+      ),
+    ).toBe(false);
+    expect(
+      (await activity.list(owner)).events.every(
+        ({ content }) => content?.id !== shared.id,
+      ),
+    ).toBe(true);
+    const foreignCursor = sharedActivity.events[0].id;
+    await expect(activity.list(owner, foreignCursor)).rejects.toThrow(
+      'Invalid activity cursor',
+    );
     const inbox = await notifications.list(member, {
       page: 1,
       limit: 20,
@@ -704,6 +747,16 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       attachmentRepository.findByIdForUser(owner, attachment.id),
     ).rejects.toThrow(NotFoundException);
     await prisma.organizationMember.delete({ where: { id: 'seat-member' } });
+    await expect(inTeam(member, () => activity.list(member))).resolves.toEqual({
+      events: [],
+      nextCursor: null,
+    });
+    await expect(
+      inTeam(member, () => activity.list(member, undefined, 'organization')),
+    ).resolves.toEqual({
+      events: [],
+      nextCursor: null,
+    });
     const revokedPush = jest.spyOn(global, 'fetch');
     try {
       await expect(pushWorker.processNext()).resolves.toBe(true);
@@ -727,6 +780,49 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       inTeam(member, () => contentRepository.findById(member, shared.id)),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('pages workspace activity without exposing a trashed title or duplicating equal-timestamp events', async () => {
+    const owner = 'integration-user-a';
+    const content = await contentRepository.create('activity-source', owner, {
+      title: 'Title removed from the feed',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+    });
+    await blockRepository.create(owner, 'activity-block', {
+      contentId: content.id,
+      type: BlockType.PARAGRAPH,
+      sortOrder: 0,
+      data: { text: 'Author edit' },
+    });
+    const activity = new WorkspaceActivityService(prisma);
+    expect(
+      (await activity.list(owner)).events.map(({ kind }) => kind),
+    ).toContain('CONTENT_EDITED');
+    await contentRepository.remove(owner, content.id);
+    await expect(
+      blockRepository.findByIdForUser(owner, 'activity-block'),
+    ).rejects.toThrow(NotFoundException);
+    await prisma.workspaceActivity.createMany({
+      data: Array.from({ length: 24 }, () => ({
+        id: randomUUID(),
+        actorId: owner,
+        workspaceId: content.workspaceId,
+        contentId: content.id,
+        kind: 'CONTENT_EDITED',
+        createdAt: new Date('2020-01-01'),
+      })),
+    });
+    const recent = await activity.list(owner);
+    expect(recent.events).toHaveLength(25);
+    expect(recent.events.every(({ content }) => content === null)).toBe(true);
+    expect(recent.nextCursor).toBeTruthy();
+    const older = await activity.list(owner, recent.nextCursor!);
+    expect(older.events).toHaveLength(2);
+    expect(
+      new Set([...recent.events, ...older.events].map(({ id }) => id)).size,
+    ).toBe(27);
+    expect(older.nextCursor).toBeNull();
   });
 
   it('supports owner-scoped trash, restore, and search re-indexing for content and folders', async () => {
@@ -1208,6 +1304,41 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       erasure.request(member, organization.id, organization.name, password),
     ).rejects.toThrow('Only an owner');
+    await expect(
+      organizations.rename(
+        member,
+        organization.id,
+        'Forbidden rename',
+        workspace.id,
+      ),
+    ).rejects.toThrow('Only owners and administrators');
+    await prisma.organizationMember.update({
+      where: { id: 'erasure-member' },
+      data: { role: 'ADMIN' },
+    });
+    await expect(
+      organizations.rename(
+        member,
+        organization.id,
+        'Foreign workspace',
+        other.workspaces[0].id,
+      ),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      organizations.rename(
+        member,
+        organization.id,
+        'Renamed workspace',
+        workspace.id,
+      ),
+    ).resolves.toEqual({ id: workspace.id, name: 'Renamed workspace' });
+    expect(
+      (await organizations.listAudit(member, organization.id)).events,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'WORKSPACE_RENAMED' }),
+      ]),
+    );
     await expect(
       erasure.request(member, other.id, other.name, password),
     ).rejects.toThrow(NotFoundException);

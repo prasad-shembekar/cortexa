@@ -9,11 +9,13 @@ import {
   Prisma,
   SearchOutboxEntityType,
   SearchOutboxOperation,
+  WorkspaceActivityKind,
 } from '@prisma/client';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { BaseRepository } from '../../common/database/base.repository';
 import { appendSearchOutboxEvent } from '../search-outbox/search-outbox.writer';
+import { recordWorkspaceActivity } from './workspace-activity';
 
 import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
@@ -66,6 +68,12 @@ export class ContentRepository extends BaseRepository {
       });
 
       await this.enqueue(transaction, content.id, userId);
+      await recordWorkspaceActivity(
+        transaction,
+        content,
+        userId,
+        'CONTENT_CREATED',
+      );
       return content;
     });
   }
@@ -122,6 +130,12 @@ export class ContentRepository extends BaseRepository {
         data: { deletedAt: null },
       });
       await this.enqueue(transaction, id, userId);
+      await recordWorkspaceActivity(
+        transaction,
+        content,
+        userId,
+        'CONTENT_RESTORED',
+      );
       return content;
     });
   }
@@ -197,6 +211,12 @@ export class ContentRepository extends BaseRepository {
           },
         });
         await this.enqueue(transaction, id, userId);
+        await recordWorkspaceActivity(
+          transaction,
+          content,
+          userId,
+          'CONTENT_EDITED',
+        );
         return content;
       },
       {
@@ -213,16 +233,32 @@ export class ContentRepository extends BaseRepository {
         data: { deletedAt: new Date() },
       });
       await this.enqueue(transaction, id, userId, SearchOutboxOperation.DELETE);
+      await recordWorkspaceActivity(
+        transaction,
+        content,
+        userId,
+        'CONTENT_TRASHED',
+      );
       return content;
     });
   }
 
   async archive(userId: string, id: string): Promise<Content> {
-    return this.mutateAndEnqueue(userId, id, { archivedAt: new Date() });
+    return this.mutateAndEnqueue(
+      userId,
+      id,
+      { archivedAt: new Date() },
+      'CONTENT_ARCHIVED',
+    );
   }
 
   async restore(userId: string, id: string): Promise<Content> {
-    return this.mutateAndEnqueue(userId, id, { archivedAt: null });
+    return this.mutateAndEnqueue(
+      userId,
+      id,
+      { archivedAt: null },
+      'CONTENT_UNARCHIVED',
+    );
   }
 
   async favorite(userId: string, id: string): Promise<Content> {
@@ -262,6 +298,12 @@ export class ContentRepository extends BaseRepository {
         data: { folderId },
       });
       await this.enqueue(transaction, id, userId);
+      await recordWorkspaceActivity(
+        transaction,
+        content,
+        userId,
+        'CONTENT_MOVED',
+      );
       return content;
     });
   }
@@ -285,6 +327,12 @@ export class ContentRepository extends BaseRepository {
         },
       });
       await this.enqueue(transaction, newId, userId);
+      await recordWorkspaceActivity(
+        transaction,
+        content,
+        userId,
+        'CONTENT_CREATED',
+      );
       return content;
     });
   }
@@ -293,11 +341,13 @@ export class ContentRepository extends BaseRepository {
     userId: string,
     id: string,
     data: Prisma.ContentUpdateInput,
+    kind: WorkspaceActivityKind,
   ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
       await this.assertContentOwnership(transaction, userId, id);
       const content = await transaction.content.update({ where: { id }, data });
       await this.enqueue(transaction, id, userId);
+      await recordWorkspaceActivity(transaction, content, userId, kind);
       return content;
     });
   }

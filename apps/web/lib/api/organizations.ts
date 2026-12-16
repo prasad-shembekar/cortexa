@@ -17,6 +17,14 @@ export function requestOrganizationDeletion(organizationId: string, name: string
     requiresAuth: true,
   });
 }
+
+export function renameOrganizationOrWorkspace(organizationId: string, name: string, workspaceId?: string) {
+  const organization = encodeURIComponent(organizationId);
+  const target = workspaceId ? `/workspaces/${encodeURIComponent(workspaceId)}` : "";
+  return apiRequest(`/organizations/${organization}${target}/settings`, {
+    method: "PATCH", body: JSON.stringify({ name }), requiresAuth: true,
+  });
+}
 export type InvitationMailStatus = "MANUAL" | "QUEUED" | "SENDING" | "SENT" | "FAILED";
 
 export interface OrganizationWorkspace {

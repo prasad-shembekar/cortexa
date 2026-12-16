@@ -93,6 +93,30 @@ export class OrganizationController {
     return this.organizations.list(user.sub);
   }
 
+  @Patch(':organizationId/settings')
+  rename(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+    @Body() dto: CreateOrganizationDto,
+  ) {
+    return this.organizations.rename(user.sub, organizationId, dto.name);
+  }
+
+  @Patch(':organizationId/workspaces/:workspaceId/settings')
+  renameWorkspace(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+    @Param('workspaceId') workspaceId: string,
+    @Body() dto: CreateWorkspaceDto,
+  ) {
+    return this.organizations.rename(
+      user.sub,
+      organizationId,
+      dto.name,
+      workspaceId,
+    );
+  }
+
   @Post(':organizationId/workspaces')
   @ApiOperation({ summary: 'Create a workspace in an organization' })
   createWorkspace(

@@ -40,6 +40,7 @@ model User {
   contentVersions ContentVersion[]
   notifications Notification[]
   auditLogs AuditLog[]
+  workspaceActivity WorkspaceActivity[]
 
   @@index([deletedAt])
 }
@@ -157,6 +158,7 @@ model Content {
   comments ContentComment[]
   versions ContentVersion[]
   notifications Notification[]
+  activity WorkspaceActivity[]
 
   @@unique([id, workspaceId])
   @@index([userId])
@@ -647,11 +649,43 @@ model Workspace {
   folders        Folder[]
   tags           Tag[]
   notifications  Notification[]
+  activity       WorkspaceActivity[]
 
   @@unique([organizationId, slug])
   @@unique([ownerUserId, slug])
   @@index([organizationId, isDefault])
   @@index([ownerUserId, isDefault])
+}
+
+enum WorkspaceActivityKind {
+  CONTENT_CREATED
+  CONTENT_EDITED
+  CONTENT_MOVED
+  CONTENT_ARCHIVED
+  CONTENT_UNARCHIVED
+  CONTENT_TRASHED
+  CONTENT_RESTORED
+  COMMENT_ADDED
+  COMMENT_EDITED
+  COMMENT_REMOVED
+  ATTACHMENT_ADDED
+  ATTACHMENT_REMOVED
+}
+
+model WorkspaceActivity {
+  id          String @id
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contentId   String
+  content     Content @relation(fields: [contentId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  actorId     String
+  actor       User @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  kind        WorkspaceActivityKind
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt, id])
+  @@index([contentId, workspaceId])
+  @@index([actorId])
 }
 
 model OrganizationInvitation {

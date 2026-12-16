@@ -21,6 +21,7 @@ import {
   removeOrganizationMember,
   transferOrganizationOwnership,
   requestOrganizationDeletion,
+  renameOrganizationOrWorkspace,
   type OrganizationInvitation,
   type Organization,
   type OrganizationMember,
@@ -53,6 +54,28 @@ export default function OrganizationsPage() {
   const [transferPassword, setTransferPassword] = useState("");
 
   const selected = organizations.find((item) => item.id === selectedId);
+
+  async function handleRename(event: React.FormEvent<HTMLFormElement>, workspaceId?: string) {
+    event.preventDefault();
+    if (!selected || isSaving) return;
+    const name = new FormData(event.currentTarget).get("name");
+    if (typeof name !== "string" || name.trim().length < 2) {
+      setError("Enter a name with at least two characters.");
+      return;
+    }
+    setIsSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await renameOrganizationOrWorkspace(selected.id, name.trim(), workspaceId);
+      setNotice(workspaceId ? "Workspace name saved." : "Organization name saved.");
+      await loadOrganizations();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not save the name.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   async function handleOrganizationDeletion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -318,6 +341,30 @@ export default function OrganizationsPage() {
                     </div>
                   ))}
                 </div>
+                {["OWNER", "ADMIN"].includes(selected.members[0]?.role ?? "") && (
+                  <details key={selected.id + "-settings"} className="mt-5 border-t border-[var(--border)] pt-4">
+                    <summary className="cursor-pointer text-sm font-medium">Organization and workspace settings</summary>
+                    <div className="mt-4 space-y-4">
+                      <form key={selected.name} className="flex flex-wrap items-end gap-2" onSubmit={(event) => void handleRename(event)}>
+                        <label className="flex-1 text-sm">Organization name
+                          <input name="name" defaultValue={selected.name} required minLength={2} maxLength={80}
+                            className="mt-1 block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2" />
+                        </label>
+                        <button type="submit" disabled={isSaving} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50">Save organization name</button>
+                      </form>
+                      {selected.workspaces.map((workspace) => (
+                        <form key={workspace.id + workspace.name} className="flex flex-wrap items-end gap-2"
+                          onSubmit={(event) => void handleRename(event, workspace.id)}>
+                          <label className="flex-1 text-sm">Name for {workspace.name}
+                            <input name="name" defaultValue={workspace.name} required minLength={2} maxLength={60}
+                              className="mt-1 block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2" />
+                          </label>
+                          <button type="submit" disabled={isSaving} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50">Save workspace name</button>
+                        </form>
+                      ))}
+                    </div>
+                  </details>
+                )}
                 {selected.members[0]?.role !== "MEMBER" && (
                   <form onSubmit={handleCreateWorkspace} className="flex flex-col gap-2 sm:flex-row">
                     <label className="sr-only" htmlFor="workspace-name">Workspace name</label>
@@ -368,7 +415,8 @@ export default function OrganizationsPage() {
                           </select>
                         )}
                         <span className="text-xs text-[var(--text-muted)]">{member.role}</span>
-                        {selected.members[0]?.role === "OWNER" && member.role !== "OWNER" && (
+                        {((selected.members[0]?.role === "OWNER" && member.role !== "OWNER") ||
+                          (selected.members[0]?.role === "ADMIN" && member.role === "MEMBER")) && (
                           <button type="button" onClick={() => void handleRemoveMember(member.id)} className="rounded-md px-2 py-1 text-[10px] text-[var(--danger)] hover:bg-[var(--surface-subtle)]">Remove</button>
                         )}
                         {selected.members[0]?.role === "OWNER" && member.role !== "OWNER" && (

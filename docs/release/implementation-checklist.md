@@ -40,15 +40,15 @@ Default dependency for this group: A tenancy and identity.
 | B-03 | Open the target discussion in its original workspace. Hide notifications after membership revocation or content deletion. | `20261215140000_workspace_notifications` | NotificationService and inbox navigation | Composite content/workspace foreign key, membership-filtered inbox and normal route authorization | PGLite verifies the target and revoked-member inbox; real-service browser acceptance pending | Implemented; external verification pending |
 | B-04 | Let users control email and push notification delivery. | Notification email and browser push migrations | Account settings, session-bound subscriptions and opt-out cancellation | Default off; verified email and active push session with current workspace access | Database and browser tests cover opt-in, opt-out and scoped subscriptions. Live browser delivery remains pending. | Implemented; external verification pending |
 | B-05 | Deliver preferences-aware email and push reliably. | Same migrations | Resend and standards-based encrypted Web Push workers | Bounded retries, lease isolation, deduplication, current membership and generic payloads | Simulated provider tests check format and revoked recipients. Live delivery remains pending. | Implemented; external verification pending |
-| B-06 | Complete activity feed | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
-| B-07 | Organization audit and administrative controls | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-06 | Complete activity feed | WorkspaceActivity migration | Paginated workspace and organization feeds for content, blocks, comments and files | Tenant and cursor checks, cross-workspace links, membership removal and hidden trashed titles | Database and browser regressions cover workspace and organization scope. Real-service acceptance is pending. | Implemented; external verification pending |
+| B-07 | Organization audit and administrative controls | AuditLog and membership models | Organization audit, invitation and membership management, transfer, deletion and audited name changes | Scoped audit list and role and workspace checks | Database and browser regressions cover controls. Real-service acceptance remains pending. | Implemented; external verification pending |
 | B-08 | Rich content, block and attachment version snapshots | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-09 | Meaningful version comparison and restoration | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-10 | Bulk content operations | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-11 | Content relationships and backlinks | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-12 | Import and export workflows | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-13 | Universal capture and browser-extension workflows required by the original roadmap | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
-| B-14 | Complete workspace and organization settings | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-14 | Complete workspace and organization settings | Existing organization and workspace models | Audited organization and workspace name settings in management UI | Owner and admin authorization and foreign workspace rejection | Database and browser regressions cover names. Broader policy, integration and billing settings remain open. | Incomplete implementation |
 
 ## C — Document intelligence
 
@@ -415,7 +415,7 @@ Default dependency for this group: Matching main workstream.
 | M-04 | Personal workspaces | — | — | Verify where applicable | — | Incomplete implementation |
 | M-05 | Team and organization workspaces | — | — | Verify where applicable | — | Incomplete implementation |
 | M-06 | Workspace creation, switching and management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-07 | Organization settings and administration | — | — | Verify where applicable | — | Incomplete implementation |
+| M-07 | Organization settings and administration | B-07 and B-14 | Shared administration and settings | See B-07 and B-14 | Reuse their evidence. Broader settings remain open. | Incomplete implementation |
 | M-08 | OWNER, ADMIN and MEMBER authorization | — | — | Verify where applicable | — | Incomplete implementation |
 | M-09 | Invitation creation, delivery, acceptance, expiration and revocation | — | — | Verify where applicable | — | Incomplete implementation |
 | M-10 | Real email provider integration | — | — | Verify where applicable | — | Incomplete implementation |
@@ -442,8 +442,8 @@ Default dependency for this group: Matching main workstream.
 | M-31 | Read and unread notification state | — | — | Verify where applicable | — | Incomplete implementation |
 | M-32 | Email and push notification delivery preferences | B-04 and B-05 | Shared Account settings and delivery workers | See B-04 and B-05 | Reuse their database and browser tests. Live delivery remains pending. | Implemented; external verification pending |
 | M-33 | Content activity history | — | — | Verify where applicable | — | Incomplete implementation |
-| M-34 | Organization activity feed | — | — | Verify where applicable | — | Incomplete implementation |
-| M-35 | Organization audit viewer | — | — | Verify where applicable | — | Incomplete implementation |
+| M-34 | Organization activity feed | B-06 | Shared workspace and organization activity | See B-06 | Reuse B-06 evidence. Live verification remains pending. | Implemented; external verification pending |
+| M-35 | Organization audit viewer | B-07 | Shared organization audit | See B-07 | Reuse scoped audit coverage. Live verification remains pending. | Implemented; external verification pending |
 | M-36 | Version comparison | — | — | Verify where applicable | — | Incomplete implementation |
 | M-37 | Author-specific comment editing and deletion | — | — | Verify where applicable | — | Incomplete implementation |
 | M-38 | Organization administration and collaboration controls | — | — | Verify where applicable | — | Incomplete implementation |
@@ -731,7 +731,7 @@ Default dependency for this group: Matching roadmap workstream.
 | P-02 | Live invitation delivery verification with a verified sending domain | — | — | Verify where applicable | — | Incomplete implementation |
 | P-03 | Mention autocomplete, mention delivery, and workspace-aware notification links | — | — | Verify where applicable | — | Incomplete implementation |
 | P-04 | Richer block and attachment snapshots and restoration | — | — | Verify where applicable | — | Incomplete implementation |
-| P-05 | Activity feed and organization audit viewer | — | — | Verify where applicable | — | Incomplete implementation |
+| P-05 | Activity feed and organization audit viewer | B-06 and B-07 | Shared activity and audit views | See B-06 and B-07 | Reuse their evidence. Live verification remains pending. | Implemented; external verification pending |
 | P-06 | Production OCR provider integration and operational quotas | — | — | Verify where applicable | — | Incomplete implementation |
 | P-07 | Thumbnail and preview generation workers | — | — | Verify where applicable | — | Incomplete implementation |
 | P-08 | Bulk ingestion and batch status | — | — | Verify where applicable | — | Incomplete implementation |

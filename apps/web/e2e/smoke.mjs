@@ -73,6 +73,7 @@ try {
   let archiveRequested = false;
   let organizationDeleted = false;
   let pushEnabled = false;
+  let disposableWorkspaceName = 'Disposable workspace';
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
@@ -89,6 +90,19 @@ try {
       if (route.request().method() === 'POST') pushEnabled = true;
       if (route.request().method() === 'DELETE') pushEnabled = false;
       data = { publicKey: 'a'.repeat(87), enabled: pushEnabled };
+    }
+    if (path === '/v1/activity') {
+      const query = new URL(route.request().url()).searchParams;
+      const older = query.has('cursor');
+      const organization = query.get('scope') === 'organization';
+      data = { events: [{
+        id: older ? 'older-activity' : 'newest-activity',
+        actor: { displayName: 'Member' }, kind: older ? 'CONTENT_TRASHED' : 'COMMENT_ADDED',
+        createdAt: new Date().toISOString(),
+        content: older ? null : { id: 'activity-document', title: 'Activity document' },
+        workspace: organization ? { id: 'sibling-workspace', name: 'Sibling workspace' }
+          : { id: 'team-workspace', name: 'Research' },
+      }], nextCursor: older ? null : 'older' };
     }
     if (path === '/v1/auth/export/archive') {
       if (route.request().method() === 'POST') {
@@ -125,6 +139,11 @@ try {
     if (path === '/v1/organizations/deletion-fixture/audit') {
       data = { events: [], nextCursor: null };
     }
+    if (path === '/v1/organizations/deletion-fixture/workspaces/deletion-workspace/settings'
+      && route.request().method() === 'PATCH') {
+      disposableWorkspaceName = route.request().postDataJSON().name;
+      data = { id: 'deletion-workspace', name: disposableWorkspaceName };
+    }
     if (accountDeleted && path === '/v1/auth/refresh' && route.request().method() === 'POST') {
       status = 401;
     }
@@ -148,7 +167,7 @@ try {
       }];
       if (!organizationDeleted) data.push({
         id: 'deletion-fixture', name: 'Disposable organization', members: [{ role: 'OWNER' }],
-        workspaces: [{ id: 'deletion-workspace', name: 'Disposable workspace' }],
+        workspaces: [{ id: 'deletion-workspace', name: disposableWorkspaceName }],
       });
     }
     await route.fulfill({
@@ -201,6 +220,22 @@ try {
   await Promise.all([contentRequest('team-workspace'), workspace.selectOption('team-workspace')]);
   await workspace.getByRole('option', { name: 'Research' }).waitFor({ state: 'attached' });
   if (await workspace.inputValue() !== 'team-workspace') throw new Error('Workspace selection was lost across navigation.');
+  await Promise.all([contentRequest(''), workspace.selectOption('')]);
+  await page.goto(`${baseUrl}/activity`);
+  await page.getByRole('heading', { name: 'Workspace activity' }).waitFor();
+  const activityLink = page.getByRole('link', { name: 'Activity document' });
+  await activityLink.waitFor();
+  if (await activityLink.getAttribute('href') !== '/information/activity-document#discussion') {
+    throw new Error('Discussion activity must link to its source discussion.');
+  }
+  await page.getByRole('button', { name: 'Load older activity' }).click();
+  await page.getByText('a document in trash', { exact: false }).waitFor();
+  await Promise.all([contentRequest('team-workspace'), workspace.selectOption('team-workspace')]);
+  await page.goto(`${baseUrl}/activity`);
+  await page.getByLabel('Show activity from').selectOption('organization');
+  await page.getByRole('heading', { name: 'Organization activity' }).waitFor();
+  await page.getByRole('button', { name: 'Activity document' }).waitFor();
+  await page.getByText('Sibling workspace', { exact: true }).waitFor();
   await Promise.all([contentRequest(''), workspace.selectOption('')]);
 
   await page.goto(`${baseUrl}/settings/security`);
@@ -266,6 +301,11 @@ try {
 
   await page.goto(`${baseUrl}/organizations`);
   await page.getByRole('button', { name: /Disposable organization/ }).click();
+  await page.getByText('Organization and workspace settings', { exact: true }).click();
+  await page.getByLabel('Name for Disposable workspace').fill('Renamed workspace');
+  await page.getByRole('button', { name: 'Save workspace name' }).click();
+  await page.getByText('Workspace name saved.').waitFor();
+  await page.getByText('Renamed workspace', { exact: true }).waitFor();
   await page.getByText('Delete organization', { exact: true }).click();
   await page.getByLabel('Type Disposable organization to confirm').fill('Disposable organization');
   await page.getByLabel('Password to confirm organization deletion').fill('browser organization password');
@@ -297,7 +337,7 @@ try {
   ]);
   await page.waitForURL('**/login?deleted=1');
   await page.getByRole('status').filter({ hasText: 'Account deletion was requested' }).waitFor();
-  console.log('Browser smoke journeys passed, including recovery, workspace switching, session revocation, notification preferences, archive download, and account deletion.');
+  console.log('Browser smoke journeys passed for account security, workspace activity and settings, archive download, and organization and account deletion.');
 } finally {
   await browser.close();
 }
