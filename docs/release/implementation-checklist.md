@@ -91,15 +91,15 @@ Default dependency for this group: C trusted ingestion; B tenancy.
 | D-09 | Automatic categorization | See C-11 and D-08 | Shared attachment classification with user override | Clean attachments only | Classification tests and browser correction | Implemented; external verification pending |
 | D-10 | User review and correction | See D-08 | Edit and apply or dismiss a suggestion; correct or reset the category | Scoped review and duplicate-review rejection | Database and browser regressions | Implemented; external verification pending |
 | D-11 | Idempotent background processing | See D-08 | Per-file scan digest and database claim prevent duplicate suggestions | Quarantine invalidates generated suggestions | Database worker regression | Implemented; external verification pending |
-| D-12 | Entity extraction | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-13 | Relationship extraction | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-14 | Entity and relationship persistence | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-15 | Entity deduplication | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-16 | Workspace-scoped graph queries | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-17 | Interactive graph visualization | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-18 | Relationship exploration | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-19 | Source navigation | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-20 | Graph updates and cleanup when source documents change | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-12 | Entity extraction | Document graph migration | Model extracts typed entities from approved passages | Validate exact quoted source and entity names | Parser and database tests with a simulated provider | Implemented; external verification pending |
+| D-13 | Relationship extraction | See D-12 | Model extracts directed relations with both names in the same quote | Reject unsupported source IDs and self-relations | Parser and database regression | Implemented; external verification pending |
+| D-14 | Entity and relationship persistence | See D-12 | Persist source-backed graph observations | Composite chunk and content foreign key | Database regression | Implemented; external verification pending |
+| D-15 | Entity deduplication | See D-12 | Workspace view groups observations by normalized entity kind and name | Retain distinct supporting sources | Parser and database regression | Implemented; external verification pending |
+| D-16 | Workspace-scoped graph queries | See D-12 | Workspace and document graph queries with entity filter | Membership, live content and current scan digest | Sibling-workspace denial regression | Implemented; external verification pending |
+| D-17 | Interactive graph visualization | See D-12 | Select and explore the neighborhood of an entity | Uses scoped graph queries | Browser graph journey | Implemented; external verification pending |
+| D-18 | Relationship exploration | See D-17 | Expand directional relationships and supporting quotes | Uses scoped graph queries | Browser graph journey | Implemented; external verification pending |
+| D-19 | Source navigation | See D-17 | Links navigate to the cited document attachment | Uses existing scoped document detail | Browser citation and graph journey | Implemented; external verification pending |
+| D-20 | Graph updates and cleanup when source documents change | See D-12 | Refresh builds from the current fingerprint; obsolete observations disappear with their source chunks | Quarantine and digest changes hide evidence immediately | Database invalidation and cascade regression | Implemented; external verification pending |
 | D-21 | Workspace-scoped memory | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
 | D-22 | User-controlled memory settings | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
 | D-23 | Memory inspection | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |

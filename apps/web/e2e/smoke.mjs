@@ -85,6 +85,7 @@ try {
   let summaryStyle;
   let categoryOverride;
   let reviewedTag;
+  let generatedGraph = false;
   let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
@@ -145,6 +146,24 @@ try {
               }],
             }
         : { status: 'EMPTY', hasSources: true };
+    }
+    if (path === '/v1/assistant/graph/version-fixture' && route.request().method() === 'POST') {
+      generatedGraph = true;
+      data = { refreshed: true };
+    }
+    if (path === '/v1/assistant/graph') {
+      const source = {
+        chunkId: 'visual-chunk', contentId: 'version-fixture', attachmentId: 'visual-fixture',
+        title: 'Approved invoice', quote: 'Cortexa issues the Atlas invoice.',
+      };
+      data = generatedGraph ? {
+        nodes: [
+          { key: 'ORGANIZATION:cortexa', kind: 'ORGANIZATION', name: 'Cortexa', sources: [source] },
+          { key: 'PROJECT:atlas', kind: 'PROJECT', name: 'Atlas', sources: [source] },
+        ],
+        edges: [{ key: 'atlas-invoice', subject: 'ORGANIZATION:cortexa', object: 'PROJECT:atlas', relation: 'issues', sources: [source] }],
+        truncated: false,
+      } : { nodes: [], edges: [], truncated: false };
     }
     if (path === '/v1/content/version-fixture/attachments') {
       data = [{
@@ -422,6 +441,11 @@ try {
   await page.getByText('Source excerpts (1)', { exact: true }).click();
   await page.getByRole('link', { name: '[S1] Approved.pdf · excerpt 1' }).click();
   await page.waitForURL((url) => url.hash === '#attachment-visual-fixture');
+  await page.getByText('Document graph', { exact: true }).click();
+  await page.getByRole('button', { name: 'Refresh from approved sources' }).click();
+  await page.getByRole('button', { name: 'Cortexa organization' }).click();
+  await page.getByRole('button', { name: 'Atlas', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Approved invoice' }).waitFor();
   await page.getByText('Visual preview', { exact: true }).click();
   await page.getByRole('img', { name: 'Scan-approved attachment preview' }).waitFor();
   const largerPreview = page.waitForResponse((response) =>

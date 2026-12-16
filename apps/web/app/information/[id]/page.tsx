@@ -24,6 +24,7 @@ import { DocumentVisualPreview } from "@/components/content/document-visual-prev
 import { AttachmentBatches } from "@/components/content/attachment-batches";
 import { DocumentSummary } from "@/components/content/document-summary";
 import { DocumentCategory } from "@/components/content/document-category";
+import { KnowledgeGraph } from "@/components/content/knowledge-graph";
 import { ContentHistoryPanel } from "@/components/content/content-history-panel";
 import { AppShell } from "@/components/layout/app-shell";
 import {
@@ -360,6 +361,7 @@ export default function ContentDetailPage() {
           {attachments.length > 0 && (
             <DocumentSummary key={`summary-${contentId}-${content.updatedAt}-${attachmentReloadVersion}`} contentId={contentId} />
           )}
+          {attachments.length > 0 && <KnowledgeGraph key={`graph-${contentId}-${attachmentReloadVersion}`} contentId={contentId} />}
           <ContentHistoryPanel
             contentId={content.id}
             currentSnapshot={content}

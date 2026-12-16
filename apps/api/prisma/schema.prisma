@@ -154,6 +154,7 @@ model Content {
   attachments Attachment[]
   attachmentBatches AttachmentBatch[]
   documentSummary DocumentSummary?
+  knowledgeGraph DocumentGraph?
 
   documentChunks DocumentChunk[]
 
@@ -285,6 +286,34 @@ model DocumentSummary {
   generatedAt DateTime @default(now())
 }
 
+model DocumentGraph {
+  contentId   String @id
+  content     Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  fingerprint String
+  generatedAt DateTime
+  observations DocumentGraphObservation[]
+}
+
+model DocumentGraphObservation {
+  id           String @id @default(uuid())
+  contentId    String
+  graph        DocumentGraph @relation(fields: [contentId], references: [contentId], onDelete: Cascade)
+  chunkId      String
+  chunk        DocumentChunk @relation(fields: [chunkId, contentId], references: [id, contentId], onDelete: Cascade)
+  sourceDigest String
+  quote        String
+  subjectKey   String
+  subjectName  String
+  subjectKind  String
+  relation     String?
+  objectKey    String?
+  objectName   String?
+  objectKind   String?
+
+  @@index([contentId])
+  @@index([chunkId, contentId])
+}
+
 model AttachmentBatch {
   id        String   @id @default(uuid())
   userId    String
@@ -392,8 +421,10 @@ model DocumentChunk {
   createdAt DateTime @default(now())
   embeddings ChunkEmbedding[]
   embeddingEvents EmbeddingOutboxEvent[]
+  graphObservations DocumentGraphObservation[]
 
   @@unique([attachmentId, chunkIndex])
+  @@unique([id, contentId])
   @@index([contentId, chunkIndex])
 }
 

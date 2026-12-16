@@ -1,13 +1,9 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { DocumentSummaryStyle, Prisma } from '@prisma/client';
-import { createHash } from 'node:crypto';
+import type { DocumentSummaryStyle } from '@prisma/client';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { lockVersionedContent } from '../content/content-snapshot';
 import { SearchRepository } from '../search/search.repository';
-import {
-  KnowledgeAssistantService,
-  MAX_SOURCES,
-} from './knowledge-assistant.service';
+import { documentSourceSnapshot } from './document-source-snapshot';
+import { KnowledgeAssistantService } from './knowledge-assistant.service';
 
 @Injectable()
 export class DocumentSummaryService {
@@ -19,8 +15,9 @@ export class DocumentSummaryService {
 
   get(userId: string, contentId: string) {
     return this.prisma.$transaction(async (tx) => {
-      const { sources, fingerprint } = await this.snapshot(
+      const { sources, fingerprint } = await documentSourceSnapshot(
         tx,
+        this.search,
         userId,
         contentId,
       );
@@ -53,7 +50,7 @@ export class DocumentSummaryService {
     style: DocumentSummaryStyle,
   ) {
     const initial = await this.prisma.$transaction((tx) =>
-      this.snapshot(tx, userId, contentId),
+      documentSourceSnapshot(tx, this.search, userId, contentId),
     );
     if (!initial.sources.length)
       throw new ConflictException(
@@ -61,7 +58,12 @@ export class DocumentSummaryService {
       );
     const summary = await this.assistant.summarize(initial.sources, style);
     return this.prisma.$transaction(async (tx) => {
-      const current = await this.snapshot(tx, userId, contentId);
+      const current = await documentSourceSnapshot(
+        tx,
+        this.search,
+        userId,
+        contentId,
+      );
       if (initial.fingerprint !== current.fingerprint) {
         throw new ConflictException(
           'The document changed while the summary was generating. Try again.',
@@ -86,28 +88,5 @@ export class DocumentSummaryService {
         generatedAt: saved.generatedAt,
       };
     });
-  }
-
-  private async snapshot(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    contentId: string,
-  ) {
-    const content = await lockVersionedContent(tx, userId, contentId);
-    await tx.$queryRaw`
-      SELECT "id" FROM "Attachment"
-      WHERE "contentId" = ${contentId}
-      ORDER BY "id" FOR SHARE
-    `;
-    const sources = await this.search.loadSummarySources(
-      userId,
-      contentId,
-      MAX_SOURCES,
-      tx,
-    );
-    const fingerprint = createHash('sha256')
-      .update(JSON.stringify([content.updatedAt, sources]))
-      .digest('hex');
-    return { sources, fingerprint };
   }
 }

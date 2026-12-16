@@ -41,6 +41,7 @@ import { ContentCaptureService } from '../src/modules/content/content-capture';
 import { DocumentPreviewWorker } from '../src/modules/document-processing/document-preview.worker';
 import { DocumentSummaryService } from '../src/modules/knowledge-assistant/document-summary.service';
 import { KnowledgeAssistantService } from '../src/modules/knowledge-assistant/knowledge-assistant.service';
+import { KnowledgeGraphService } from '../src/modules/knowledge-assistant/knowledge-graph.service';
 import {
   inspectDeadLetters,
   replayDeadLetter,
@@ -716,10 +717,10 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         attachmentId: attachment.id,
         contentId: shared.id,
         chunkIndex: 0,
-        text: 'Team notes',
-        characterCount: 10,
+        text: 'Team maintains Notes.',
+        characterCount: 21,
         startOffset: 0,
-        endOffset: 10,
+        endOffset: 21,
       },
     });
     const vector = Array.from({ length: 1536 }, (_, index) =>
@@ -764,11 +765,9 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       attachmentRepository.findByIdForUser(owner, attachment.id),
     ).rejects.toThrow(NotFoundException);
     const config = new ConfigService({ AI_CHAT_API_KEY: 'integration-key' });
-    const summaries = new DocumentSummaryService(
-      prisma,
-      search,
-      new KnowledgeAssistantService(search, config),
-    );
+    const assistant = new KnowledgeAssistantService(search, config);
+    const summaries = new DocumentSummaryService(prisma, search, assistant);
+    const knowledgeGraph = new KnowledgeGraphService(prisma, search, assistant);
     const completion = () =>
       Response.json({
         choices: [{ message: { content: 'Notes from this workspace. [S1]' } }],
@@ -790,6 +789,53 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         answer: 'Notes from this workspace. [S1]',
         citations: [{ attachmentId: attachment.id, chunkId: chunk.id }],
       });
+      provider.mockResolvedValueOnce(
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  observations: [
+                    {
+                      source: 'S1',
+                      quote: chunk.text,
+                      subject: { name: 'Team', kind: 'ORGANIZATION' },
+                      relation: 'maintains',
+                      object: { name: 'Notes', kind: 'PROJECT' },
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+      );
+      await expect(knowledgeGraph.rebuild(owner, shared.id)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(
+        inTeam(member, () => knowledgeGraph.rebuild(member, shared.id)),
+      ).resolves.toEqual({ refreshed: true });
+      await expect(
+        inTeam(member, () => knowledgeGraph.rebuild(member, shared.id)),
+      ).resolves.toEqual({ refreshed: false });
+      await expect(
+        inTeam(member, () =>
+          knowledgeGraph.get(member, { entity: 'PROJECT:notes' }),
+        ),
+      ).resolves.toMatchObject({
+        edges: [
+          {
+            subject: 'ORGANIZATION:team',
+            relation: 'maintains',
+            object: 'PROJECT:notes',
+            sources: [{ attachmentId: attachment.id }],
+          },
+        ],
+      });
+      await expect(
+        inTeam(member, () => knowledgeGraph.get(member, {}), 'team-other'),
+      ).resolves.toMatchObject({ nodes: [], edges: [] });
       provider.mockImplementationOnce(async () => {
         await prisma.attachment.update({
           where: { id: attachment.id },
@@ -807,6 +853,11 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         style: 'BRIEF',
         hasSources: false,
       });
+      await expect(
+        inTeam(member, () => knowledgeGraph.get(member, {})),
+      ).resolves.toMatchObject({ nodes: [], edges: [] });
+      await prisma.documentChunk.delete({ where: { id: chunk.id } });
+      expect(await prisma.documentGraphObservation.count()).toBe(0);
     } finally {
       provider.mockRestore();
     }
