@@ -32,6 +32,8 @@ Account deletion revokes sign-in access immediately and queues deletion of perso
 
 The archive worker uses its temporary filesystem for the metadata snapshot and compressed archive, with a 4 GiB limit on each. Size worker scratch space accordingly and keep it private. Archives expire after 24 hours and reuse the R2 cleanup queue. Staging acceptance should exercise a library above the interactive snapshot limit, a clean attachment, a quarantined attachment, and deletion while an archive is ready.
 
+Browser push uses a VAPID public key, private key and contact URI. Set `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY` and `WEB_PUSH_SUBJECT` on both API and worker. Keep the private key in the runtime secret store. The worker accepts subscriptions for Google FCM, Mozilla and Apple Web Push, sends fixed inbox alerts, and delivers only while the subscription session and recipient's workspace membership are active. Verify opt-in, a workspace mention, opt-out and session revocation using a real supported browser. [Web Push library](https://github.com/web-push-libs/web-push) · [Browser subscription](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe)
+
 ```sh
 for component in api worker web migrate; do
   docker build --file docker/Dockerfile --target "$component" --tag "cortexa:$component" .

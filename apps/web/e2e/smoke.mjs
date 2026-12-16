@@ -5,6 +5,25 @@ const browser = await chromium.launch({ headless: true });
 
 try {
   const page = await browser.newPage();
+  await page.context().grantPermissions(['notifications'], { origin: baseUrl });
+  await page.addInitScript(() => {
+    let active = null;
+    Object.defineProperty(PushManager.prototype, 'getSubscription', {
+      value: async () => active,
+    });
+    Object.defineProperty(PushManager.prototype, 'subscribe', {
+      value: async () => {
+        active = {
+          toJSON: () => ({
+            endpoint: 'https://fcm.googleapis.com/fcm/send/browser-fixture',
+            keys: { p256dh: 'b'.repeat(87), auth: 'c'.repeat(22) },
+          }),
+          unsubscribe: async () => { active = null; return true; },
+        };
+        return active;
+      },
+    });
+  });
 
   await page.goto(`${baseUrl}/login`);
   await page.getByRole('heading', { name: 'Sign in' }).waitFor();
@@ -53,6 +72,7 @@ try {
   let accountDeleted = false;
   let archiveRequested = false;
   let organizationDeleted = false;
+  let pushEnabled = false;
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
@@ -64,6 +84,11 @@ try {
     };
     if (path === '/v1/auth/profile' && route.request().method() === 'PATCH') {
       data = { email: 'member@example.test', ...route.request().postDataJSON() };
+    }
+    if (path === '/v1/notifications/push') {
+      if (route.request().method() === 'POST') pushEnabled = true;
+      if (route.request().method() === 'DELETE') pushEnabled = false;
+      data = { publicKey: 'a'.repeat(87), enabled: pushEnabled };
     }
     if (path === '/v1/auth/export/archive') {
       if (route.request().method() === 'POST') {
@@ -205,6 +230,20 @@ try {
     page.getByRole('button', { name: 'Save preferences' }).click(),
   ]);
   await page.getByText('Account preferences saved.').waitFor();
+  await Promise.all([
+    page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/v1/notifications/push'
+        && request.method() === 'POST'
+        && request.postDataJSON()?.endpoint === 'https://fcm.googleapis.com/fcm/send/browser-fixture',
+    ),
+    page.getByRole('button', { name: 'Enable browser notifications' }).click(),
+  ]);
+  await Promise.all([
+    page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/v1/notifications/push' && request.method() === 'DELETE',
+    ),
+    page.getByRole('button', { name: 'Disable browser notifications' }).click(),
+  ]);
   await page.getByRole('button', { name: 'Prepare full archive' }).click();
   await page.getByRole('status').filter({ hasText: 'Preparing your archive' }).waitFor();
   const [archiveDownload] = await Promise.all([

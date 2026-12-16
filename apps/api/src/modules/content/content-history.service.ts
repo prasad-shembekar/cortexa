@@ -173,7 +173,7 @@ export class ContentHistoryService {
           );
         }
         if (members.length) {
-          await tx.notification.createMany({
+          const notifications = await tx.notification.createManyAndReturn({
             data: members.map((member) => ({
               id: randomUUID(),
               userId: member.userId,
@@ -193,7 +193,28 @@ export class ContentHistoryService {
                 : 'New reply in a workspace discussion',
             })),
             skipDuplicates: true,
+            select: { id: true, userId: true },
           });
+          const subscriptions = await tx.browserPushSubscription.findMany({
+            where: {
+              userId: { in: notifications.map(({ userId }) => userId) },
+              session: { revokedAt: null, expiresAt: { gt: new Date() } },
+            },
+            select: { id: true, userId: true },
+          });
+          if (subscriptions.length) {
+            const byUser = new Map(
+              notifications.map(({ id, userId }) => [userId, id]),
+            );
+            await tx.browserPushDelivery.createMany({
+              data: subscriptions.flatMap(({ id, userId }) => {
+                const notificationId = byUser.get(userId);
+                return notificationId
+                  ? [{ notificationId, subscriptionId: id }]
+                  : [];
+              }),
+            });
+          }
         }
       }
 

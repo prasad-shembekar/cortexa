@@ -17,6 +17,7 @@ import { StorageModule } from './common/storage/storage.module';
 import { AccountErasureWorker } from './modules/auth/account-erasure.worker';
 import { PersonalArchiveBuilder } from './modules/auth/personal-archive-builder';
 import { PersonalArchiveWorker } from './modules/auth/personal-archive.worker';
+import { BrowserPushWorker } from './modules/notification/browser-push.worker';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { PersonalArchiveWorker } from './modules/auth/personal-archive.worker';
     AccountErasureWorker,
     PersonalArchiveBuilder,
     PersonalArchiveWorker,
+    BrowserPushWorker,
   ],
 })
 export class WorkerModule {}

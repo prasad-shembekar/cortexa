@@ -11,7 +11,7 @@ import {
   StorageProvider,
   Visibility,
 } from '@prisma/client';
-import { createHash } from 'node:crypto';
+import { createECDH, createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
 
@@ -50,6 +50,8 @@ import { PersonalArchiveService } from '../src/modules/auth/personal-archive.ser
 import { PersonalArchiveWorker } from '../src/modules/auth/personal-archive.worker';
 import { NotificationService } from '../src/modules/notification/notification.service';
 import { NotificationEmailWorker } from '../src/modules/notification/notification-email.worker';
+import { BrowserPushService } from '../src/modules/notification/browser-push.service';
+import { BrowserPushWorker } from '../src/modules/notification/browser-push.worker';
 
 describe('PostgreSQL repository integration (migrations applied)', () => {
   let prisma: PrismaService;
@@ -515,6 +517,40 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       where: { id: member },
       data: { emailVerifiedAt: new Date(), notificationEmailEnabled: true },
     });
+    const vapid = createECDH('prime256v1');
+    vapid.setPrivateKey(Buffer.alloc(32, 1));
+    const browser = createECDH('prime256v1');
+    browser.generateKeys();
+    const pushConfig = new ConfigService({
+      WEB_PUSH_SUBJECT: 'mailto:push@example.test',
+      WEB_PUSH_PUBLIC_KEY: vapid.getPublicKey().toString('base64url'),
+      WEB_PUSH_PRIVATE_KEY: vapid.getPrivateKey().toString('base64url'),
+    });
+    const pushSession = await prisma.authSession.create({
+      data: {
+        id: 'workspace-push-session',
+        userId: member,
+        expiresAt: new Date(Date.now() + 120_000),
+      },
+    });
+    const push = new BrowserPushService(prisma, pushConfig);
+    const subscription = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/cortexa-test',
+      publicKey: browser.getPublicKey().toString('base64url'),
+      auth: Buffer.alloc(16, 2).toString('base64url'),
+    };
+    await expect(
+      push.subscribe(member, pushSession.id, {
+        ...subscription,
+        endpoint: 'https://fcm.googleapis.com.untrusted.example/send',
+      }),
+    ).rejects.toThrow('unsupported');
+    await expect(
+      push.subscribe(owner, pushSession.id, subscription),
+    ).rejects.toThrow();
+    await expect(
+      push.subscribe(member, pushSession.id, subscription),
+    ).resolves.toEqual({ enabled: true });
     await inTeam(owner, () =>
       history.createComment(owner, shared.id, {
         body: 'Thanks, @Integration B',
@@ -567,6 +603,23 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       ).toBe(1);
     } finally {
       deliverMail.mockRestore();
+    }
+    expect(await prisma.browserPushDelivery.count()).toBe(2);
+    const pushWorker = new BrowserPushWorker(prisma, pushConfig, logger);
+    const deliverPush = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 201 }));
+    try {
+      await expect(pushWorker.processNext()).resolves.toBe(true);
+      expect(deliverPush).toHaveBeenCalledTimes(1);
+      const request = deliverPush.mock.calls[0]?.[1];
+      const headers = new Headers(request?.headers);
+      expect(headers.get('Content-Encoding')).toBe('aes128gcm');
+      expect(headers.get('Authorization')).toMatch(/^vapid /);
+      expect(request?.redirect).toBe('manual');
+      expect(await prisma.browserPushDelivery.count()).toBe(1);
+    } finally {
+      deliverPush.mockRestore();
     }
     expect(
       inbox.data.filter((item) => item.type === 'WORKSPACE_COMMENT_MENTION'),
@@ -651,6 +704,17 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       attachmentRepository.findByIdForUser(owner, attachment.id),
     ).rejects.toThrow(NotFoundException);
     await prisma.organizationMember.delete({ where: { id: 'seat-member' } });
+    const revokedPush = jest.spyOn(global, 'fetch');
+    try {
+      await expect(pushWorker.processNext()).resolves.toBe(true);
+      expect(revokedPush).not.toHaveBeenCalled();
+      expect(await prisma.browserPushDelivery.count()).toBe(0);
+      await expect(push.unsubscribe(member, pushSession.id)).resolves.toEqual({
+        enabled: false,
+      });
+    } finally {
+      revokedPush.mockRestore();
+    }
     await expect(
       notifications.list(member, { page: 1, limit: 20, unreadOnly: true }),
     ).resolves.toMatchObject({ data: [], meta: { unreadCount: 0 } });

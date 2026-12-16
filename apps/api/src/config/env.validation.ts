@@ -97,9 +97,20 @@ export const envValidationSchema = Joi.object({
     .uri({ scheme: ['https'] })
     .optional(),
   INVITATION_MAIL_TOKEN_KEY: Joi.string().hex().length(64).optional(),
-}).and(
-  'INVITATION_MAIL_API_KEY',
-  'INVITATION_MAIL_FROM',
-  'INVITATION_MAIL_ORIGIN',
-  'INVITATION_MAIL_TOKEN_KEY',
-);
+  WEB_PUSH_PUBLIC_KEY: Joi.string()
+    .pattern(/^[A-Za-z0-9_-]{87}$/)
+    .optional(),
+  WEB_PUSH_PRIVATE_KEY: Joi.string()
+    .pattern(/^[A-Za-z0-9_-]{43}$/)
+    .optional(),
+  WEB_PUSH_SUBJECT: Joi.string()
+    .uri({ scheme: ['mailto', 'https'] })
+    .optional(),
+})
+  .and(
+    'INVITATION_MAIL_API_KEY',
+    'INVITATION_MAIL_FROM',
+    'INVITATION_MAIL_ORIGIN',
+    'INVITATION_MAIL_TOKEN_KEY',
+  )
+  .and('WEB_PUSH_PUBLIC_KEY', 'WEB_PUSH_PRIVATE_KEY', 'WEB_PUSH_SUBJECT');

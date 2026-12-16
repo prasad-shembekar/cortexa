@@ -6,7 +6,7 @@ Statuses are **Implemented and verified**, **Implemented; external verification 
 
 ## Continuation checkpoint
 
-See [the current checkpoint](./checkpoint.md). B-04 push preferences and C-07 thumbnails remain open. Supplemental rows map overlapping requirements to primary implementation and evidence. Mixed rows remain open for their outstanding parts.
+See [the current checkpoint](./checkpoint.md). Supplemental rows map overlapping requirements to primary implementation and evidence. Mixed rows remain open for their outstanding parts.
 
 ## A — Identity and account lifecycle
 
@@ -38,8 +38,8 @@ Default dependency for this group: A tenancy and identity.
 | B-01 | Autocomplete active team members in a new comment or reply. | Existing OrganizationMember model | Content history service and discussion UI | Scope candidate search to the content's selected workspace; reject revoked members | PGLite candidate and rejection coverage; real-service browser acceptance pending | Implemented; external verification pending |
 | B-02 | Notify each eligible recipient once per comment, including a reply that mentions its parent author. | `20261215140000_workspace_notifications` | Content history transaction and inbox | Membership validation and unique delivery key | PGLite verifies combined mention and reply delivery; email and push are separate open requirements | Implemented; external verification pending |
 | B-03 | Open the target discussion in its original workspace. Hide notifications after membership revocation or content deletion. | `20261215140000_workspace_notifications` | NotificationService and inbox navigation | Composite content/workspace foreign key, membership-filtered inbox and normal route authorization | PGLite verifies the target and revoked-member inbox; real-service browser acceptance pending | Implemented; external verification pending |
-| B-04 | Let users control email and push notification delivery. | `20261216110000_notification_email` | Auth profile preferences, Account settings, and cancellation of opted-out email | Default off; email only to verified addresses with current workspace access | Database regression covers opt-in and cancellation; push preferences remain open | Incomplete implementation |
-| B-05 | Deliver preferences-aware email and push reliably. | Same migration | NotificationEmailWorker uses the shared Resend transport | Provider idempotency, bounded retry, same-tenant recipient filter and generic email content | Simulated mail-provider coverage; live Resend verification and the push adapter remain open | Incomplete implementation |
+| B-04 | Let users control email and push notification delivery. | Notification email and browser push migrations | Account settings, session-bound subscriptions and opt-out cancellation | Default off; verified email and active push session with current workspace access | Database and browser tests cover opt-in, opt-out and scoped subscriptions. Live browser delivery remains pending. | Implemented; external verification pending |
+| B-05 | Deliver preferences-aware email and push reliably. | Same migrations | Resend and standards-based encrypted Web Push workers | Bounded retries, lease isolation, deduplication, current membership and generic payloads | Simulated provider tests check format and revoked recipients. Live delivery remains pending. | Implemented; external verification pending |
 | B-06 | Complete activity feed | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-07 | Organization audit and administrative controls | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-08 | Rich content, block and attachment version snapshots | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
@@ -440,7 +440,7 @@ Default dependency for this group: Matching main workstream.
 | M-29 | Mention notifications | — | — | Verify where applicable | — | Incomplete implementation |
 | M-30 | In-app notification inbox | — | — | Verify where applicable | — | Incomplete implementation |
 | M-31 | Read and unread notification state | — | — | Verify where applicable | — | Incomplete implementation |
-| M-32 | Email and push notification delivery preferences | — | — | Verify where applicable | — | Incomplete implementation |
+| M-32 | Email and push notification delivery preferences | B-04 and B-05 | Shared Account settings and delivery workers | See B-04 and B-05 | Reuse their database and browser tests. Live delivery remains pending. | Implemented; external verification pending |
 | M-33 | Content activity history | — | — | Verify where applicable | — | Incomplete implementation |
 | M-34 | Organization activity feed | — | — | Verify where applicable | — | Incomplete implementation |
 | M-35 | Organization audit viewer | — | — | Verify where applicable | — | Incomplete implementation |
@@ -649,7 +649,7 @@ Default dependency for this group: Matching main workstream.
 | M-238 | Cross-tenant isolation tests | — | — | Verify where applicable | — | Incomplete implementation |
 | M-239 | Membership revocation tests | — | — | Verify where applicable | — | Incomplete implementation |
 | M-240 | File upload and quarantine tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-241 | Notification delivery tests | — | — | Verify where applicable | — | Incomplete implementation |
+| M-241 | Notification delivery tests | B-02, B-03, B-04 and B-05 | Shared inbox, preferences and delivery tests | See primary notification rows | Database and browser fixtures pass for the implemented channels. Live verification remains pending. | Implemented; external verification pending |
 | M-242 | Billing webhook and idempotency tests | — | — | Verify where applicable | — | Incomplete implementation |
 | M-243 | Entitlement and quota tests | — | — | Verify where applicable | — | Incomplete implementation |
 | M-244 | API key lifecycle tests | — | — | Verify where applicable | — | Incomplete implementation |

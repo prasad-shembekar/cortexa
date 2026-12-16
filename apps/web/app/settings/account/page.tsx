@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthGuard } from "@/components/auth/auth-guard";
+import { BrowserPushPreference } from "@/components/auth/browser-push-preference";
 import { PersonalArchive } from "@/components/auth/personal-archive";
 import { AppShell } from "@/components/layout/app-shell";
 import { apiFetch, apiRequest } from "@/lib/api/client";
@@ -132,6 +133,10 @@ function AccountSettings({ user }: { user: AuthUser }) {
           {pending === "profile" ? "Saving…" : "Save preferences"}
         </button>
       </form>
+      <section className="mt-6 rounded-lg border border-[var(--border)] p-5">
+        <h2 className="font-medium">Notification preferences</h2>
+        <BrowserPushPreference />
+      </section>
       <form className="mt-6 grid gap-4 rounded-lg border border-[var(--border)] p-5"
         onSubmit={(event) => void submit(event, "password")}>
         <h2 className="font-medium">Change password</h2>

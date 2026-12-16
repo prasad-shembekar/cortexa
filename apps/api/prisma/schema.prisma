@@ -408,6 +408,7 @@ model AuthSession {
   createdAt DateTime @default(now())
   lastSeenAt DateTime @default(now())
   refreshTokens RefreshToken[]
+  pushSubscriptions BrowserPushSubscription[]
 
   @@unique([id, userId])
   @@index([userId, revokedAt, expiresAt])
@@ -742,10 +743,39 @@ model Notification {
   emailLastError String?
   readAt     DateTime?
   createdAt  DateTime @default(now())
+  pushDeliveries BrowserPushDelivery[]
 
   @@index([userId, readAt, createdAt])
   @@index([workspaceId, contentId])
   @@index([emailAvailableAt])
+}
+
+model BrowserPushSubscription {
+  id        String   @id
+  userId    String
+  sessionId String
+  session   AuthSession @relation(fields: [sessionId, userId], references: [id, userId], onDelete: Cascade)
+  endpoint  String
+  publicKey String
+  auth      String
+  deliveries BrowserPushDelivery[]
+
+  @@unique([sessionId, endpoint])
+  @@index([userId])
+}
+
+model BrowserPushDelivery {
+  notificationId String
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  subscriptionId String
+  subscription BrowserPushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  availableAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  attempts Int @default(0)
+
+  @@id([notificationId, subscriptionId])
+  @@index([availableAt, notificationId, subscriptionId])
+  @@index([subscriptionId])
 }
 
 model AuditLog {
