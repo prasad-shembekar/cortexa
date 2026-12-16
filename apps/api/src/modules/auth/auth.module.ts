@@ -12,9 +12,11 @@ import { AccountErasureService } from './account-erasure.service';
 import { StorageModule } from '../../common/storage/storage.module';
 import { PersonalArchiveController } from './personal-archive.controller';
 import { PersonalArchiveService } from './personal-archive.service';
+import { RedisModule } from '../../common/redis/redis.module';
+import { AuthAbuseGuard } from './auth-abuse.guard';
 
 @Module({
-  imports: [StorageModule],
+  imports: [StorageModule, RedisModule],
   controllers: [
     AuthController,
     AccountLifecycleController,
@@ -29,6 +31,7 @@ import { PersonalArchiveService } from './personal-archive.service';
     PersonalExportService,
     AccountErasureService,
     PersonalArchiveService,
+    AuthAbuseGuard,
   ],
 
   exports: [AuthService],

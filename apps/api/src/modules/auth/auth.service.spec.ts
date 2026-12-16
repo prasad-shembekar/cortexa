@@ -5,6 +5,7 @@ import { PasswordService, TokenService } from '../../common/security';
 
 describe('AuthService refresh-token rotation', () => {
   const repository = {
+    findUserByEmail: jest.fn(),
     findRefreshTokenByJti: jest.fn(),
     rotateRefreshToken: jest.fn(),
     createRefreshToken: jest.fn(),
@@ -55,6 +56,18 @@ describe('AuthService refresh-token rotation', () => {
       refreshTokenExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
     idService.generate.mockReturnValue('new-token-id');
+  });
+
+  it('performs bcrypt-equivalent work before rejecting an unknown sign-in', async () => {
+    repository.findUserByEmail.mockResolvedValue(null);
+    await expect(
+      service.login({ email: 'unknown@example.test', password: 'password' }),
+    ).rejects.toThrow('Invalid email or password');
+    expect(passwordService.compare).toHaveBeenCalledWith(
+      'password',
+      expect.stringMatching(/^\$2b\$12\$/),
+    );
+    expect(tokenService.issueTokenPair).not.toHaveBeenCalled();
   });
 
   it('rotates a valid refresh token and returns the replacement pair', async () => {

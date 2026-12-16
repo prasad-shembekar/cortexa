@@ -27,7 +27,7 @@ Default dependency for this group: Existing session model.
 | A-11 | Secure session cookies and CSRF protection | `20261215110000_auth_sessions` | Auth controller/repository and session security page | Cookie and origin checks; session owner validation and replay coverage | Verified at `8baa5aba`; staging browser/device acceptance pending | Implemented; external verification pending |
 | A-12 | Existing refresh-token family and replay protections | `20261215110000_auth_sessions` | Auth controller/repository and session security page | Cookie and origin checks; session owner validation and replay coverage | Verified at `8baa5aba`; staging browser/device acceptance pending | Implemented; external verification pending |
 | A-13 | Session and device management | `20261215110000_auth_sessions` | Auth controller/repository and session security page | Cookie and origin checks; session owner validation and replay coverage | Verified at `8baa5aba`; staging browser/device acceptance pending | Implemented; external verification pending |
-| A-14 | Authentication and recovery abuse protections | — | Account migration; auth services and controllers | Verify where applicable | — | Incomplete implementation |
+| A-14 | Authentication and recovery abuse protections | Existing Redis | Shared budgets for sign-in, registration, resend, recovery and confirmation | Keyed account and IP buckets, fail-closed behavior, generic responses and uniform bcrypt cost on unknown accounts | Unit regressions cover normalized keys, rejection, Redis outage and sign-in work. Real Redis acceptance is pending. | Implemented; external verification pending |
 
 ## B — Knowledge and collaboration
 
@@ -556,7 +556,7 @@ Default dependency for this group: Matching main workstream.
 | M-145 | Refresh-token reuse detection | — | — | Verify where applicable | — | Incomplete implementation |
 | M-146 | Session expiration and revocation | — | — | Verify where applicable | — | Incomplete implementation |
 | M-147 | Secure password recovery | — | — | Verify where applicable | — | Incomplete implementation |
-| M-148 | Authentication rate limiting | — | — | Verify where applicable | — | Incomplete implementation |
+| M-148 | Authentication rate limiting | A-03 and A-14 | Shared authentication budget and persisted resend cooldown | See primary rows | Reuse their authorization and abuse regressions. Real-service acceptance remains pending. | Implemented; external verification pending |
 | M-149 | Role-based access control | — | — | Verify where applicable | — | Incomplete implementation |
 | M-150 | Membership revocation enforcement | — | — | Verify where applicable | — | Incomplete implementation |
 | M-151 | Workspace-aware cache keys | — | — | Verify where applicable | — | Incomplete implementation |

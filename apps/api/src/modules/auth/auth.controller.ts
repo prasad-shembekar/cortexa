@@ -23,6 +23,7 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthService } from './auth.service';
+import { AuthAbuseGuard, AuthAbuseLimit } from './auth-abuse.guard';
 import { AccountErasureService } from './account-erasure.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -54,6 +55,8 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @UseGuards(AuthAbuseGuard)
+  @AuthAbuseLimit('registration')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Register new user' })
   register(@Body() dto: RegisterDto) {
@@ -61,6 +64,8 @@ export class AuthController {
   }
 
   @Post('login')
+  @UseGuards(AuthAbuseGuard)
+  @AuthAbuseLimit('login')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Login user and establish a secure refresh session',

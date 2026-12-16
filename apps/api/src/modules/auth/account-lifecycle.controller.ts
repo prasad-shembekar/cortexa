@@ -23,6 +23,7 @@ import type { Request } from 'express';
 import { ConfigService } from '@nestjs/config';
 
 import { AccountLifecycleService } from './account-lifecycle.service';
+import { AuthAbuseGuard, AuthAbuseLimit } from './auth-abuse.guard';
 import { assertAuthOrigin } from './auth-origin';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -73,6 +74,8 @@ export class AccountLifecycleController {
   }
 
   @Post('verification/resend')
+  @UseGuards(AuthAbuseGuard)
+  @AuthAbuseLimit('mail')
   @HttpCode(202)
   resend(@Req() request: Request, @Body() dto: EmailActionRequest) {
     assertAuthOrigin(request, this.config);
@@ -83,6 +86,8 @@ export class AccountLifecycleController {
   }
 
   @Post('verification/confirm')
+  @UseGuards(AuthAbuseGuard)
+  @AuthAbuseLimit('confirmation')
   @HttpCode(200)
   verify(@Req() request: Request, @Body() dto: AccountActionConfirmation) {
     assertAuthOrigin(request, this.config);
@@ -90,6 +95,8 @@ export class AccountLifecycleController {
   }
 
   @Post('password/forgot')
+  @UseGuards(AuthAbuseGuard)
+  @AuthAbuseLimit('mail')
   @HttpCode(202)
   forgot(@Req() request: Request, @Body() dto: EmailActionRequest) {
     assertAuthOrigin(request, this.config);
@@ -100,6 +107,8 @@ export class AccountLifecycleController {
   }
 
   @Post('password/reset')
+  @UseGuards(AuthAbuseGuard)
+  @AuthAbuseLimit('confirmation')
   @HttpCode(200)
   reset(@Req() request: Request, @Body() dto: ResetPasswordRequest) {
     assertAuthOrigin(request, this.config);

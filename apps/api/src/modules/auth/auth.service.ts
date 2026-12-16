@@ -26,6 +26,10 @@ import type {
   UpdateAccountProfileDto,
 } from './dto/account-profile.dto';
 
+// Use the same bcrypt cost as active account hashes for unknown email addresses.
+const DUMMY_PASSWORD_HASH =
+  '$2b$12$7g/5TIoe/Iqs3hiU7kCOIOtojkNKsb9qwINMF.nVTgnPIBqHVBBbq';
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -85,17 +89,12 @@ export class AuthService {
 
   async login(dto: LoginDto, userAgent?: string): Promise<TokenResponseDto> {
     const user = await this.repository.findUserByEmail(dto.email);
-
-    if (!user || user.deletedAt) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
     const matches = await this.passwordService.compare(
       dto.password,
-      user.passwordHash,
+      user && !user.deletedAt ? user.passwordHash : DUMMY_PASSWORD_HASH,
     );
 
-    if (!matches) {
+    if (!user || user.deletedAt || !matches) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
