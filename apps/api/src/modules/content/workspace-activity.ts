@@ -24,15 +24,25 @@ export async function recordWorkspaceActivity(
   actorId: string,
   kind: WorkspaceActivityKind,
 ): Promise<void> {
+  const id = randomUUID();
   await tx.workspaceActivity.create({
     data: {
-      id: randomUUID(),
+      id,
       workspaceId: content.workspaceId,
       contentId: content.id,
       actorId,
       kind,
     },
   });
+  await tx.$executeRaw`
+    INSERT INTO "WebhookDelivery" ("id", "endpointId", "workspaceId", "eventId")
+    SELECT gen_random_uuid()::text, endpoint."id", endpoint."workspaceId", ${id}
+    FROM "WebhookEndpoint" endpoint
+    WHERE endpoint."workspaceId" = ${content.workspaceId}
+      AND endpoint."revokedAt" IS NULL AND endpoint."encryptedConfig" IS NOT NULL
+      AND ${kind}::"WorkspaceActivityKind" = ANY(endpoint."eventKinds")
+    ON CONFLICT ("endpointId", "eventId") DO NOTHING
+  `;
 }
 
 @Injectable()

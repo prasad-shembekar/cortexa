@@ -24,6 +24,7 @@ import { KnowledgeAssistantModule } from './modules/knowledge-assistant/knowledg
 import { ResearchWorkflowWorker } from './modules/knowledge-assistant/research-workflow.worker';
 import { BillingModule } from './modules/billing/billing.module';
 import { BillingReconcileWorker } from './modules/billing/billing-reconcile.worker';
+import { WorkspaceWebhookWorker } from './modules/developer/workspace-webhook.worker';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { BillingReconcileWorker } from './modules/billing/billing-reconcile.work
     MemoryRetentionWorker,
     ResearchWorkflowWorker,
     BillingReconcileWorker,
+    WorkspaceWebhookWorker,
   ],
 })
 export class WorkerModule {}

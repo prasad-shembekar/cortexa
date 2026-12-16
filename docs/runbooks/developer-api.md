@@ -12,3 +12,9 @@ Use the `X-API-Key` header over HTTPS from a server that keeps the secret privat
 | `GET /v1/developer/search?q=...` | `SEARCH_READ` |
 
 On a deployed instance, open `/developer-api` for the interactive reference or `/developer-api-json` for the OpenAPI document. A missing, expired or revoked key receives HTTP 401; a missing permission receives 403; a daily limit receives 429.
+
+## Outgoing webhooks
+
+Set the same 32-byte hexadecimal `INTEGRATION_CREDENTIAL_KEY` on the API and worker. In Outgoing webhooks, choose a team workspace and event types. Record the signing secret when the endpoint is created. The worker sends JSON to public HTTPS destinations, with the event ID, event type, workspace ID, content ID and occurrence time.
+
+Verify the `v1` HMAC-SHA256 signature in `X-Cortexa-Signature` against the exact bytes `X-Cortexa-Timestamp + "." + X-Cortexa-Delivery + "." + rawBody`. Reject timestamps outside a five-minute window and compare signatures in constant time. Persist successfully processed delivery IDs before acknowledging. Automatic retries and manual replay keep the same delivery ID and use a fresh timestamp. Use delivery history to inspect receiver failures and replay a failed event after recovery.

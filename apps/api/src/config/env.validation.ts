@@ -170,6 +170,11 @@ export const envValidationSchema = Joi.object({
     .empty('')
     .optional(),
   BILLING_TRIAL_DAYS: Joi.number().integer().min(0).max(30).default(0),
+  INTEGRATION_CREDENTIAL_KEY: Joi.string()
+    .hex()
+    .length(64)
+    .empty('')
+    .optional(),
   WORKSPACE_AI_MAX_TOKENS_PER_DAY: Joi.number()
     .integer()
     .min(1024)

@@ -57,6 +57,8 @@ import { evaluateRetrieval } from '../src/modules/search/retrieval-evaluation';
 import { BillingService } from '../src/modules/billing/billing.service';
 import { WorkspaceApiKeyService } from '../src/modules/developer/workspace-api-key.service';
 import { WorkspaceApiKeyGuard } from '../src/modules/developer/workspace-api-key.guard';
+import { WorkspaceWebhookService } from '../src/modules/developer/workspace-webhook.service';
+import { WorkspaceWebhookWorker } from '../src/modules/developer/workspace-webhook.worker';
 import { DeveloperController } from '../src/modules/developer/developer.controller';
 import { ContentService } from '../src/modules/content/content.service';
 import { SearchService } from '../src/modules/search/search.service';
@@ -1344,6 +1346,125 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       blockRepository.findByContentForUser('integration-user-b', saved.id),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('queues only authorized webhook activity, retries and replays with a stable signed delivery ID', async () => {
+    const owner = 'integration-user-a';
+    const outsider = 'integration-user-b';
+    const organizationId = 'webhook-org';
+    const workspaceId = 'webhook-workspace';
+    await prisma.organization.create({
+      data: {
+        id: organizationId,
+        name: 'Webhook fixture',
+        slug: organizationId,
+        members: {
+          create: { id: 'webhook-owner', userId: owner, role: 'OWNER' },
+        },
+        workspaces: {
+          create: {
+            id: workspaceId,
+            name: 'Webhook workspace',
+            slug: 'events',
+          },
+        },
+      },
+    });
+    const config = new ConfigService({
+      INTEGRATION_CREDENTIAL_KEY: 'a'.repeat(64),
+    });
+    const webhooks = new WorkspaceWebhookService(prisma, config);
+    const worker = new WorkspaceWebhookWorker(prisma, config, logger);
+    const input = {
+      workspaceId,
+      label: 'Audit consumer',
+      url: 'https://receivers.example.com/hook',
+      eventKinds: ['CONTENT_CREATED'] as const,
+    };
+    await expect(
+      webhooks.create(outsider, organizationId, {
+        ...input,
+        eventKinds: [...input.eventKinds],
+      }),
+    ).rejects.toThrow(NotFoundException);
+    const { endpoint, secret } = await webhooks.create(owner, organizationId, {
+      ...input,
+      eventKinds: [...input.eventKinds],
+    });
+    const found = await prisma.webhookEndpoint.findUniqueOrThrow({
+      where: { id: endpoint.id },
+    });
+    expect(found.encryptedConfig).not.toContain(secret);
+    expect(found.encryptedConfig).not.toContain('receivers.example.com');
+    const add = (id: string) =>
+      workspaceContext.run(
+        { id: workspaceId, organizationId, userId: owner },
+        () =>
+          contentRepository.create(id, owner, {
+            title: 'Private payload excluded',
+            type: ContentType.NOTE,
+            visibility: Visibility.PRIVATE,
+          }),
+      );
+    await contentRepository.create('webhook-other', owner, {
+      title: 'Personal',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+    });
+    expect(await prisma.webhookDelivery.count()).toBe(0);
+    await add('webhook-content');
+    const [queued] = await webhooks.deliveries(
+      owner,
+      organizationId,
+      endpoint.id,
+    );
+    const replies: number[] = [503, 400, 204];
+    const send = jest.fn(
+      (_url: string, body: string, headers: Record<string, string>) => {
+        expect(body).not.toContain('Private payload excluded');
+        expect(headers['X-Cortexa-Delivery']).toBe(queued.id);
+        expect(headers['X-Cortexa-Signature']).toBe(
+          'v1=' +
+            createHmac('sha256', secret)
+              .update(`${headers['X-Cortexa-Timestamp']}.${queued.id}.${body}`)
+              .digest('hex'),
+        );
+        return Promise.resolve(replies.shift() ?? 500);
+      },
+    );
+    await expect(worker.processNext(send)).resolves.toBe(true);
+    expect(
+      (await webhooks.deliveries(owner, organizationId, endpoint.id))[0],
+    ).toMatchObject({ status: 'PENDING', attempts: 1, statusCode: 503 });
+    await prisma.webhookDelivery.update({
+      where: { id: queued.id },
+      data: { availableAt: new Date(0) },
+    });
+    await expect(worker.processNext(send)).resolves.toBe(true);
+    expect(
+      (await webhooks.deliveries(owner, organizationId, endpoint.id))[0],
+    ).toMatchObject({ status: 'FAILED', attempts: 2, statusCode: 400 });
+    await expect(
+      webhooks.replay(outsider, organizationId, endpoint.id, queued.id),
+    ).rejects.toThrow(NotFoundException);
+    await webhooks.replay(owner, organizationId, endpoint.id, queued.id);
+    await expect(worker.processNext(send)).resolves.toBe(true);
+    expect(
+      (await webhooks.deliveries(owner, organizationId, endpoint.id))[0],
+    ).toMatchObject({ status: 'DELIVERED', id: queued.id });
+    expect(send).toHaveBeenCalledTimes(3);
+    await add('webhook-other-active');
+    await webhooks.revoke(owner, organizationId, endpoint.id);
+    const delivered = await webhooks.deliveries(
+      owner,
+      organizationId,
+      endpoint.id,
+    );
+    expect(delivered.map(({ status }) => status)).toContain('CANCELLED');
+    expect(await worker.processNext(send)).toBe(false);
+    expect(
+      await prisma.webhookEndpoint.findUnique({ where: { id: endpoint.id } }),
+    ).toMatchObject({ encryptedConfig: null });
+  }, 15_000);
 
   it('enforces the workspace, scopes, expiration, rotation and revocation of developer API keys', async () => {
     const owner = 'integration-user-a';

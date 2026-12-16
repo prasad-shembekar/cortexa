@@ -91,6 +91,8 @@ try {
   let researchRun;
   let researchReads = 0;
   let developerKeys = [];
+  let webhookEndpoints = [];
+  let webhookDeliveryStatus = 'FAILED';
   let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
@@ -403,6 +405,24 @@ try {
       developerKeys[0].revokedAt = new Date().toISOString();
       data = { revoked: true };
     }
+    if (path === '/v1/organizations/deletion-fixture/developer/webhooks') {
+      if (route.request().method() === 'POST') {
+        const { workspaceId, label, url, eventKinds } = route.request().postDataJSON();
+        const endpoint = { id: 'fixture-webhook', workspaceId, label, eventKinds, host: new URL(url).hostname, revokedAt: null };
+        webhookEndpoints = [endpoint];
+        data = { endpoint, secret: 'browser_webhook_signing_fixture' };
+      } else {
+        data = { endpoints: webhookEndpoints, configured: true };
+      }
+    }
+    if (path === '/v1/organizations/deletion-fixture/developer/webhooks/fixture-webhook/deliveries') {
+      data = [{ id: 'fixture-delivery', status: webhookDeliveryStatus, attempts: 1, statusCode: 503,
+        createdAt: new Date().toISOString(), event: { kind: 'CONTENT_CREATED' } }];
+    }
+    if (path === '/v1/organizations/deletion-fixture/developer/webhooks/fixture-webhook/deliveries/fixture-delivery/replay') {
+      webhookDeliveryStatus = 'PENDING';
+      data = { queued: true };
+    }
     if (path === '/v1/organizations/deletion-fixture/workspaces/deletion-workspace/settings'
       && route.request().method() === 'PATCH') {
       disposableWorkspaceName = route.request().postDataJSON().name;
@@ -698,6 +718,15 @@ try {
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Revoke key' }).click();
   await page.getByText('Revoked', { exact: true }).waitFor();
+  await page.getByText('Outgoing webhooks', { exact: true }).click();
+  await page.getByLabel('Endpoint name', { exact: true }).fill('Browser webhook consumer');
+  await page.getByLabel('Destination URL', { exact: true }).fill('https://receivers.example.com/hook');
+  await page.getByRole('button', { name: 'Create webhook' }).click();
+  await page.getByLabel('Webhook signing secret', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Hide signing secret' }).click();
+  await page.getByRole('button', { name: 'Delivery history' }).click();
+  await page.getByRole('button', { name: 'Retry delivery' }).click();
+  await page.getByText('Content created · pending', { exact: false }).waitFor();
   await page.getByText('Organization and workspace settings', { exact: true }).click();
   await page.getByLabel('Name for Disposable workspace').fill('Renamed workspace');
   await page.getByRole('button', { name: 'Save workspace name' }).click();

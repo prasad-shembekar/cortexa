@@ -973,6 +973,7 @@ model Workspace {
   documentUsage  WorkspaceDocumentUsage[]
   aiUsageEvents AiUsageEvent[]
   apiKeys WorkspaceApiKey[]
+  webhookEndpoints WebhookEndpoint[]
   memoryPreferences AssistantMemoryPreference[]
   researchRuns ResearchRun[]
 
@@ -1023,10 +1024,58 @@ model WorkspaceActivity {
   actor       User @relation(fields: [actorId], references: [id], onDelete: Cascade)
   kind        WorkspaceActivityKind
   createdAt   DateTime @default(now())
+  webhookDeliveries WebhookDelivery[]
 
+  @@unique([id, workspaceId])
   @@index([workspaceId, createdAt, id])
   @@index([contentId, workspaceId])
   @@index([actorId])
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  SENDING
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+model WebhookEndpoint {
+  id              String @id @default(uuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  label           String
+  host            String
+  encryptedConfig String?
+  eventKinds      WorkspaceActivityKind[]
+  createdAt       DateTime @default(now())
+  revokedAt       DateTime?
+  lastDeliveredAt DateTime?
+  lastFailureAt   DateTime?
+  deliveries      WebhookDelivery[]
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId])
+}
+
+model WebhookDelivery {
+  id          String @id @default(uuid())
+  endpointId  String
+  workspaceId String
+  eventId     String
+  endpoint    WebhookEndpoint @relation(fields: [endpointId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  event       WorkspaceActivity @relation(fields: [eventId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  status      WebhookDeliveryStatus @default(PENDING)
+  attempts    Int @default(0)
+  statusCode  Int?
+  availableAt DateTime @default(now())
+  lockedAt    DateTime?
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+
+  @@unique([endpointId, eventId])
+  @@index([eventId, workspaceId])
+  @@index([status, availableAt])
 }
 
 model OrganizationInvitation {

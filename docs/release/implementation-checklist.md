@@ -175,10 +175,10 @@ Default dependency for this group: A tenancy; E entitlements where applicable.
 | F-08 | Server-side scope enforcement | Workspace API key migration | Explicit per-route scopes and workspace context derived from the key | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
 | F-09 | Developer API documentation | Workspace API key migration | Developer API runbook and one-time secret management UI | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
 | F-10 | OpenAPI documentation | Workspace API key migration | Dedicated OpenAPI reference with key scheme and authentication scopes | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
-| F-11 | Signed outgoing webhooks | — | — | Verify where applicable | — | Incomplete implementation |
-| F-12 | Webhook delivery retries | — | — | Verify where applicable | — | Incomplete implementation |
-| F-13 | Replay protection | — | — | Verify where applicable | — | Incomplete implementation |
-| F-14 | Delivery history | — | — | Verify where applicable | — | Incomplete implementation |
+| F-11 | Signed outgoing webhooks | Outgoing webhook migration | Signed workspace activity and encrypted endpoint settings | Admin controls, pinned public HTTPS and no redirects | Unit and database regressions | Implemented; external verification pending |
+| F-12 | Webhook delivery retries | See F-11 | Durable queue, bounded backoff and manual retry | Disconnect cancels outstanding deliveries | Database and browser regressions | Implemented; external verification pending |
+| F-13 | Replay protection | See F-11 | Signature binds timestamp, stable delivery ID and raw body | Receiver verifies age and deduplicates the delivery ID | Signature test and receiver runbook | Implemented; external verification pending |
+| F-14 | Delivery history | See F-11 | Endpoint history and failure visibility | Scoped organization admin access | Database and browser regressions | Implemented; external verification pending |
 | F-15 | Third-party integration management | — | — | Verify where applicable | — | Incomplete implementation |
 | F-16 | Encrypted integration credentials | — | — | Verify where applicable | — | Incomplete implementation |
 | F-17 | Integration synchronization status | — | — | Verify where applicable | — | Incomplete implementation |
