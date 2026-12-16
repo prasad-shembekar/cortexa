@@ -82,6 +82,7 @@ try {
   let versionRestored = false;
   let batchFiles = [];
   let batchAttempts = 0;
+  let summaryStyle;
   let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
@@ -125,6 +126,24 @@ try {
       };
     }
     if (path === '/v1/content/capture') data = { id: 'version-fixture' };
+    if (path === '/v1/assistant/summaries/version-fixture') {
+      if (route.request().method() === 'POST') {
+        summaryStyle = route.request().postDataJSON().style;
+      }
+      data = summaryStyle
+        ? versionRestored
+          ? { status: 'STALE', style: summaryStyle, hasSources: true }
+          : {
+              status: 'READY', style: summaryStyle, hasSources: true, generatedAt: new Date().toISOString(),
+              answer: 'The invoice lists payment terms. [S1]',
+              citations: [{
+                reference: 'S1', chunkId: 'visual-chunk', attachmentId: 'visual-fixture',
+                contentId: 'version-fixture', chunkIndex: 0, excerpt: 'Payment terms',
+                title: 'Approved.pdf', similarity: null,
+              }],
+            }
+        : { status: 'EMPTY', hasSources: true };
+    }
     if (path === '/v1/content/version-fixture/attachments') {
       data = [{
         id: 'visual-fixture', contentId: 'version-fixture', originalFileName: 'Approved.pdf',
@@ -373,6 +392,14 @@ try {
 
   await page.goto(`${baseUrl}/information/version-fixture`);
   await page.getByText('Invoice', { exact: true }).waitFor();
+  await page.getByLabel('Summary style').selectOption('BRIEF');
+  await page.getByRole('button', { name: 'Generate AI summary' }).click();
+  await page.getByText('The invoice lists payment terms. [S1]', { exact: true }).waitFor();
+  await page.reload();
+  await page.getByText('The invoice lists payment terms. [S1]', { exact: true }).waitFor();
+  await page.getByText('Source excerpts (1)', { exact: true }).click();
+  await page.getByRole('link', { name: '[S1] Approved.pdf · excerpt 1' }).click();
+  await page.waitForURL((url) => url.hash === '#attachment-visual-fixture');
   await page.getByText('Visual preview', { exact: true }).click();
   await page.getByRole('img', { name: 'Scan-approved attachment preview' }).waitFor();
   const largerPreview = page.waitForResponse((response) =>
@@ -385,6 +412,7 @@ try {
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await page.getByRole('heading', { name: 'Restored version fixture' }).waitFor();
+  await page.getByText('The sources changed. Regenerate to see the current summary.', { exact: true }).waitFor();
   await page.getByRole('textbox', { name: 'Find content to link' }).fill('Related fixture');
   await page.getByLabel('Link target').selectOption('related-fixture');
   await page.getByRole('button', { name: 'Add link' }).click();

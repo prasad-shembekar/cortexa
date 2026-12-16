@@ -38,6 +38,8 @@ import { ContentLinksService } from '../src/modules/content/content-links';
 import { LibraryTransferService } from '../src/modules/content/library-transfer';
 import { ContentCaptureService } from '../src/modules/content/content-capture';
 import { DocumentPreviewWorker } from '../src/modules/document-processing/document-preview.worker';
+import { DocumentSummaryService } from '../src/modules/knowledge-assistant/document-summary.service';
+import { KnowledgeAssistantService } from '../src/modules/knowledge-assistant/knowledge-assistant.service';
 import {
   inspectDeadLetters,
   replayDeadLetter,
@@ -760,7 +762,57 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       attachmentRepository.findByIdForUser(owner, attachment.id),
     ).rejects.toThrow(NotFoundException);
+    const config = new ConfigService({ AI_CHAT_API_KEY: 'integration-key' });
+    const summaries = new DocumentSummaryService(
+      prisma,
+      search,
+      new KnowledgeAssistantService(search, config),
+    );
+    const completion = () =>
+      Response.json({
+        choices: [{ message: { content: 'Notes from this workspace. [S1]' } }],
+      });
+    const provider = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(completion());
+    try {
+      await expect(summaries.get(owner, shared.id)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(
+        inTeam(member, () => summaries.generate(member, shared.id, 'BRIEF')),
+      ).resolves.toMatchObject({ status: 'READY', style: 'BRIEF' });
+      await expect(
+        inTeam(owner, () => summaries.get(owner, shared.id)),
+      ).resolves.toMatchObject({
+        status: 'READY',
+        answer: 'Notes from this workspace. [S1]',
+        citations: [{ attachmentId: attachment.id, chunkId: chunk.id }],
+      });
+      provider.mockImplementationOnce(async () => {
+        await prisma.attachment.update({
+          where: { id: attachment.id },
+          data: { scanState: 'QUARANTINED', scanDigest: null },
+        });
+        return completion();
+      });
+      await expect(
+        inTeam(member, () => summaries.generate(member, shared.id, 'ACTIONS')),
+      ).rejects.toThrow('document changed');
+      await expect(
+        inTeam(member, () => summaries.get(member, shared.id)),
+      ).resolves.toEqual({
+        status: 'STALE',
+        style: 'BRIEF',
+        hasSources: false,
+      });
+    } finally {
+      provider.mockRestore();
+    }
     await prisma.organizationMember.delete({ where: { id: 'seat-member' } });
+    await expect(
+      inTeam(member, () => summaries.get(member, shared.id)),
+    ).rejects.toThrow(NotFoundException);
     await expect(inTeam(member, () => activity.list(member))).resolves.toEqual({
       events: [],
       nextCursor: null,

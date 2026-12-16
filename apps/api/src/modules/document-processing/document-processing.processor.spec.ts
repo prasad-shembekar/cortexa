@@ -62,6 +62,7 @@ describe('DocumentProcessingProcessor', () => {
   const transactionAttachmentUpdate = jest.fn();
   const transactionAttachmentUpdateMany = jest.fn();
   const versionFilesUpdate = jest.fn();
+  const summaryUpdate = jest.fn();
   const archiveDelete = jest.fn();
   const archiveCleanup = jest.fn();
   const scan = jest.fn();
@@ -114,6 +115,7 @@ describe('DocumentProcessingProcessor', () => {
               .mockResolvedValue({ workspace: { ownerUserId: 'user-1' } }),
           },
           contentVersionFile: { updateMany: versionFilesUpdate },
+          documentSummary: { updateMany: summaryUpdate },
           personalArchive: { deleteMany: archiveDelete },
           managedObjectDeletion: { upsert: archiveCleanup },
           documentChunk: {
@@ -267,6 +269,10 @@ describe('DocumentProcessingProcessor', () => {
     expect(calls[0][0].data.quarantinedAt).toBeInstanceOf(Date);
     expect(archiveDelete).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
     expect(archiveCleanup).toHaveBeenCalledTimes(1);
+    expect(summaryUpdate).toHaveBeenCalledWith({
+      where: { contentId: 'content-1' },
+      data: { answer: null },
+    });
     const verdicts = transactionAttachmentUpdateMany.mock.calls as Array<
       [{ data: { quarantinedAt?: Date } }]
     >;

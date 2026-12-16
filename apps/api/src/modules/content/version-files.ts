@@ -50,6 +50,10 @@ export async function scheduleUnreferencedObject(
   file: Attachment,
 ) {
   if (!isManagedObject(file)) return;
+  await tx.documentSummary.updateMany({
+    where: { contentId: file.contentId },
+    data: { answer: null },
+  });
   if (file.scanState === 'QUARANTINED') {
     await tx.contentVersionFile.updateMany({
       where: { storageKey: file.path, quarantinedAt: null },

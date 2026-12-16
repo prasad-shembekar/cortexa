@@ -153,6 +153,7 @@ model Content {
 
   attachments Attachment[]
   attachmentBatches AttachmentBatch[]
+  documentSummary DocumentSummary?
 
   documentChunks DocumentChunk[]
 
@@ -253,6 +254,21 @@ model Attachment {
 
   @@index([contentId])
   @@index([processingStatus])
+}
+
+enum DocumentSummaryStyle {
+  OVERVIEW
+  BRIEF
+  ACTIONS
+}
+
+model DocumentSummary {
+  contentId   String @id
+  content     Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  answer      String?
+  style       DocumentSummaryStyle
+  fingerprint String
+  generatedAt DateTime @default(now())
 }
 
 model AttachmentBatch {

@@ -114,6 +114,10 @@ export class DocumentProcessingProcessor extends WorkerHost {
         if (updated.count !== 1)
           throw new BadRequestException('The attachment is quarantined.');
         if (quarantined) {
+          await tx.documentSummary.updateMany({
+            where: { contentId: attachment.contentId },
+            data: { answer: null },
+          });
           await tx.contentVersionFile.updateMany({
             where: { storageKey: attachment.path, quarantinedAt: null },
             data: { quarantinedAt: new Date() },

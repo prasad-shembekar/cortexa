@@ -9,6 +9,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 
 import { OpenSearchService } from '../../common/opensearch/opensearch.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -162,14 +163,19 @@ export class SearchRepository {
     };
   }
 
-  async loadSummarySources(userId: string, contentId: string, limit: number) {
-    const content = await this.prisma.content.findFirst({
+  async loadSummarySources(
+    userId: string,
+    contentId: string,
+    limit: number,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const content = await db.content.findFirst({
       where: { id: contentId, ...workspaceScope(userId), deletedAt: null },
       select: { title: true },
     });
     if (!content) throw new NotFoundException('Content not found');
 
-    const chunks = await this.prisma.documentChunk.findMany({
+    const chunks = await db.documentChunk.findMany({
       where: {
         contentId,
         attachment: {
@@ -180,14 +186,21 @@ export class SearchRepository {
       },
       orderBy: [{ chunkIndex: 'asc' }, { attachmentId: 'asc' }],
       take: limit,
-      select: { id: true, attachmentId: true, chunkIndex: true, text: true },
+      select: {
+        id: true,
+        attachmentId: true,
+        chunkIndex: true,
+        text: true,
+        attachment: { select: { scanDigest: true } },
+      },
     });
-    return chunks.map(({ id, ...chunk }) => ({
+    return chunks.map(({ id, attachment, ...chunk }) => ({
       ...chunk,
       chunkId: id,
       contentId,
       title: content.title,
       similarity: null,
+      scanDigest: attachment.scanDigest,
     }));
   }
 

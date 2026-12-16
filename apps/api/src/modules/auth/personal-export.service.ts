@@ -47,6 +47,10 @@ export class PersonalExportService {
           SELECT octet_length(version."snapshot"::text) FROM "ContentVersion" version
             JOIN "Content" content ON content."id" = version."contentId"
             WHERE content."workspaceId" = ${workspace.id} AND content."userId" = ${userId}
+          UNION ALL
+          SELECT octet_length(COALESCE(summary."answer", '')) FROM "DocumentSummary" summary
+            JOIN "Content" content ON content."id" = summary."contentId"
+            WHERE content."workspaceId" = ${workspace.id} AND content."userId" = ${userId}
         ) sizes
       `;
         if (sizes.bytes > BigInt(MAX_BYTES)) this.tooLarge();
@@ -183,6 +187,9 @@ export function personalExportCollections(
           deletedAt: true,
           createdAt: true,
           updatedAt: true,
+          documentSummary: scope.userId
+            ? { select: { answer: true, style: true, generatedAt: true } }
+            : false,
         },
       }),
     blocks: (page?: { skip: number; take: number }) =>

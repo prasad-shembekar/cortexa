@@ -80,13 +80,13 @@ Default dependency for this group: C trusted ingestion; B tenancy.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| D-01 | Persisted summaries | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-02 | Configurable summary settings | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-03 | Summary regeneration | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-04 | Source provenance | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-05 | Citation navigation | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-06 | Workspace authorization | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-07 | Stale-summary handling when source content changes | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-01 | Persisted summaries | Document summary migration | Shared saved summary on document detail | Scoped document access and private responses | Database and browser regressions | Implemented; external verification pending |
+| D-02 | Configurable summary settings | See D-01 | Overview, brief, or decisions and actions | Validated presets | Browser style selection | Implemented; external verification pending |
+| D-03 | Summary regeneration | See D-01 | Regenerate from currently approved excerpts | Reject concurrent source changes | Database regeneration regression | Implemented; external verification pending |
+| D-04 | Source provenance | See D-01 | Content, attachment and excerpt identifiers resolved from the current approved snapshot | Only approved chunks contribute | Database citation regression | Implemented; external verification pending |
+| D-05 | Citation navigation | See D-04 | Excerpt citation links navigate to the attachment | Scoped attachment detail | Browser citation regression | Implemented; external verification pending |
+| D-06 | Workspace authorization | See D-01 | Existing workspace scope on summary reads and writes | Cross-workspace and revoked-member denial | Database authorization regression | Implemented; external verification pending |
+| D-07 | Stale-summary handling when source content changes | See D-01 | Fingerprint source snapshot; show regeneration when stale | Hide stale answer and clear it on quarantine or file deletion | Database race and browser stale state | Implemented; external verification pending |
 | D-08 | Automatic tagging | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
 | D-09 | Automatic categorization | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
 | D-10 | User review and correction | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |

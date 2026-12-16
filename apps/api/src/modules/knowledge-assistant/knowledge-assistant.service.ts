@@ -1,10 +1,11 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { DocumentSummaryStyle } from '@prisma/client';
 
 import { SearchRepository } from '../search/search.repository';
 import type { RetrievedChunk } from '../search/search.repository';
 
-const MAX_SOURCES = 8;
+export const MAX_SOURCES = 8;
 const MAX_SOURCE_CHARACTERS = 4_000;
 const MAX_ANSWER_CHARACTERS = 12_000;
 
@@ -25,6 +26,15 @@ export interface AssistantCitation {
 
 type AssistantSource = Omit<RetrievedChunk, 'similarity'> & {
   similarity: number | null;
+};
+
+const SUMMARY_PROMPTS: Record<DocumentSummaryStyle, string> = {
+  OVERVIEW:
+    'Summarize the document excerpts. List key points and explicit decisions or action items.',
+  BRIEF:
+    'Write a brief summary of the document excerpts in no more than three sentences.',
+  ACTIONS:
+    'List only explicit decisions, next steps, and any stated owners or deadlines from the excerpts. Say when no actions are stated.',
 };
 
 @Injectable()
@@ -50,15 +60,9 @@ export class KnowledgeAssistantService {
     );
   }
 
-  summarize(userId: string, contentId: string) {
-    return this.generate(
-      'Summarize the provided document excerpts. List key points and any explicit decisions or action items.',
-      () =>
-        this.searchRepository.loadSummarySources(
-          userId,
-          contentId,
-          MAX_SOURCES,
-        ),
+  summarize(sources: AssistantSource[], style: DocumentSummaryStyle) {
+    return this.generate(SUMMARY_PROMPTS[style], () =>
+      Promise.resolve(sources),
     );
   }
 
@@ -175,7 +179,7 @@ export class KnowledgeAssistantService {
     return { answer, citations: this.buildCitations(sources) };
   }
 
-  private buildCitations(sources: AssistantSource[]): AssistantCitation[] {
+  buildCitations(sources: AssistantSource[]): AssistantCitation[] {
     return sources.map((source, index) => ({
       reference: 'S' + (index + 1),
       chunkId: source.chunkId,

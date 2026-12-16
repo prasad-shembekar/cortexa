@@ -367,8 +367,8 @@ export default function ContentDetailPage() {
           <BlockEditor key={editorRevision} contentId={content.id} />
           <ContentTagManager contentId={content.id} />
           <ContentLinks key={content.id} contentId={content.id} />
-          {attachments.some((attachment) => attachment.processingStatus === "COMPLETED") && (
-            <DocumentSummary key={`summary-${contentId}`} contentId={contentId} />
+          {attachments.length > 0 && (
+            <DocumentSummary key={`summary-${contentId}-${content.updatedAt}-${attachmentReloadVersion}`} contentId={contentId} />
           )}
           <ContentHistoryPanel
             contentId={content.id}
@@ -433,7 +433,7 @@ export default function ContentDetailPage() {
             ) : (
               <div className="divide-y divide-[var(--border)]">
                 {attachments.map((attachment) => (
-                  <div key={attachment.id} className="flex min-h-[70px] items-center gap-3 py-3">
+                  <div key={attachment.id} id={`attachment-${attachment.id}`} className="flex min-h-[70px] items-center gap-3 py-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]">
                       <AttachmentIcon mimeType={attachment.mimeType} />
                     </div>
