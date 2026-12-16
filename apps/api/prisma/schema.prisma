@@ -41,6 +41,7 @@ model User {
   notifications Notification[]
   auditLogs AuditLog[]
   workspaceActivity WorkspaceActivity[]
+  ingestionBatches AttachmentBatch[]
 
   @@index([deletedAt])
 }
@@ -151,6 +152,7 @@ model Content {
   blocks ContentBlock[]
 
   attachments Attachment[]
+  attachmentBatches AttachmentBatch[]
 
   documentChunks DocumentChunk[]
 
@@ -240,6 +242,7 @@ model Attachment {
   documentChunks DocumentChunk[]
   processingEvents DocumentProcessingOutboxEvent[]
   visualPreview AttachmentVisualPreview?
+  batchItem AttachmentBatchItem?
 
   createdAt DateTime @default(now())
 
@@ -247,6 +250,35 @@ model Attachment {
 
   @@index([contentId])
   @@index([processingStatus])
+}
+
+model AttachmentBatch {
+  id        String   @id @default(uuid())
+  userId    String
+  contentId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  items     AttachmentBatchItem[]
+
+  @@index([contentId, userId, createdAt])
+  @@index([userId])
+}
+
+model AttachmentBatchItem {
+  batchId      String
+  position     Int
+  name         String
+  size         Int
+  lease        String?
+  expiresAt    DateTime?
+  uploadedAt   DateTime?
+  failedAt     DateTime?
+  attachmentId String? @unique
+  batch        AttachmentBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  attachment   Attachment? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+
+  @@id([batchId, position])
 }
 
 model AttachmentVisualPreview {

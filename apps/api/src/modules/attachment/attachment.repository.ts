@@ -25,6 +25,7 @@ import {
 } from '../content/content-snapshot';
 
 interface CreateUploadedAttachmentInput {
+  batchUpload?: { batchId: string; position: number; lease: string };
   contentId: string;
   storageProvider: StorageProvider;
   originalFileName: string;
@@ -137,6 +138,26 @@ export class AttachmentRepository extends BaseRepository {
             : undefined,
         },
       });
+      if (input.batchUpload) {
+        const updated = await transaction.attachmentBatchItem.updateMany({
+          where: {
+            ...input.batchUpload,
+            expiresAt: { gt: new Date() },
+            batch: { userId, contentId: owner.id },
+          },
+          data: {
+            attachmentId: attachment.id,
+            uploadedAt: new Date(),
+            lease: null,
+            expiresAt: null,
+          },
+        });
+        if (!updated.count) {
+          throw new ConflictException(
+            'The batch upload expired. Please retry.',
+          );
+        }
+      }
       await this.enqueue(transaction, attachment.id, owner.userId);
       await transaction.documentProcessingOutboxEvent.create({
         data: {

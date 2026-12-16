@@ -80,6 +80,8 @@ try {
   let pushEnabled = false;
   let disposableWorkspaceName = 'Disposable workspace';
   let versionRestored = false;
+  let batchFiles = [];
+  let batchAttempts = 0;
   let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
@@ -129,6 +131,31 @@ try {
         mimeType: 'application/pdf', size: 100, storageProvider: 'CLOUDFLARE_R2',
         scanState: 'CLEAN', processingStatus: 'COMPLETED', createdAt: new Date().toISOString(),
       }];
+    }
+    if (path === '/v1/content/version-fixture/attachment-batches') {
+      if (route.request().method() === 'POST') {
+        batchFiles = route.request().postDataJSON().files.map(({ name, size }, position) =>
+          ({ position, name, size, attachment: null }));
+        data = { id: 'fixture-import' };
+      } else {
+        data = batchFiles.length
+          ? [{ id: 'fixture-import', createdAt: new Date().toISOString(), items: batchFiles }]
+          : [];
+      }
+    }
+    if (path.startsWith('/v1/content/version-fixture/attachment-batches/fixture-import/files/')) {
+      const position = Number(path.split('/').at(-1));
+      if (position === 1 && batchAttempts++ === 0) {
+        batchFiles[position].failedAt = new Date().toISOString();
+        await route.fulfill({ status: 503, json: { message: 'Storage unavailable' } });
+        return;
+      }
+      Object.assign(batchFiles[position], {
+        uploadedAt: new Date().toISOString(),
+        failedAt: null,
+        attachment: { id: `batch-attachment-${position}`, scanState: 'CLEAN', processingStatus: 'COMPLETED' },
+      });
+      data = { id: batchFiles[position].attachment.id };
     }
     if (path.startsWith('/v1/attachments/visual-fixture/visual/')) {
       await route.fulfill({ contentType: 'image/webp', body: Buffer.from(
@@ -356,6 +383,17 @@ try {
   await page.getByRole('link', { name: 'Related fixture' }).waitFor();
   await page.getByRole('button', { name: 'Remove link to Related fixture' }).click();
   await page.getByRole('link', { name: 'Related fixture' }).waitFor({ state: 'hidden' });
+  await page.getByText('Import files', { exact: true }).click();
+  const secondFile = { name: 'second.txt', mimeType: 'text/plain', buffer: Buffer.from('second') };
+  await page.getByLabel('Select files to import').setInputFiles([
+    { name: 'first.txt', mimeType: 'text/plain', buffer: Buffer.from('first') }, secondFile,
+  ]);
+  const secondImport = page.getByRole('listitem').filter({ hasText: 'second.txt' });
+  await secondImport.getByText('Upload failed').waitFor();
+  await page.reload();
+  await page.getByText('Import files', { exact: true }).click();
+  await secondImport.getByLabel('Choose original file for second.txt').setInputFiles(secondFile);
+  await secondImport.getByText('Ready', { exact: true }).waitFor();
 
   showBulkFixtures = true;
   await page.goto(`${baseUrl}/information`);

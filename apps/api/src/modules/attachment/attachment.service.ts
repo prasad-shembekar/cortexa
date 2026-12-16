@@ -118,6 +118,7 @@ export class AttachmentService {
     userId: string,
     file: Express.Multer.File,
     dto: UploadAttachmentDto,
+    batchUpload?: { batchId: string; position: number; lease: string },
   ): Promise<Attachment> {
     if (!file) {
       throw new BadRequestException('File is required');
@@ -183,6 +184,7 @@ export class AttachmentService {
 
           checksum: createHash('sha256').update(file.buffer).digest('hex'),
           cleanupReserved: true,
+          batchUpload,
 
           metadata: {
             uploadedBy: userId,

@@ -21,6 +21,7 @@ import { ContentTagManager } from "@/components/content/content-tag-manager";
 import { ContentLinks } from "@/components/content/content-links";
 import { DocumentExtractionPreview } from "@/components/content/document-extraction-preview";
 import { DocumentVisualPreview } from "@/components/content/document-visual-preview";
+import { AttachmentBatches } from "@/components/content/attachment-batches";
 import { DocumentSummary } from "@/components/content/document-summary";
 import { ContentHistoryPanel } from "@/components/content/content-history-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -394,6 +395,12 @@ export default function ContentDetailPage() {
                 </button>
               </div>
             </div>
+
+            <AttachmentBatches
+              key={contentId}
+              contentId={contentId}
+              onUploaded={() => setAttachmentReloadVersion((value) => value + 1)}
+            />
 
             {attachmentError && (
               <div role="alert" className="mt-4 flex items-center justify-between gap-4 rounded-[7px] border border-[var(--danger)]/20 bg-[var(--danger)]/5 px-3 py-2.5 text-[10px] text-[var(--danger)]">

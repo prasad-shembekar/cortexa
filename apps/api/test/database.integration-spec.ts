@@ -24,6 +24,8 @@ import { ContentRepository } from '../src/modules/content/content.repository';
 import { FolderRepository } from '../src/modules/folder/folder.repository';
 import { BlockRepository } from '../src/modules/block/block.repository';
 import { AttachmentRepository } from '../src/modules/attachment/attachment.repository';
+import { AttachmentService } from '../src/modules/attachment/attachment.service';
+import { AttachmentBatchService } from '../src/modules/attachment/attachment-batch.service';
 import { ManagedObjectDeletionWorker } from '../src/modules/attachment/managed-object-deletion.worker';
 import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
 import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-processing/document-processing-outbox.dispatcher';
@@ -1182,6 +1184,94 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       blockRepository.findByContentForUser('integration-user-b', saved.id),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('resumes a partial attachment batch without duplicating uploads or exposing progress across tenants', async () => {
+    const user = 'integration-user-a';
+    const outsider = 'integration-user-b';
+    const document = await contentRepository.create('batch-document', user, {
+      title: 'Batch document',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+    });
+    const file = (name: string) => {
+      const buffer = Buffer.from('text for ingestion');
+      return {
+        originalname: name,
+        mimetype: 'text/plain',
+        buffer,
+        size: buffer.length,
+      } as Express.Multer.File;
+    };
+    const first = file('first.txt');
+    const second = file('second.txt');
+    const upload = jest
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('storage outage'))
+      .mockResolvedValueOnce(undefined);
+    const storage = { upload } as unknown as CloudflareR2Service;
+    const service = new AttachmentBatchService(
+      prisma,
+      new AttachmentService(
+        attachmentRepository,
+        new IdService(),
+        storage,
+        logger,
+      ),
+    );
+    const batch = await service.create(
+      user,
+      document.id,
+      [first, second].map(({ originalname, size }) => ({
+        name: originalname,
+        size,
+      })),
+    );
+    await expect(service.list(outsider, document.id)).resolves.toEqual([]);
+    await expect(
+      service.upload(outsider, document.id, batch.id, 0, first),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.upload(user, document.id, batch.id, 1, first),
+    ).rejects.toThrow('must match');
+    expect(upload).not.toHaveBeenCalled();
+    const result = await service.upload(user, document.id, batch.id, 0, first);
+    await expect(
+      service.upload(user, document.id, batch.id, 0, first),
+    ).resolves.toEqual(result);
+    await expect(
+      service.upload(user, document.id, batch.id, 1, second),
+    ).rejects.toThrow('storage outage');
+    const [partial] = await service.list(user, document.id);
+    expect(partial.items[0].attachment).toMatchObject({
+      id: result.id,
+      scanState: 'PENDING',
+      processingStatus: 'PENDING',
+    });
+    expect(partial.items[1].failedAt).toBeInstanceOf(Date);
+    expect(partial.items[1].attachment).toBeNull();
+    const recovered = await service.upload(
+      user,
+      document.id,
+      batch.id,
+      1,
+      second,
+    );
+    await prisma.attachment.update({
+      where: { id: recovered.id },
+      data: { processingStatus: 'PROCESSING' },
+    });
+    const [complete] = await service.list(user, document.id);
+    expect(complete.items[1]).toMatchObject({
+      failedAt: null,
+      attachment: { id: recovered.id, processingStatus: 'PROCESSING' },
+    });
+    expect(upload).toHaveBeenCalledTimes(3);
+    expect(
+      await prisma.attachment.count({ where: { contentId: document.id } }),
+    ).toBe(2);
+    expect(await prisma.documentProcessingOutboxEvent.count()).toBe(2);
   });
 
   it('renders only exact approved bytes and hides stale or quarantined thumbnails', async () => {

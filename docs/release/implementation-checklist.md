@@ -64,8 +64,8 @@ Default dependency for this group: B resource access.
 | C-06 | Production OCR provider integration | Worker | Bounded HTTP adapter and worker-image Tesseract adapter | Adapter tests | Native worker and provider acceptance | Implemented; external verification pending |
 | C-07 | Document thumbnail generation | Attachments | Private, digest-bound first-page PDF and raster thumbnails | Renderer and database regression | Native worker acceptance | Implemented; external verification pending |
 | C-08 | Document preview generation | Attachments | On-demand larger first-page PDF and raster preview, alongside existing extracted text | Renderer, database and browser regressions | Native worker acceptance | Implemented; external verification pending |
-| C-09 | Bulk ingestion | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-10 | Batch processing status | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-09 | Bulk ingestion | Attachment batch migration | Multi-file import and retry in attachment panel | Creator- and workspace-scoped manifest; existing upload validation and scan flow | Database and browser regression | Implemented; external verification pending |
+| C-10 | Batch processing status | Same as C-09 | Durable recent imports with live attachment scan and extraction state | Batch progress uses the current attachment state | Database and browser regression | Implemented; external verification pending |
 | C-11 | Automatic document classification | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
 | C-12 | Processing and storage quotas | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
 | C-13 | Retry and failure recovery | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
