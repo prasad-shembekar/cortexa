@@ -600,11 +600,21 @@ model Organization {
   slug        String   @unique
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  deletionRequestedAt DateTime?
   members     OrganizationMember[]
   workspaces  Workspace[]
   invitations OrganizationInvitation[]
 
   @@index([createdAt])
+}
+
+model OrganizationErasure {
+  organizationId String   @id
+  requestedById  String
+  requestedAt    DateTime @default(now())
+  availableAt    DateTime @default(now())
+
+  @@index([availableAt, organizationId])
 }
 
 model OrganizationMember {

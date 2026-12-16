@@ -1,9 +1,9 @@
 # PR #47 continuation checkpoint
 
-- Branch: `codex/cortexa-v1-production-release`. Latest implementation adds durable personal workspace archives and scan-approved originals.
-- Verified predecessor: `15ecf4e52827c46b675bbcde6e8015b491382cb3`. All ten hosted checks passed, including browser smoke and PostgreSQL/OpenSearch integration.
-- Latest migration: `20261216140000_personal_archive`. A-08 erasure immediately invalidates archive access and schedules object cleanup.
-- Evidence: database coverage for a 5,001-record export, scan digest checks, tenant scope, ticket replay and revoked sessions. Browser smoke exercises archive download with a simulated API. Live R2, Resend, ClamAV and authenticated staging acceptance remain open.
-- Next unfinished task: A-10 organization deletion. Reuse the existing purge and object cleanup pipeline, move the tenant out of service immediately, and retain scoped deletion evidence. B-04 push preferences and C-07 thumbnails remain open.
+- Branch: `codex/cortexa-v1-production-release`. Latest implementation adds owner-confirmed organization deletion using the durable workspace purge.
+- Verified predecessor: `96dd1ac88f6f9b1624f3f89e13f2fbcfb2584a3b`. All ten hosted checks passed, including personal archive and PostgreSQL/OpenSearch integration.
+- Latest migration: `20261216150000_organization_erasure`. The deletion request immediately revokes membership and invitations and queues object and search cleanup.
+- Evidence: database tests cover foreign and non-owner denial, wrong password, membership revocation, durable batches and retained sibling data. Browser smoke uses a simulated API. Live R2, Resend, ClamAV and authenticated staging acceptance remain open.
+- Next unfinished task: B-04/B-05 browser push preferences and real delivery. Bind subscriptions to active sessions and reuse workspace notifications. Then continue the remaining collaboration and document work.
 
 See the [implementation checklist](./implementation-checklist.md) and [acceptance matrix](./acceptance.md). Keep PR #47 in draft.

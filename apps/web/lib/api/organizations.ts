@@ -9,6 +9,14 @@ export async function transferOrganizationOwnership(organizationId: string, memb
     requiresAuth: true,
   });
 }
+
+export function requestOrganizationDeletion(organizationId: string, name: string, currentPassword: string) {
+  return apiRequest(`/organizations/${encodeURIComponent(organizationId)}/deletion`, {
+    method: "POST",
+    body: JSON.stringify({ name, currentPassword }),
+    requiresAuth: true,
+  });
+}
 export type InvitationMailStatus = "MANUAL" | "QUEUED" | "SENDING" | "SENT" | "FAILED";
 
 export interface OrganizationWorkspace {

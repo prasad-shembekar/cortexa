@@ -52,6 +52,7 @@ try {
 
   let accountDeleted = false;
   let archiveRequested = false;
+  let organizationDeleted = false;
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
@@ -91,6 +92,14 @@ try {
       status = 202;
       data = { accepted: true };
     }
+    if (path === '/v1/organizations/deletion-fixture/deletion' && route.request().method() === 'POST') {
+      organizationDeleted = true;
+      status = 202;
+      data = { accepted: true };
+    }
+    if (path === '/v1/organizations/deletion-fixture/audit') {
+      data = { events: [], nextCursor: null };
+    }
     if (accountDeleted && path === '/v1/auth/refresh' && route.request().method() === 'POST') {
       status = 401;
     }
@@ -112,6 +121,10 @@ try {
         id: 'team', name: 'Test organization', members: [{ role: 'MEMBER' }],
         workspaces: [{ id: 'team-workspace', name: 'Research' }],
       }];
+      if (!organizationDeleted) data.push({
+        id: 'deletion-fixture', name: 'Disposable organization', members: [{ role: 'OWNER' }],
+        workspaces: [{ id: 'deletion-workspace', name: 'Disposable workspace' }],
+      });
     }
     await route.fulfill({
       status,
@@ -211,6 +224,21 @@ try {
     page.getByRole('button', { name: 'Accept invitation' }).click(),
   ]);
   await page.getByText('You have joined Test organization as member.').waitFor();
+
+  await page.goto(`${baseUrl}/organizations`);
+  await page.getByRole('button', { name: /Disposable organization/ }).click();
+  await page.getByText('Delete organization', { exact: true }).click();
+  await page.getByLabel('Type Disposable organization to confirm').fill('Disposable organization');
+  await page.getByLabel('Password to confirm organization deletion').fill('browser organization password');
+  await Promise.all([
+    page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/v1/organizations/deletion-fixture/deletion'
+        && request.postDataJSON()?.currentPassword === 'browser organization password',
+    ),
+    page.getByRole('button', { name: 'Permanently delete organization' }).click(),
+  ]);
+  await page.getByText('Organization deletion requested. Its workspaces are now unavailable.').waitFor();
+  await page.getByRole('button', { name: /Disposable organization/ }).waitFor({ state: 'hidden' });
 
   await page.goto(`${baseUrl}/settings/account`);
   await page.getByRole('heading', { name: 'Account settings' }).waitFor();

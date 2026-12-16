@@ -35,6 +35,7 @@ import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
 import { AuthRepository } from '../src/modules/auth/auth.repository';
 import { OrganizationService } from '../src/modules/organization/organization.service';
+import { OrganizationErasureService } from '../src/modules/organization/organization-erasure.service';
 import { InvitationMailWorker } from '../src/modules/organization/invitation-mail.worker';
 import { AccountLifecycleService } from '../src/modules/auth/account-lifecycle.service';
 import { AccountErasureService } from '../src/modules/auth/account-erasure.service';
@@ -86,6 +87,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
 
   beforeEach(async () => {
     await prisma.organization.deleteMany();
+    await prisma.organizationErasure.deleteMany();
     await prisma.searchOutboxReplayAudit.deleteMany();
     await prisma.documentProcessingOutboxReplayAudit.deleteMany();
     await prisma.documentProcessingOutboxEvent.deleteMany();
@@ -1063,6 +1065,144 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       }),
     ).toEqual([expect.objectContaining({ userId: recipient, role: 'OWNER' })]);
   });
+
+  it('revokes a deleted organization immediately and purges only its workspaces in durable batches', async () => {
+    const owner = 'integration-user-a';
+    const member = 'integration-user-b';
+    const passwords = new PasswordService();
+    const password = 'tenant erasure fixture password';
+    const passwordHash = await passwords.hash(password);
+    await prisma.user.updateMany({ data: { passwordHash } });
+    const auth = new AuthService(
+      new AuthRepository(prisma),
+      passwords,
+      new TokenService(new JwtService(), new ConfigService()),
+      new IdService(),
+    );
+    const organizations = new OrganizationService(prisma);
+    const erasure = new OrganizationErasureService(prisma, auth);
+    const organization = await organizations.create(owner, {
+      name: 'Organization to delete',
+    });
+    const other = await organizations.create(owner, {
+      name: 'Retained organization',
+    });
+    const workspace = organization.workspaces[0];
+    await prisma.organizationMember.create({
+      data: {
+        id: 'erasure-member',
+        organizationId: organization.id,
+        userId: member,
+      },
+    });
+
+    const personal = await contentRepository.create(
+      'org-erasure-personal',
+      owner,
+      {
+        title: 'Retained private note',
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+    const shared = await workspaceContext.run(
+      {
+        id: workspace.id,
+        organizationId: organization.id,
+        userId: owner,
+      },
+      async () => {
+        const folder = await folderRepository.create(
+          owner,
+          'org-erasure-folder',
+          { name: 'Shared folder' },
+        );
+        const content = await contentRepository.create(
+          'org-erasure-note',
+          owner,
+          {
+            title: 'Shared note',
+            type: ContentType.NOTE,
+            visibility: Visibility.PRIVATE,
+            folderId: folder.id,
+          },
+        );
+        const path = `attachments/${owner}/${content.id}/org-erasure-file.txt`;
+        await attachmentRepository.createUploaded(owner, 'org-erasure-file', {
+          contentId: content.id,
+          originalFileName: 'source.txt',
+          extension: 'txt',
+          mimeType: 'text/plain',
+          size: 10,
+          path,
+          storageProvider: StorageProvider.CLOUDFLARE_R2,
+        });
+        return { content, path, folder };
+      },
+    );
+
+    await expect(
+      erasure.request(member, organization.id, organization.name, password),
+    ).rejects.toThrow('Only an owner');
+    await expect(
+      erasure.request(member, other.id, other.name, password),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      erasure.request(owner, organization.id, 'incorrect name', password),
+    ).rejects.toThrow('exact organization name');
+    await expect(
+      erasure.request(owner, organization.id, organization.name, 'wrong'),
+    ).rejects.toThrow('incorrect');
+    await expect(
+      erasure.request(owner, organization.id, organization.name, password),
+    ).resolves.toEqual({ accepted: true });
+    expect(await organizations.list(owner)).toEqual([
+      expect.objectContaining({ id: other.id }),
+    ]);
+    expect(await organizations.list(member)).toEqual([]);
+    await expect(
+      organizations.listWorkspaces(member, organization.id),
+    ).rejects.toThrow(NotFoundException);
+    expect(
+      await prisma.workspace.findUnique({ where: { id: workspace.id } }),
+    ).not.toBeNull();
+
+    const worker = new AccountErasureWorker(prisma, logger);
+    for (let batch = 0; batch < 4; batch++) {
+      await expect(worker.processNext()).resolves.toBe(true);
+    }
+    await expect(worker.processNext()).resolves.toBe(false);
+    expect(
+      await prisma.organization.findUnique({ where: { id: organization.id } }),
+    ).toBeNull();
+    expect(
+      await prisma.organization.findUnique({ where: { id: other.id } }),
+    ).not.toBeNull();
+    expect(
+      await prisma.content.findUnique({ where: { id: personal.id } }),
+    ).not.toBeNull();
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          organizationId: organization.id,
+          action: 'ORGANIZATION_DELETION_REQUESTED',
+        },
+      }),
+    ).toBe(1);
+    expect(
+      await prisma.managedObjectDeletion.count({ where: { key: shared.path } }),
+    ).toBe(1);
+    expect(
+      await prisma.searchOutboxEvent.count({
+        where: {
+          operation: 'DELETE',
+          entityId: {
+            in: [shared.content.id, shared.folder.id, 'org-erasure-file'],
+          },
+        },
+      }),
+    ).toBe(3);
+  }, 30_000);
 
   it('builds durable personal archives beyond the snapshot limit and releases only approved files', async () => {
     const owner = 'integration-user-a';

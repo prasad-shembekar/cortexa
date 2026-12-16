@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -11,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { IsString, MaxLength, MinLength } from 'class-validator';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -23,6 +25,15 @@ import { UpdateOrganizationMemberRoleDto } from './dto/update-member-role.dto';
 import { OrganizationService } from './organization.service';
 import { AuthService } from '../auth/auth.service';
 import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
+import { ConfirmPasswordDto } from '../auth/dto/account-profile.dto';
+import { OrganizationErasureService } from './organization-erasure.service';
+
+class DeleteOrganizationDto extends ConfirmPasswordDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  name!: string;
+}
 
 @ApiTags('Organizations')
 @ApiBearerAuth()
@@ -32,7 +43,24 @@ export class OrganizationController {
   constructor(
     private readonly organizations: OrganizationService,
     private readonly auth: AuthService,
+    private readonly erasure: OrganizationErasureService,
   ) {}
+
+  @Post(':organizationId/deletion')
+  @HttpCode(202)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  requestDeletion(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+    @Body() dto: DeleteOrganizationDto,
+  ) {
+    return this.erasure.request(
+      user.sub,
+      organizationId,
+      dto.name,
+      dto.currentPassword,
+    );
+  }
 
   @Post(':organizationId/ownership/:memberId')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 
 import { Building2, Check, Copy, LoaderCircle, Plus, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { activeWorkspaceId, clearActiveWorkspace } from "@/lib/api/workspace";
 
 import {
   createOrganization,
@@ -19,6 +20,7 @@ import {
   updateOrganizationMemberRole,
   removeOrganizationMember,
   transferOrganizationOwnership,
+  requestOrganizationDeletion,
   type OrganizationInvitation,
   type Organization,
   type OrganizationMember,
@@ -51,6 +53,35 @@ export default function OrganizationsPage() {
   const [transferPassword, setTransferPassword] = useState("");
 
   const selected = organizations.find((item) => item.id === selectedId);
+
+  async function handleOrganizationDeletion(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || isSaving) return;
+    const values = new FormData(event.currentTarget);
+    const confirmedName = values.get("name");
+    const password = values.get("currentPassword");
+    if (confirmedName !== selected.name || typeof password !== "string") {
+      setError("Enter the exact organization name and your current password.");
+      return;
+    }
+    setIsSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await requestOrganizationDeletion(selected.id, confirmedName, password);
+      if (selected.workspaces.some(({ id }) => id === activeWorkspaceId())) {
+        clearActiveWorkspace();
+      }
+      setOrganizations((items) => items.filter(({ id }) => id !== selected.id));
+      setSelectedId("");
+      setNotice("Organization deletion requested. Its workspaces are now unavailable.");
+      await loadOrganizations();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not request organization deletion.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   const loadOrganizations = useCallback(async () => {
     setIsLoading(true);
@@ -293,6 +324,27 @@ export default function OrganizationsPage() {
                     <input id="workspace-name" value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} minLength={2} maxLength={60} required placeholder="New workspace name" className="h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm outline-none focus:border-[var(--accent)]" />
                     <button disabled={isSaving} className="h-10 rounded-lg border border-[var(--border)] px-4 text-sm font-medium text-[var(--text-primary)] disabled:opacity-50">Add workspace</button>
                   </form>
+                )}
+                {selected.members[0]?.role === "OWNER" && (
+                  <details key={selected.id} className="mt-5 border-t border-[var(--border)] pt-4">
+                    <summary className="cursor-pointer text-sm font-medium text-[var(--danger)]">Delete organization</summary>
+                    <form className="mt-4 grid gap-3" onSubmit={(event) => void handleOrganizationDeletion(event)}>
+                      <p className="text-sm text-[var(--text-secondary)]">
+                        Members will immediately lose access. The organization and all of its workspaces will be permanently deleted.
+                      </p>
+                      <label className="text-sm">Type {selected.name} to confirm
+                        <input name="name" required maxLength={80} autoComplete="off"
+                          className="mt-1 block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2" />
+                      </label>
+                      <label className="text-sm">Password to confirm organization deletion
+                        <input name="currentPassword" type="password" required maxLength={100} autoComplete="current-password"
+                          className="mt-1 block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2" />
+                      </label>
+                      <button type="submit" disabled={isSaving} className="w-fit rounded-md border border-[var(--danger)] px-3 py-2 text-sm font-medium text-[var(--danger)] disabled:opacity-50">
+                        Permanently delete organization
+                      </button>
+                    </form>
+                  </details>
                 )}
               </section>
 

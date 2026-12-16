@@ -16,6 +16,7 @@ import { CreateInvitationDto } from './dto/create-invitation.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
 import { invitationMailToken } from './invitation-mail';
+import { lockActiveOrganization } from './organization-erasure.service';
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -153,6 +154,7 @@ export class OrganizationService {
 
     const id = randomUUID();
     return this.prisma.$transaction(async (tx) => {
+      await lockActiveOrganization(tx, organizationId);
       const workspace = await tx.workspace.create({
         data: {
           id,
@@ -255,6 +257,7 @@ export class OrganizationService {
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
     const invitation = await this.prisma.$transaction(async (tx) => {
+      await lockActiveOrganization(tx, organizationId);
       const created = await tx.organizationInvitation.create({
         data: {
           id,
@@ -338,6 +341,7 @@ export class OrganizationService {
 
     return this.prisma.$transaction(async (tx) => {
       await lockActiveAccount(tx, userId);
+      await lockActiveOrganization(tx, invitation.organizationId);
       const existingMembership = await tx.organizationMember.findUnique({
         where: {
           organizationId_userId: {

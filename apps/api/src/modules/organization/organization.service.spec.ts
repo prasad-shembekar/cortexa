@@ -26,6 +26,7 @@ type OrganizationPrismaMock = {
   };
   auditLog: { create: jest.Mock };
   $transaction: jest.Mock;
+  $queryRaw: jest.Mock;
 };
 
 type InvitationCreateData = {
@@ -60,6 +61,7 @@ describe('OrganizationService authorization', () => {
       updateMany: jest.fn(),
     },
     auditLog: { create: jest.fn() },
+    $queryRaw: jest.fn().mockResolvedValue([{ name: 'Organization' }]),
     $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
       callback(prisma as unknown),
     ),
