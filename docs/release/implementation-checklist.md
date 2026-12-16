@@ -42,8 +42,8 @@ Default dependency for this group: A tenancy and identity.
 | B-05 | Deliver preferences-aware email and push reliably. | Same migrations | Resend and standards-based encrypted Web Push workers | Bounded retries, lease isolation, deduplication, current membership and generic payloads | Simulated provider tests check format and revoked recipients. Live delivery remains pending. | Implemented; external verification pending |
 | B-06 | Complete activity feed | WorkspaceActivity migration | Paginated workspace and organization feeds for content, blocks, comments and files | Tenant and cursor checks, cross-workspace links, membership removal and hidden trashed titles | Database and browser regressions cover workspace and organization scope. Real-service acceptance is pending. | Implemented; external verification pending |
 | B-07 | Organization audit and administrative controls | AuditLog and membership models | Organization audit, invitation and membership management, transfer, deletion and audited name changes | Scoped audit list and role and workspace checks | Database and browser regressions cover controls. Real-service acceptance remains pending. | Implemented; external verification pending |
-| B-08 | Rich content, block and attachment version snapshots | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
-| B-09 | Meaningful version comparison and restoration | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
+| B-08 | Rich content, block and attachment version snapshots | ContentVersion and ContentVersionFile | Transactional snapshots capture content, editor blocks and file metadata. Scan-approved managed originals remain available until workspace erasure. | Scope checks, safe attachment projections and quarantined-file revocation | Database tests cover version capture, retention and archival export. Live object storage and scanning remain pending. | Implemented; external verification pending |
+| B-09 | Meaningful version comparison and restoration | Same models | Paginated history, on-demand differences and transactional restore through the editor | Tenant-scoped access, legacy compatibility and re-scanning against the original digest | Database and browser regressions cover comparison and restoration. Live R2 and ClamAV verification remains pending. | Implemented; external verification pending |
 | B-10 | Bulk content operations | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-11 | Content relationships and backlinks | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
 | B-12 | Import and export workflows | — | Content and organization modules | Verify where applicable | — | Incomplete implementation |
@@ -430,7 +430,7 @@ Default dependency for this group: Matching main workstream.
 | M-19 | Attachments and document management | — | — | Verify where applicable | — | Incomplete implementation |
 | M-20 | Search, filtering, sorting and pagination | — | — | Verify where applicable | — | Incomplete implementation |
 | M-21 | Trash, restoration and permanent deletion | — | — | Verify where applicable | — | Incomplete implementation |
-| M-22 | Version comparison and visual diffs | — | — | Verify where applicable | — | Incomplete implementation |
+| M-22 | Version comparison and visual diffs | B-08 and B-09 | Shared history and before/after comparison | See B-09 | Reuse comparison and restore tests. Live verification remains pending. | Implemented; external verification pending |
 | M-23 | Richer block and attachment snapshots | — | — | Verify where applicable | — | Incomplete implementation |
 | M-24 | Import and export | — | — | Verify where applicable | — | Incomplete implementation |
 | M-25 | Universal capture and browser-extension workflows where required by the roadmap | — | — | Verify where applicable | — | Incomplete implementation |
@@ -444,7 +444,7 @@ Default dependency for this group: Matching main workstream.
 | M-33 | Content activity history | — | — | Verify where applicable | — | Incomplete implementation |
 | M-34 | Organization activity feed | B-06 | Shared workspace and organization activity | See B-06 | Reuse B-06 evidence. Live verification remains pending. | Implemented; external verification pending |
 | M-35 | Organization audit viewer | B-07 | Shared organization audit | See B-07 | Reuse scoped audit coverage. Live verification remains pending. | Implemented; external verification pending |
-| M-36 | Version comparison | — | — | Verify where applicable | — | Incomplete implementation |
+| M-36 | Version comparison | B-09 | Shared comparison view | See B-09 | Reuse B-09 evidence. Live verification remains pending. | Implemented; external verification pending |
 | M-37 | Author-specific comment editing and deletion | — | — | Verify where applicable | — | Incomplete implementation |
 | M-38 | Organization administration and collaboration controls | — | — | Verify where applicable | — | Incomplete implementation |
 | M-39 | Secure file upload and validation | — | — | Verify where applicable | — | Incomplete implementation |
@@ -730,7 +730,7 @@ Default dependency for this group: Matching roadmap workstream.
 | P-01 | Full live cross-tenant browser journey across two authenticated users and production-equivalent services | — | — | Verify where applicable | — | Incomplete implementation |
 | P-02 | Live invitation delivery verification with a verified sending domain | — | — | Verify where applicable | — | Incomplete implementation |
 | P-03 | Mention autocomplete, mention delivery, and workspace-aware notification links | — | — | Verify where applicable | — | Incomplete implementation |
-| P-04 | Richer block and attachment snapshots and restoration | — | — | Verify where applicable | — | Incomplete implementation |
+| P-04 | Richer block and attachment snapshots and restoration | B-08 and B-09 | Shared version service and history UI | See B-08 and B-09 | Reuse their database and browser evidence. Live R2 and scanner verification remains pending. | Implemented; external verification pending |
 | P-05 | Activity feed and organization audit viewer | B-06 and B-07 | Shared activity and audit views | See B-06 and B-07 | Reuse their evidence. Live verification remains pending. | Implemented; external verification pending |
 | P-06 | Production OCR provider integration and operational quotas | — | — | Verify where applicable | — | Incomplete implementation |
 | P-07 | Thumbnail and preview generation workers | — | — | Verify where applicable | — | Incomplete implementation |

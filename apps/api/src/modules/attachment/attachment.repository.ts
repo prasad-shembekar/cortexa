@@ -17,8 +17,12 @@ import { lockActiveAccount } from '../auth/active-account-lock';
 
 import { CreateAttachmentDto } from './dto/create-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
-import { isManagedObject } from './managed-object';
 import { recordWorkspaceActivity } from '../content/workspace-activity';
+import { scheduleUnreferencedObject } from '../content/version-files';
+import {
+  captureContentVersion,
+  lockVersionedContent,
+} from '../content/content-snapshot';
 
 interface CreateUploadedAttachmentInput {
   contentId: string;
@@ -50,18 +54,12 @@ export class AttachmentRepository extends BaseRepository {
   ): Promise<Attachment> {
     return this.prisma.$transaction(async (transaction) => {
       await lockActiveAccount(transaction, userId);
-      const content = await transaction.content.findFirst({
-        where: {
-          id: dto.contentId,
-          ...workspaceScope(userId),
-          deletedAt: null,
-        },
-        select: { id: true, userId: true, workspaceId: true },
-      });
-      const owner = this.throwIfNotFound(
-        content,
-        `Content '${dto.contentId}' not found`,
+      const owner = await lockVersionedContent(
+        transaction,
+        userId,
+        dto.contentId,
       );
+      await captureContentVersion(transaction, owner, userId);
 
       const attachment = await transaction.attachment.create({
         data: {
@@ -115,18 +113,12 @@ export class AttachmentRepository extends BaseRepository {
           throw new ConflictException('The upload expired. Please try again.');
         }
       }
-      const content = await transaction.content.findFirst({
-        where: {
-          id: input.contentId,
-          ...workspaceScope(userId),
-          deletedAt: null,
-        },
-        select: { id: true, userId: true, workspaceId: true },
-      });
-      const owner = this.throwIfNotFound(
-        content,
-        `Content '${input.contentId}' not found`,
+      const owner = await lockVersionedContent(
+        transaction,
+        userId,
+        input.contentId,
       );
+      await captureContentVersion(transaction, owner, userId);
 
       const attachment = await transaction.attachment.create({
         data: {
@@ -348,12 +340,18 @@ export class AttachmentRepository extends BaseRepository {
     return this.prisma.$transaction(async (transaction) => {
       const existing = await transaction.attachment.findFirst({
         where: { id, content: { ...workspaceScope(userId), deletedAt: null } },
-        select: { content: { select: { userId: true } } },
+        select: { contentId: true },
       });
-      const owner = this.throwIfNotFound(
+      const scoped = this.throwIfNotFound(
         existing,
         `Attachment '${id}' not found`,
       );
+      const owner = await lockVersionedContent(
+        transaction,
+        userId,
+        scoped.contentId,
+      );
+      await captureContentVersion(transaction, owner, userId);
 
       const attachment = await transaction.attachment.update({
         where: { id },
@@ -368,7 +366,7 @@ export class AttachmentRepository extends BaseRepository {
               : (dto.metadata as Prisma.InputJsonValue),
         },
       });
-      await this.enqueue(transaction, id, owner.content.userId);
+      await this.enqueue(transaction, id, owner.userId);
       return attachment;
     });
   }
@@ -388,26 +386,28 @@ export class AttachmentRepository extends BaseRepository {
           content: { select: { id: true, workspaceId: true, userId: true } },
         },
       });
-      const owner = this.throwIfNotFound(
+      const scoped = this.throwIfNotFound(
         existing,
         `Attachment '${id}' not found`,
       );
+      const owner = await lockVersionedContent(
+        transaction,
+        userId,
+        scoped.content.id,
+      );
+      await captureContentVersion(transaction, owner, userId);
 
       const attachment = await transaction.attachment.delete({ where });
-      if (isManagedObject(attachment)) {
-        await transaction.managedObjectDeletion.create({
-          data: { key: attachment.path },
-        });
-      }
+      await scheduleUnreferencedObject(transaction, attachment);
       await this.enqueue(
         transaction,
         id,
-        owner.content.userId,
+        owner.userId,
         SearchOutboxOperation.DELETE,
       );
       await recordWorkspaceActivity(
         transaction,
-        owner.content,
+        owner,
         userId,
         'ATTACHMENT_REMOVED',
       );

@@ -1,6 +1,11 @@
 import { StorageProvider, type Attachment } from '@prisma/client';
 
-export function isManagedObject(attachment: Attachment): boolean {
+export function isManagedObject(
+  attachment: Pick<
+    Attachment,
+    'storageProvider' | 'path' | 'extension' | 'contentId' | 'id'
+  >,
+): boolean {
   const [prefix, uploader, content, file, extra] = attachment.path.split('/');
   const extension = attachment.extension ? `.${attachment.extension}` : '';
   return (

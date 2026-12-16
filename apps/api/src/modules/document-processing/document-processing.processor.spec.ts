@@ -61,6 +61,9 @@ describe('DocumentProcessingProcessor', () => {
   const embeddingOutboxCreateMany = jest.fn();
   const transactionAttachmentUpdate = jest.fn();
   const transactionAttachmentUpdateMany = jest.fn();
+  const versionFilesUpdate = jest.fn();
+  const archiveDelete = jest.fn();
+  const archiveCleanup = jest.fn();
   const scan = jest.fn();
   const prisma = {
     attachment: {
@@ -100,6 +103,19 @@ describe('DocumentProcessingProcessor', () => {
     transactionMock.mockImplementation(
       (callback: (tx: unknown) => Promise<unknown>) =>
         callback({
+          $queryRaw: jest.fn((query: TemplateStringsArray) =>
+            query.join('').includes('"PersonalArchive"')
+              ? [{ objectKey: 'personal-archives/test.tar.gz' }]
+              : [],
+          ),
+          content: {
+            findUnique: jest
+              .fn()
+              .mockResolvedValue({ workspace: { ownerUserId: 'user-1' } }),
+          },
+          contentVersionFile: { updateMany: versionFilesUpdate },
+          personalArchive: { deleteMany: archiveDelete },
+          managedObjectDeletion: { upsert: archiveCleanup },
           documentChunk: {
             deleteMany: chunkDeleteMany,
             createMany: chunkCreateMany,
@@ -237,6 +253,20 @@ describe('DocumentProcessingProcessor', () => {
     await expect(processor.process(createJob())).resolves.toBeUndefined();
     expect(extractorExtract).not.toHaveBeenCalled();
     expect(embeddingOutboxCreateMany).not.toHaveBeenCalled();
+    expect(versionFilesUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          storageKey: 'attachments/user-1/content-1/attachment-1.txt',
+          quarantinedAt: null,
+        },
+      }),
+    );
+    const calls = versionFilesUpdate.mock.calls as [
+      { data: { quarantinedAt: Date } },
+    ][];
+    expect(calls[0][0].data.quarantinedAt).toBeInstanceOf(Date);
+    expect(archiveDelete).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+    expect(archiveCleanup).toHaveBeenCalledTimes(1);
     expect(transactionAttachmentUpdateMany).toHaveBeenCalledWith({
       where: { id: 'attachment-1', scanState: { not: 'QUARANTINED' } },
       data: {

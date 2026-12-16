@@ -7,6 +7,7 @@ import { activeWorkspaceId } from "@/lib/api/workspace";
 
 import {
   createContentComment,
+  compareContentVersion,
   editContentComment,
   deleteContentComment,
   getContentComments,
@@ -16,6 +17,7 @@ import {
   type ContentComment,
   type ContentVersion,
   type MentionCandidate,
+  type VersionItemComparison,
 } from "@/lib/api/content-history";
 
 interface ContentHistoryPanelProps {
@@ -32,10 +34,31 @@ const versionFields = {
   folderId: "Folder reference",
 } as const;
 
+function VersionChanges({ title, comparison }: { title: string; comparison: VersionItemComparison | null }) {
+  if (!comparison) return null;
+  return (
+    <section className="mt-3 space-y-2">
+      <h3 className="font-medium">{title}</h3>
+      {!comparison.total && <p>No changes.</p>}
+      {comparison.changes.map((change) => (
+        <div key={change.id} className="space-y-1 rounded border border-[var(--border)] p-2 break-words">
+          <p><span className="font-medium">Then </span>{change.before ?? "Absent"}</p>
+          <p><span className="font-medium">Now </span>{change.current ?? "Absent"}</p>
+        </div>
+      ))}
+      {comparison.total > comparison.changes.length &&
+        <p>{comparison.total - comparison.changes.length} additional changes.</p>}
+    </section>
+  );
+}
+
 export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: ContentHistoryPanelProps) {
   const { user } = useAuth();
   const [comments, setComments] = useState<ContentComment[]>([]);
   const [versions, setVersions] = useState<ContentVersion[]>([]);
+  const [hasOlderVersions, setHasOlderVersions] = useState(false);
+  const [loadingOlderVersions, setLoadingOlderVersions] = useState(false);
+  const [comparisons, setComparisons] = useState<Record<string, Awaited<ReturnType<typeof compareContentVersion>> | "loading" | "failed">>({});
   const [comment, setComment] = useState("");
   const [replyTo, setReplyTo] = useState<ContentComment | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -58,6 +81,8 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
       ]);
       setComments(commentItems);
       setVersions(versionItems);
+      setHasOlderVersions(versionItems.length === 25);
+      setComparisons({});
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load content history.");
     } finally {
@@ -68,6 +93,32 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function olderVersions() {
+    if (loadingOlderVersions || !versions.length) return;
+    setLoadingOlderVersions(true);
+    setError("");
+    try {
+      const older = await getContentVersions(contentId, versions[versions.length - 1].versionNumber);
+      setVersions((current) => [...current, ...older]);
+      setHasOlderVersions(older.length === 25);
+    } catch {
+      setError("Unable to load older versions.");
+    } finally {
+      setLoadingOlderVersions(false);
+    }
+  }
+
+  async function loadComparison(version: ContentVersion) {
+    if (version.snapshot.format !== 2 || (comparisons[version.id] && comparisons[version.id] !== "failed")) return;
+    setComparisons((current) => ({ ...current, [version.id]: "loading" }));
+    try {
+      const comparison = await compareContentVersion(contentId, version.id);
+      setComparisons((current) => ({ ...current, [version.id]: comparison }));
+    } catch {
+      setComparisons((current) => ({ ...current, [version.id]: "failed" }));
+    }
+  }
 
   const mentionQuery = editingId || mentions.length >= 10
     ? undefined
@@ -167,7 +218,8 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
   }
 
   async function restore(version: ContentVersion) {
-    if (restoringId || !window.confirm(`Restore the information details from version ${version.versionNumber}?`)) return;
+    const scope = version.snapshot.format === 2 ? "details, editor blocks, and retained attachments" : "details";
+    if (restoringId || !window.confirm(`Restore the information ${scope} from version ${version.versionNumber}?`)) return;
     setRestoringId(version.id);
     setError("");
     try {
@@ -263,14 +315,18 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
         </div>
         {isLoading ? <p className="text-xs text-[var(--text-muted)]">Loading versions…</p> : versions.length === 0 ? <p className="py-4 text-xs text-[var(--text-muted)]">A snapshot is created before each content update.</p> : (
           <div className="divide-y divide-[var(--border)]">
-            {versions.map((version) => (
+            {versions.map((version) => {
+              const comparison = comparisons[version.id];
+              return (
               <div key={version.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-[var(--text-primary)]">Version {version.versionNumber}</p>
                   <p className="mt-1 text-[10px] text-[var(--text-muted)]">{version.createdBy.displayName} · {new Date(version.createdAt).toLocaleString()}</p>
                   <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">{version.snapshot.title ?? "Previous version"}</p>
-                  <details className="mt-2 text-xs">
-                    <summary className="cursor-pointer underline">Compare with current details</summary>
+                  <details className="mt-2 text-xs" onToggle={(event) => {
+                    if (event.currentTarget.open) void loadComparison(version);
+                  }}>
+                    <summary className="cursor-pointer underline">Compare with current version</summary>
                     <dl className="mt-2 space-y-2">
                       {(Object.keys(versionFields) as (keyof typeof versionFields)[])
                         .filter((key) => (version.snapshot[key] ?? null) !== (currentSnapshot[key] ?? null))
@@ -284,14 +340,27 @@ export function ContentHistoryPanel({ contentId, currentSnapshot, onRestored }: 
                     </dl>
                     {(Object.keys(versionFields) as (keyof typeof versionFields)[])
                       .every((key) => (version.snapshot[key] ?? null) === (currentSnapshot[key] ?? null)) && <p>No changes in these fields.</p>}
+                    {comparison === "loading" && <p role="status">Loading version changes…</p>}
+                    {comparison === "failed" && <button type="button" className="underline" onClick={() => void loadComparison(version)}>Retry loading changes</button>}
+                    {typeof comparison === "object" && (
+                      <>
+                        <VersionChanges title="Editor blocks" comparison={comparison.blocks} />
+                        <VersionChanges title="Attachments" comparison={comparison.attachments} />
+                      </>
+                    )}
                   </details>
                 </div>
                 <button type="button" onClick={() => void restore(version)} disabled={restoringId !== ""} className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-2 text-[10px] text-[var(--text-secondary)] disabled:opacity-50">
                   {restoringId === version.id ? <LoaderCircle size={12} className="animate-spin" /> : <RotateCcw size={12} />} Restore
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
+        )}
+        {hasOlderVersions && (
+          <button type="button" onClick={() => void olderVersions()} disabled={loadingOlderVersions}
+            className="mt-3 rounded-md border border-[var(--border)] px-3 py-2 text-xs disabled:opacity-50">Load older versions</button>
         )}
       </div>
       {error && <p role="alert" className="text-xs text-[var(--danger)] lg:col-span-2">{error}</p>}

@@ -157,6 +157,28 @@ export class AccountErasureWorker implements OnModuleInit, OnModuleDestroy {
       return true;
     }
 
+    const retainedFiles = await tx.contentVersionFile.findMany({
+      where: { version: { content: { workspace } } },
+      orderBy: [{ versionId: 'asc' }, { attachmentId: 'asc' }],
+      take: BATCH_SIZE,
+      select: { versionId: true, attachmentId: true, storageKey: true },
+    });
+    if (retainedFiles.length) {
+      await tx.managedObjectDeletion.createMany({
+        data: retainedFiles.map(({ storageKey }) => ({ key: storageKey })),
+        skipDuplicates: true,
+      });
+      await tx.contentVersionFile.deleteMany({
+        where: {
+          OR: retainedFiles.map(({ versionId, attachmentId }) => ({
+            versionId,
+            attachmentId,
+          })),
+        },
+      });
+      return true;
+    }
+
     const contents = await tx.content.findMany({
       where: { workspace },
       orderBy: { id: 'asc' },

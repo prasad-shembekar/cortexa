@@ -10,6 +10,10 @@ import { MoveBlockDto } from './dto/move-block.dto';
 import { ReorderBlockDto } from './dto/reorder-block.dto';
 import { UpdateBlockDto } from './dto/update-block.dto';
 import { recordWorkspaceActivity } from '../content/workspace-activity';
+import {
+  captureContentVersion,
+  lockVersionedContent,
+} from '../content/content-snapshot';
 
 @Injectable()
 export class BlockRepository extends BaseRepository {
@@ -333,13 +337,8 @@ export class BlockRepository extends BaseRepository {
     operation: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
-      const content = this.throwIfNotFound(
-        await tx.content.findFirst({
-          where: { id: contentId, ...workspaceScope(userId), deletedAt: null },
-          select: { id: true, workspaceId: true },
-        }),
-        'Content not found',
-      );
+      const content = await lockVersionedContent(tx, userId, contentId);
+      await captureContentVersion(tx, content, userId);
       const result = await operation(tx);
       await recordWorkspaceActivity(tx, content, userId, 'CONTENT_EDITED');
       return result;

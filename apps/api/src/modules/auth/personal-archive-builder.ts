@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, StorageProvider } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
@@ -87,6 +87,30 @@ export class PersonalArchiveBuilder {
             `${JSON.stringify({ id, archivePath: null })}\n`,
           );
         }
+      }
+      for await (const historical of this.historicalFiles(
+        userId,
+        workspaceId,
+        signal,
+      )) {
+        const { id, path, size, digest, name, extension, contentId } =
+          historical;
+        const file = isManagedObject({
+          id,
+          path,
+          contentId,
+          extension,
+          storageProvider: StorageProvider.CLOUDFLARE_R2,
+        })
+          ? await this.verifiedBytes(path, size, digest, signal)
+          : null;
+        const archivePath = file
+          ? `files/${createHash('sha256').update(id).digest('hex')}`
+          : null;
+        if (file && archivePath) yield* archiveFile(archivePath, file);
+        await manifest.writeFile(
+          `${JSON.stringify({ id, archivePath, originalFileName: name, versionOnly: true })}\n`,
+        );
       }
     } finally {
       await manifest.close();
@@ -184,13 +208,63 @@ export class PersonalArchiveBuilder {
       },
     });
     if (!attachment || !isManagedObject(attachment)) return null;
-    const { body, length } = await this.storage.downloadStream(
+    const bytes = await this.verifiedBytes(
       attachment.path,
+      attachment.size,
+      attachment.scanDigest,
       signal,
     );
+    return bytes ? { bytes, name: attachment.originalFileName } : null;
+  }
+
+  private async *historicalFiles(
+    userId: string,
+    workspaceId: string,
+    signal: AbortSignal,
+  ) {
+    let cursor = '';
+    for (;;) {
+      signal.throwIfAborted();
+      const rows = await this.prisma.$queryRaw<
+        {
+          id: string;
+          path: string;
+          name: string;
+          size: number;
+          digest: string;
+          extension: string;
+          contentId: string;
+        }[]
+      >`
+        SELECT DISTINCT ON (file."attachmentId") file."attachmentId" AS id,
+          file."storageKey" AS path, file."fileName" AS name, file."size", file."digest",
+          file."extension", content."id" AS "contentId"
+        FROM "ContentVersionFile" AS file
+        JOIN "ContentVersion" AS version ON version."id" = file."versionId"
+        JOIN "Content" AS content ON content."id" = version."contentId"
+        WHERE content."workspaceId" = ${workspaceId} AND content."userId" = ${userId}
+          AND file."attachmentId" > ${cursor} AND file."quarantinedAt" IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM "Attachment" WHERE "id" = file."attachmentId"
+          )
+        ORDER BY file."attachmentId", version."versionNumber" DESC
+        LIMIT ${PAGE_SIZE}
+      `;
+      yield* rows;
+      if (rows.length < PAGE_SIZE) return;
+      cursor = rows[rows.length - 1].id;
+    }
+  }
+
+  private async verifiedBytes(
+    path: string,
+    size: number,
+    digest: string | null,
+    signal: AbortSignal,
+  ) {
+    const { body, length } = await this.storage.downloadStream(path, signal);
     try {
-      if (length !== attachment.size || length > MAX_ATTACHMENT_BYTES)
-        return null;
+      if (length !== size || length > MAX_ATTACHMENT_BYTES) return null;
       const chunks: Buffer[] = [];
       let received = 0;
       const hash = createHash('sha256');
@@ -200,12 +274,8 @@ export class PersonalArchiveBuilder {
         chunks.push(chunk);
         hash.update(chunk);
       }
-      if (received !== length || hash.digest('hex') !== attachment.scanDigest)
-        return null;
-      return {
-        bytes: Buffer.concat(chunks, received),
-        name: attachment.originalFileName,
-      };
+      if (received !== length || hash.digest('hex') !== digest) return null;
+      return Buffer.concat(chunks, received);
     } finally {
       body.destroy();
     }

@@ -825,6 +825,130 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     expect(older.nextCursor).toBeNull();
   });
 
+  it('compares and restores rich document versions while preserving legacy metadata-only restores', async () => {
+    const owner = 'integration-user-a';
+    const content = await contentRepository.create('version-source', owner, {
+      title: 'Version source',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+    });
+    await blockRepository.create(owner, 'version-parent', {
+      contentId: content.id,
+      type: BlockType.PARAGRAPH,
+      sortOrder: 0,
+      data: { text: 'Parent' },
+    });
+    await blockRepository.create(owner, 'version-child', {
+      contentId: content.id,
+      parentBlockId: 'version-parent',
+      type: BlockType.PARAGRAPH,
+      sortOrder: 1,
+      data: { text: 'First draft' },
+    });
+    const originalPath = `attachments/${owner}/${content.id}/version-attachment.txt`;
+    await attachmentRepository.createUploaded(owner, 'version-attachment', {
+      contentId: content.id,
+      storageProvider: StorageProvider.CLOUDFLARE_R2,
+      originalFileName: 'Draft outline.txt',
+      extension: 'txt',
+      path: originalPath,
+      mimeType: 'text/plain',
+      size: 20,
+    });
+    const digest = 'a'.repeat(64);
+    await prisma.attachment.update({
+      where: { id: 'version-attachment' },
+      data: { scanState: 'CLEAN', scanDigest: digest },
+    });
+    await blockRepository.update(owner, 'version-child', {
+      data: { text: 'Revised draft' },
+    });
+    const history = new ContentHistoryService(prisma, contentRepository);
+    const [saved] = await history.listVersions(
+      owner,
+      content.id,
+      undefined,
+      true,
+    );
+    expect(saved.snapshot).toMatchObject({
+      title: 'Version source',
+      format: 2,
+    });
+    expect(saved.snapshot).not.toHaveProperty('blocks');
+    await expect(
+      history.compareVersion('integration-user-b', content.id, saved.id),
+    ).rejects.toThrow(NotFoundException);
+    const comparison = await history.compareVersion(
+      owner,
+      content.id,
+      saved.id,
+    );
+    expect(comparison.blocks).toMatchObject({
+      total: 1,
+      changes: [
+        {
+          id: 'version-child',
+        },
+      ],
+    });
+    expect(comparison.blocks?.changes[0].before).toContain('First draft');
+    expect(comparison.blocks?.changes[0].current).toContain('Revised draft');
+    expect(comparison.attachments?.total).toBe(0);
+    await attachmentRepository.delete(owner, 'version-attachment');
+    expect(
+      await prisma.managedObjectDeletion.count({
+        where: { key: originalPath },
+      }),
+    ).toBe(0);
+    expect(
+      (await history.compareVersion(owner, content.id, saved.id)).attachments
+        ?.total,
+    ).toBe(1);
+    await history.restoreVersion(owner, content.id, saved.id);
+    expect(
+      await prisma.attachment.findUnique({
+        where: { id: 'version-attachment' },
+      }),
+    ).toMatchObject({
+      path: originalPath,
+      scanState: 'PENDING',
+      scanDigest: null,
+      restoredDigest: digest,
+    });
+    expect(
+      await prisma.documentProcessingOutboxEvent.count({
+        where: { attachmentId: 'version-attachment' },
+      }),
+    ).toBe(1);
+    const restored = await blockRepository.findByIdForUser(
+      owner,
+      'version-child',
+    );
+    expect(restored).toMatchObject({
+      parentBlockId: 'version-parent',
+      data: { text: 'First draft' },
+    });
+    const legacy = await prisma.contentVersion.create({
+      data: {
+        id: 'version-legacy-fixture',
+        contentId: content.id,
+        versionNumber: 999,
+        createdById: owner,
+        snapshot: {
+          title: 'Legacy title',
+          type: ContentType.NOTE,
+          visibility: Visibility.PRIVATE,
+        },
+      },
+    });
+    await expect(
+      history.restoreVersion(owner, content.id, legacy.id),
+    ).resolves.toMatchObject({ title: 'Legacy title' });
+    await expect(
+      blockRepository.findByIdForUser(owner, 'version-child'),
+    ).resolves.toMatchObject({ data: { text: 'First draft' } });
+  });
+
   it('supports owner-scoped trash, restore, and search re-indexing for content and folders', async () => {
     const content = await contentRepository.create(
       'integration-content-trash',
@@ -1161,6 +1285,14 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         expiresAt: new Date(Date.now() + 60_000),
       },
     });
+    await prisma.attachment.update({
+      where: { id },
+      data: { scanState: 'CLEAN', scanDigest: 'b'.repeat(64) },
+    });
+    await attachmentRepository.delete(owner, id);
+    expect(
+      await prisma.managedObjectDeletion.count({ where: { key: path } }),
+    ).toBe(0);
     const archiveKey = 'personal-archives/account-erasure-fixture.tar.gz';
     const expiresAt = new Date(Date.now() + 24 * 60 * 60_000);
     await prisma.personalArchive.create({
@@ -1426,6 +1558,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       'archive-approved',
       'archive-pending',
       'archive-replaced',
+      'archive-history',
     ]) {
       const path = `attachments/${owner}/${content.id}/${id}.txt`;
       await attachmentRepository.createUploaded(owner, id, {
@@ -1444,12 +1577,14 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         });
       }
     }
+    await attachmentRepository.delete(owner, 'archive-history');
 
     const storage = {
       downloadStream: jest.fn((key: string) =>
         Promise.resolve({
           body: Readable.from([
-            key.endsWith('archive-approved.txt')
+            key.endsWith('archive-approved.txt') ||
+            key.endsWith('archive-history.txt')
               ? files
               : Buffer.alloc(files.length),
           ]),
@@ -1488,7 +1623,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(archives.issueTicket(other, 'absent')).rejects.toThrow(
       NotFoundException,
     );
-    expect(storage.downloadStream).toHaveBeenCalledTimes(2);
+    expect(storage.downloadStream).toHaveBeenCalledTimes(3);
     expect(storage.uploadStream).toHaveBeenCalledTimes(1);
 
     const entries = new Map<string, Buffer>();
@@ -1514,7 +1649,11 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     expect(entries.get(archivePath)).toEqual(files);
     expect(manifest).toContain('"id":"archive-pending","archivePath":null');
     expect(manifest).toContain('"id":"archive-replaced","archivePath":null');
-    expect(entries.size).toBe(3);
+    const retainedPath =
+      'files/' + createHash('sha256').update('archive-history').digest('hex');
+    expect(entries.get(retainedPath)).toEqual(files);
+    expect(manifest).toContain('"versionOnly":true');
+    expect(entries.size).toBe(4);
 
     const session = await prisma.authSession.create({
       data: {

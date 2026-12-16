@@ -74,6 +74,7 @@ try {
   let organizationDeleted = false;
   let pushEnabled = false;
   let disposableWorkspaceName = 'Disposable workspace';
+  let versionRestored = false;
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
@@ -103,6 +104,29 @@ try {
         workspace: organization ? { id: 'sibling-workspace', name: 'Sibling workspace' }
           : { id: 'team-workspace', name: 'Research' },
       }], nextCursor: older ? null : 'older' };
+    }
+    if (path === '/v1/content/version-fixture') {
+      data = {
+        id: 'version-fixture', title: versionRestored ? 'Restored version fixture' : 'Version comparison fixture',
+        description: 'Version fixture', type: 'NOTE', visibility: 'PRIVATE', favorite: false,
+        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      };
+    }
+    if (path === '/v1/content/version-fixture/versions') {
+      data = [{
+        id: 'browser-revision', versionNumber: 1, createdAt: new Date().toISOString(),
+        createdBy: { id: 'member', displayName: 'Member' },
+        snapshot: { title: 'Restored version fixture', format: 2 },
+      }];
+    }
+    if (path === '/v1/content/version-fixture/versions/browser-revision/comparison') {
+      data = {
+        blocks: { total: 1, changes: [{ id: 'sample-block', before: 'Earlier draft text', current: 'Current draft text' }] },
+        attachments: { total: 0, changes: [] },
+      };
+    }
+    if (path === '/v1/content/version-fixture/versions/browser-revision/restore' && route.request().method() === 'POST') {
+      versionRestored = true;
     }
     if (path === '/v1/auth/export/archive') {
       if (route.request().method() === 'POST') {
@@ -237,6 +261,14 @@ try {
   await page.getByRole('button', { name: 'Activity document' }).waitFor();
   await page.getByText('Sibling workspace', { exact: true }).waitFor();
   await Promise.all([contentRequest(''), workspace.selectOption('')]);
+
+  await page.goto(`${baseUrl}/information/version-fixture`);
+  await page.getByRole('heading', { name: 'Version history' }).waitFor();
+  await page.getByText('Compare with current version', { exact: true }).click();
+  await page.getByText('Earlier draft text', { exact: false }).waitFor();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await page.getByRole('heading', { name: 'Restored version fixture' }).waitFor();
 
   await page.goto(`${baseUrl}/settings/security`);
   await page.getByRole('heading', { name: 'Session security' }).waitFor();

@@ -3,7 +3,6 @@ import {
   workspaceSelection,
 } from '../../common/workspace/workspace-context';
 import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import {
   Content,
   Prisma,
@@ -16,6 +15,11 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { BaseRepository } from '../../common/database/base.repository';
 import { appendSearchOutboxEvent } from '../search-outbox/search-outbox.writer';
 import { recordWorkspaceActivity } from './workspace-activity';
+import {
+  captureContentVersion,
+  lockVersionedContent,
+} from './content-snapshot';
+import { restoreVersionFiles } from './version-files';
 
 import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
@@ -152,54 +156,47 @@ export class ContentRepository extends BaseRepository {
     userId: string,
     id: string,
     dto: UpdateContentDto,
+    version?: {
+      id: string;
+      blocks?: Prisma.ContentBlockCreateManyInput[];
+      files?: Map<string, string>;
+    },
   ): Promise<Content> {
     return this.prisma.$transaction(
       async (transaction) => {
-        const previous = await transaction.content.findFirst({
-          where: {
-            id,
-            ...workspaceScope(userId),
-            deletedAt: null,
-          },
-        });
-        const existing = this.throwIfNotFound(
-          previous,
-          `Content '${id}' not found`,
-        );
+        const existing = await lockVersionedContent(transaction, userId, id);
 
-        const versionNumber =
-          (await transaction.contentVersion.count({
-            where: { contentId: id },
-          })) + 1;
-        await transaction.contentVersion.create({
-          data: {
-            id: randomUUID(),
-            contentId: id,
-            versionNumber,
-            createdById: userId,
-            snapshot: {
-              title: existing.title,
-              description: existing.description,
-              type: existing.type,
-              visibility: existing.visibility,
-              folderId: existing.folderId,
-            },
-          },
-        });
-
-        if (dto.folderId) {
+        let folderId = dto.folderId;
+        if (folderId) {
           const folder = await transaction.folder.findFirst({
             where: {
-              id: dto.folderId,
+              id: folderId,
               ...workspaceScope(userId),
               workspaceId: existing.workspaceId,
               deletedAt: null,
             },
             select: { id: true },
           });
-          this.throwIfNotFound(folder, `Folder '${dto.folderId}' not found`);
+          if (!folder && version) folderId = null;
+          else this.throwIfNotFound(folder, `Folder '${folderId}' not found`);
         }
 
+        await captureContentVersion(transaction, existing, userId);
+        if (version?.blocks) {
+          await transaction.contentBlock.deleteMany({
+            where: { contentId: id },
+          });
+          if (version.blocks.length)
+            await transaction.contentBlock.createMany({ data: version.blocks });
+        }
+        if (version?.files) {
+          await restoreVersionFiles(
+            transaction,
+            existing,
+            version.id,
+            version.files,
+          );
+        }
         const content = await transaction.content.update({
           where: { id },
           data: {
@@ -207,7 +204,7 @@ export class ContentRepository extends BaseRepository {
             description: dto.description,
             type: dto.type,
             visibility: dto.visibility,
-            folderId: dto.folderId,
+            folderId,
           },
         });
         await this.enqueue(transaction, id, userId);

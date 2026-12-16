@@ -10,6 +10,7 @@ import { QUEUE } from '../../common/queue/queue.constants';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { isManagedObject } from '../attachment/managed-object';
+import { revokePersonalArchive } from '../auth/personal-archive-retention';
 import { ClamAvScanner } from './clamav-scanner';
 
 import { DocumentChunker } from './document-chunker';
@@ -79,13 +80,18 @@ export class DocumentProcessingProcessor extends WorkerHost {
         );
       }
       const checksum = createHash('sha256').update(file).digest('hex');
-      if (attachment.checksum && checksum !== attachment.checksum) {
+      const expectedDigest = attachment.restoredDigest ?? attachment.checksum;
+      if (expectedDigest && checksum !== expectedDigest) {
         throw new BadRequestException(
           'Stored object checksum does not match the uploaded attachment metadata.',
         );
       }
       const scanState = await this.scanner.scan(file);
       await this.prisma.$transaction(async (tx) => {
+        const quarantined = scanState === 'QUARANTINED';
+        if (quarantined) {
+          await tx.$queryRaw`SELECT "id" FROM "Content" WHERE "id" = ${attachment.contentId} FOR UPDATE`;
+        }
         const updated = await tx.attachment.updateMany({
           where: { id: attachmentId, scanState: { not: 'QUARANTINED' } },
           data: {
@@ -103,6 +109,19 @@ export class DocumentProcessingProcessor extends WorkerHost {
         });
         if (updated.count !== 1)
           throw new BadRequestException('The attachment is quarantined.');
+        if (quarantined) {
+          await tx.contentVersionFile.updateMany({
+            where: { storageKey: attachment.path, quarantinedAt: null },
+            data: { quarantinedAt: new Date() },
+          });
+          const content = await tx.content.findUnique({
+            where: { id: attachment.contentId },
+            select: { workspace: { select: { ownerUserId: true } } },
+          });
+          if (content?.workspace.ownerUserId) {
+            await revokePersonalArchive(tx, content.workspace.ownerUserId);
+          }
+        }
         await tx.documentChunk.deleteMany({ where: { attachmentId } });
       });
       if (scanState === 'QUARANTINED') {

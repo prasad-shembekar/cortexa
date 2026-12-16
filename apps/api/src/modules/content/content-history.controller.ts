@@ -84,8 +84,24 @@ export class ContentHistoryController {
   listVersions(
     @CurrentUser() user: JwtPayload,
     @Param('contentId') contentId: string,
+    @Query('before') before?: string,
+    @Query('compact') compact?: string,
   ) {
-    return this.history.listVersions(user.sub, contentId);
+    return this.history.listVersions(
+      user.sub,
+      contentId,
+      before,
+      compact === 'true',
+    );
+  }
+
+  @Get('versions/:versionId/comparison')
+  compareVersion(
+    @CurrentUser() user: JwtPayload,
+    @Param('contentId') contentId: string,
+    @Param('versionId') versionId: string,
+  ) {
+    return this.history.compareVersion(user.sub, contentId, versionId);
   }
 
   @Post('versions/:versionId/restore')

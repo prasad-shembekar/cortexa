@@ -8,13 +8,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { ContentType, Visibility } from '@prisma/client';
+import { ContentType, Prisma, Visibility } from '@prisma/client';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { ContentRepository } from './content.repository';
 import { recordWorkspaceActivity } from './workspace-activity';
+import {
+  compareVersionItems,
+  readSnapshotCollections,
+  snapshotBlocks,
+} from './content-snapshot';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { UpdateCommentDto } from './dto/update-comment.dto';
+import { snapshotAttachmentNames } from './version-files';
 
 @Injectable()
 export class ContentHistoryService {
@@ -272,11 +278,26 @@ export class ContentHistoryService {
     });
   }
 
-  async listVersions(userId: string, contentId: string) {
+  async listVersions(
+    userId: string,
+    contentId: string,
+    before?: string,
+    compact = false,
+  ) {
     await this.requireOwnedContent(userId, contentId);
-    return this.prisma.contentVersion.findMany({
-      where: { contentId },
+    if (
+      before !== undefined &&
+      (typeof before !== 'string' || !/^[1-9][0-9]{0,8}$/.test(before))
+    ) {
+      throw new BadRequestException('Invalid version cursor.');
+    }
+    const versions = await this.prisma.contentVersion.findMany({
+      where: {
+        contentId,
+        ...(before ? { versionNumber: { lt: Number(before) } } : {}),
+      },
       orderBy: { versionNumber: 'desc' },
+      ...(compact ? { take: 25 } : {}),
       select: {
         id: true,
         versionNumber: true,
@@ -287,6 +308,60 @@ export class ContentHistoryService {
         snapshot: true,
       },
     });
+    return compact
+      ? versions.map(({ snapshot, ...version }) => {
+          const fields =
+            snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot)
+              ? snapshot
+              : {};
+          return {
+            ...version,
+            snapshot: {
+              title: fields.title,
+              type: fields.type,
+              visibility: fields.visibility,
+              description: fields.description,
+              folderId: fields.folderId,
+              format: fields.format,
+            },
+          };
+        })
+      : versions;
+  }
+
+  async compareVersion(userId: string, contentId: string, versionId: string) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const version = await tx.contentVersion.findFirst({
+          where: {
+            id: versionId,
+            contentId,
+            content: { ...workspaceScope(userId), deletedAt: null },
+          },
+          select: { snapshot: true },
+        });
+        if (!version) throw new NotFoundException('Content version not found');
+        const snapshot = version.snapshot;
+        if (
+          !snapshot ||
+          typeof snapshot !== 'object' ||
+          Array.isArray(snapshot)
+        ) {
+          throw new BadRequestException(
+            'The stored content version is invalid',
+          );
+        }
+        const current = await readSnapshotCollections(tx, contentId);
+        return {
+          blocks: compareVersionItems(snapshot.blocks, current.blocks),
+          attachments: compareVersionItems(
+            snapshot.attachments,
+            current.attachments,
+          ),
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   async restoreVersion(userId: string, contentId: string, versionId: string) {
@@ -316,14 +391,23 @@ export class ContentHistoryService {
       throw new BadRequestException('The stored content version is incomplete');
     }
 
-    return this.contentRepository.update(userId, contentId, {
-      title: value.title,
-      description:
-        typeof value.description === 'string' ? value.description : null,
-      type: value.type as ContentType,
-      visibility: value.visibility as Visibility,
-      folderId: typeof value.folderId === 'string' ? value.folderId : null,
-    });
+    return this.contentRepository.update(
+      userId,
+      contentId,
+      {
+        title: value.title,
+        description:
+          typeof value.description === 'string' ? value.description : null,
+        type: value.type as ContentType,
+        visibility: value.visibility as Visibility,
+        folderId: typeof value.folderId === 'string' ? value.folderId : null,
+      },
+      {
+        id: version.id,
+        blocks: snapshotBlocks(contentId, snapshot.blocks),
+        files: snapshotAttachmentNames(snapshot.attachments),
+      },
+    );
   }
 
   private async requireOwnedContent(userId: string, contentId: string) {

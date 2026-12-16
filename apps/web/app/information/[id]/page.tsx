@@ -125,6 +125,7 @@ export default function ContentDetailPage() {
   const [deletingAttachmentId, setDeletingAttachmentId] = useState<string | null>(null);
   const [attachmentToDelete, setAttachmentToDelete] = useState<AttachmentItem | null>(null);
   const [attachmentReloadVersion, setAttachmentReloadVersion] = useState(0);
+  const [editorRevision, setEditorRevision] = useState(0);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 
@@ -349,7 +350,7 @@ export default function ContentDetailPage() {
             </div>
           </section>
 
-          <BlockEditor contentId={content.id} />
+          <BlockEditor key={editorRevision} contentId={content.id} />
           <ContentTagManager contentId={content.id} />
           {attachments.some((attachment) => attachment.processingStatus === "COMPLETED") && (
             <DocumentSummary key={contentId} contentId={contentId} />
@@ -358,6 +359,8 @@ export default function ContentDetailPage() {
             contentId={content.id}
             currentSnapshot={content}
             onRestored={() => {
+              setEditorRevision((current) => current + 1);
+              setAttachmentReloadVersion((current) => current + 1);
               void getContentById(content.id).then(setContent).catch((loadError) => {
                 console.error("Failed to reload restored content", loadError);
               });

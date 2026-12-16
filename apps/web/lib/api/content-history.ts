@@ -24,6 +24,7 @@ export interface ContentVersion {
     type?: string;
     visibility?: string;
     folderId?: string | null;
+    format?: number;
   };
 }
 
@@ -79,12 +80,29 @@ export async function getMentionCandidates(contentId: string, query: string, sig
   return response.data;
 }
 
-export async function getContentVersions(contentId: string): Promise<ContentVersion[]> {
+export async function getContentVersions(contentId: string, before?: number): Promise<ContentVersion[]> {
+  const query = new URLSearchParams({ compact: "true" });
+  if (before) query.set("before", String(before));
   const response = await apiRequest<ApiEnvelope<ContentVersion[]>>(
-    `/content/${encodeURIComponent(contentId)}/versions`,
+    `/content/${encodeURIComponent(contentId)}/versions?${query}`,
     { method: "GET", requiresAuth: true },
   );
   return response.data;
+}
+
+export type VersionItemComparison = {
+  total: number;
+  changes: { id: string; before: string | null; current: string | null }[];
+};
+
+export async function compareContentVersion(contentId: string, versionId: string) {
+  const { data } = await apiRequest<ApiEnvelope<{
+    blocks: VersionItemComparison | null;
+    attachments: VersionItemComparison | null;
+  }>>(`/content/${encodeURIComponent(contentId)}/versions/${encodeURIComponent(versionId)}/comparison`, {
+    requiresAuth: true,
+  });
+  return data;
 }
 
 export async function restoreContentVersion(

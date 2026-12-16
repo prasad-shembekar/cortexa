@@ -231,6 +231,7 @@ model Attachment {
   processingStatus DocumentProcessingStatus @default(PENDING)
   scanState AttachmentScanState @default(PENDING)
   scanDigest String?
+  restoredDigest String?
   processingError String?
   processedAt DateTime?
 
@@ -752,9 +753,26 @@ model ContentVersion {
   createdById   String
   createdBy     User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
   createdAt     DateTime @default(now())
+  files         ContentVersionFile[]
 
   @@unique([contentId, versionNumber])
   @@index([contentId, createdAt])
+}
+
+model ContentVersionFile {
+  versionId    String
+  version      ContentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  attachmentId String
+  storageKey   String
+  fileName     String
+  extension    String
+  mimeType     String
+  size         Int
+  digest       String
+  quarantinedAt DateTime?
+
+  @@id([versionId, attachmentId])
+  @@index([storageKey])
 }
 
 model Notification {
