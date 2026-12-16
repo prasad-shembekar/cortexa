@@ -139,13 +139,15 @@ export async function personalExportScope(
 
 export function personalExportCollections(
   tx: Prisma.TransactionClient,
-  scope: { userId: string; workspaceId: string },
+  scope: { userId?: string; workspaceId: string },
+  activeOnly = false,
 ) {
-  const related = { content: scope };
+  const activeScope = activeOnly ? { ...scope, deletedAt: null } : scope;
+  const related = { content: activeScope };
   return {
     folders: (page?: { skip: number; take: number }) =>
       tx.folder.findMany({
-        where: scope,
+        where: activeScope,
         orderBy: { id: 'asc' },
         ...page,
         select: {
@@ -166,7 +168,7 @@ export function personalExportCollections(
       }),
     contents: (page?: { skip: number; take: number }) =>
       tx.content.findMany({
-        where: scope,
+        where: activeScope,
         orderBy: { id: 'asc' },
         ...page,
         select: {
@@ -240,7 +242,7 @@ export function personalExportCollections(
       }),
     links: (page?: { skip: number; take: number }) =>
       tx.contentLink.findMany({
-        where: { source: scope, target: scope },
+        where: { source: activeScope, target: activeScope },
         orderBy: { id: 'asc' },
         ...page,
         select: { id: true, sourceId: true, targetId: true, createdAt: true },

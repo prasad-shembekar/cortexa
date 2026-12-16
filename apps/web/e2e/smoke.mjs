@@ -164,6 +164,16 @@ try {
       if (action === 'RESTORE') bulkRestored = true;
       data = { changedIds: ids };
     }
+    if (path === '/v1/library/transfer') {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          json: { format: 'cortexa.workspace.v1', contents: [{ id: 'portable', type: 'NOTE', title: 'Portable note' }] },
+          headers: { 'access-control-allow-origin': baseUrl, 'access-control-allow-credentials': 'true' },
+        });
+        return;
+      }
+      data = { imported: 1, folderId: 'imported-library' };
+    }
     if (path === '/v1/auth/export/archive') {
       if (route.request().method() === 'POST') {
         archiveRequested = true;
@@ -314,6 +324,18 @@ try {
 
   showBulkFixtures = true;
   await page.goto(`${baseUrl}/information`);
+  await page.getByText('Import or export library', { exact: true }).click();
+  const [libraryDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export library JSON' }).click(),
+  ]);
+  if (libraryDownload.suggestedFilename() !== 'cortexa-library.json') throw new Error('Portable export filename is wrong.');
+  await page.getByLabel('Cortexa JSON file').setInputFiles({
+    name: 'cortexa-library.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'cortexa.workspace.v1', contents: [{ id: 'portable', title: 'Portable note', type: 'NOTE' }] })),
+  });
+  await page.getByRole('button', { name: 'Import library' }).click();
+  await page.getByRole('status').filter({ hasText: 'Imported 1 documents' }).waitFor();
   await page.getByRole('button', { name: 'Select items' }).click();
   await page.getByRole('checkbox', { name: 'Select all on this page' }).check();
   const waitForBulk = (action, first, second) => page.waitForRequest((request) => {

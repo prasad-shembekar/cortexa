@@ -33,6 +33,7 @@ import { ContentHistoryService } from '../src/modules/content/content-history.se
 import { WorkspaceActivityService } from '../src/modules/content/workspace-activity';
 import { BulkContentService } from '../src/modules/content/bulk-content';
 import { ContentLinksService } from '../src/modules/content/content-links';
+import { LibraryTransferService } from '../src/modules/content/library-transfer';
 import { TagRepository } from '../src/modules/tag/tag.repository';
 import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
@@ -448,6 +449,9 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       inTeam(owner, () => history.listComments(owner, shared.id)),
     ).resolves.toMatchObject([{ id: comment.id, authorId: member }]);
     const organizations = new OrganizationService(prisma);
+    await expect(
+      inTeam(member, () => new LibraryTransferService(prisma).export(member)),
+    ).rejects.toThrow('Only owners and administrators');
     await expect(
       organizations.listAudit(owner, organizationId),
     ).resolves.toMatchObject({
@@ -1083,6 +1087,70 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         },
       }),
     ).toBe(2);
+  });
+
+  it('round-trips a portable library with fresh scoped IDs and rolls back unresolved references', async () => {
+    const user = 'integration-user-a';
+    const recipient = 'integration-user-b';
+    const dto = {
+      title: 'Portable document',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+    };
+    const parent = await folderRepository.create(user, 'portable-parent', {
+      name: 'Portable folder',
+    });
+    const source = await contentRepository.create('portable-source', user, {
+      ...dto,
+      folderId: parent.id,
+    });
+    const target = await contentRepository.create('portable-target', user, {
+      ...dto,
+      title: 'Portable target',
+    });
+    const discarded = await contentRepository.create(
+      'portable-discarded',
+      user,
+      { ...dto, title: 'Removed source' },
+    );
+    await contentRepository.remove(user, discarded.id);
+    await blockRepository.create(user, 'portable-block', {
+      contentId: source.id,
+      type: BlockType.PARAGRAPH,
+      sortOrder: 0,
+      data: { text: 'Portable text' },
+    });
+    await new ContentLinksService(prisma).create(user, source.id, target.id);
+    const service = new LibraryTransferService(prisma);
+    const bytes = await service.export(user);
+    expect(bytes.toString()).not.toContain('Removed source');
+    const invalid = Buffer.from(
+      JSON.stringify({
+        format: 'cortexa.workspace.v1',
+        contents: [{ id: 'broken', title: 'Broken', type: 'NOTE' }],
+        links: [{ sourceId: 'broken', targetId: target.id }],
+      }),
+    );
+    await expect(service.import(recipient, invalid)).rejects.toThrow(
+      'unresolved reference',
+    );
+    expect(await prisma.folder.count({ where: { userId: recipient } })).toBe(0);
+    const result = await service.import(recipient, bytes);
+    expect(result.imported).toBe(2);
+    const copy = await prisma.content.findFirstOrThrow({
+      where: { userId: recipient, title: dto.title },
+    });
+    expect(copy.id).not.toBe(source.id);
+    expect(copy.workspaceId).toBe('integration-workspace-b');
+    expect(
+      await prisma.contentBlock.findFirst({ where: { contentId: copy.id } }),
+    ).toMatchObject({ data: { text: 'Portable text' } });
+    const copyLinks = await new ContentLinksService(prisma).list(
+      recipient,
+      copy.id,
+    );
+    expect(copyLinks.items[0].content.title).toBe('Portable target');
+    expect(copyLinks.items[0].content.id).not.toBe(target.id);
   });
 
   it('supports owner-scoped trash, restore, and search re-indexing for content and folders', async () => {

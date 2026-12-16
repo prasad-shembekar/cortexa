@@ -16,6 +16,7 @@ import { ContentEmptyState } from "./content-empty-state";
 import { ContentList } from "./content-list";
 import { ContentSkeleton } from "./content-skeleton";
 import { BulkContentBar, toggleBulkSelection } from "./bulk-content-bar";
+import { LibraryTransfer } from "./library-transfer";
 
 import { getContent, type ContentItem, type ContentType } from "@/lib/api/content";
 import { getFolders, type FolderItem } from "@/lib/api/folders";
@@ -387,6 +388,7 @@ export function InformationLibrary() {
         </div>
       )}
 
+      <LibraryTransfer onImported={() => { setPage(1); handleChanged(); }} />
       <section className="mt-10">
         <div className="flex items-end justify-between border-b border-[var(--border)] pb-3">
           <div>
