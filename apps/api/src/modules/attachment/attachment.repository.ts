@@ -29,6 +29,7 @@ interface CreateUploadedAttachmentInput {
   size: number;
   checksum?: string;
   metadata?: Record<string, unknown>;
+  cleanupReserved?: boolean;
 }
 
 @Injectable()
@@ -88,6 +89,23 @@ export class AttachmentRepository extends BaseRepository {
     input: CreateUploadedAttachmentInput,
   ): Promise<Attachment> {
     return this.prisma.$transaction(async (transaction) => {
+      if (input.cleanupReserved) {
+        const [actor] = await transaction.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "User"
+          WHERE "id" = ${userId} AND "deletedAt" IS NULL FOR UPDATE
+        `;
+        this.throwIfNotFound(actor, 'Upload account is unavailable');
+        const reservation = await transaction.managedObjectDeletion.deleteMany({
+          where: {
+            key: input.path,
+            attempts: 0,
+            availableAt: { gt: new Date() },
+          },
+        });
+        if (reservation.count !== 1) {
+          throw new ConflictException('The upload expired. Please try again.');
+        }
+      }
       const content = await transaction.content.findFirst({
         where: {
           id: input.contentId,
@@ -395,6 +413,13 @@ export class AttachmentRepository extends BaseRepository {
     contentId: string,
   ): Promise<void> {
     await this.findContentByIdForUser(userId, contentId);
+  }
+
+  async reserveUploadCleanup(key: string): Promise<void> {
+    // Leave a grace period after the object storage request's deadline.
+    await this.prisma.managedObjectDeletion.create({
+      data: { key, availableAt: new Date(Date.now() + 15 * 60_000) },
+    });
   }
 
   private async enqueue(

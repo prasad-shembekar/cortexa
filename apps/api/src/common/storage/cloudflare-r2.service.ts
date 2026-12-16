@@ -34,6 +34,7 @@ export class CloudflareR2Service implements StorageService {
     key: string,
     buffer: Buffer,
     contentType: string,
+    abortSignal?: AbortSignal,
   ): Promise<string> {
     await this.client.send(
       new PutObjectCommand({
@@ -42,6 +43,7 @@ export class CloudflareR2Service implements StorageService {
         Body: buffer,
         ContentType: contentType,
       }),
+      { abortSignal },
     );
 
     return key;

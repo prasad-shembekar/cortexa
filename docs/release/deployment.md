@@ -26,6 +26,8 @@ While verification is pending or the scanner is unavailable, users cannot downlo
 
 Attachment deletion removes database access and queues search and managed R2 cleanup in the same transaction. Run the worker continuously to process the cleanup queue. Alert when the oldest `ManagedObjectDeletion.createdAt` exceeds the environment's deletion target. Pending rows survive restarts and retry indefinitely with backoff during storage outages. Keep the worker's object deletion permissions in place until that queue drains.
 
+Uploads reserve a cleanup job before writing bytes to R2. A successful attachment transaction consumes the reservation. If an upload fails or a process stops before committing, the worker may collect the object after the 15-minute reservation expires. Account for this normal reservation window when setting the queue age alert.
+
 ```sh
 for component in api worker web migrate; do
   docker build --file docker/Dockerfile --target "$component" --tag "cortexa:$component" .

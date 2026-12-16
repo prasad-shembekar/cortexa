@@ -26,6 +26,7 @@ describe('AttachmentService', () => {
     findByContentForUser: jest.fn(),
     findChunksForUser: jest.fn(),
     assertContentOwnership: jest.fn(),
+    reserveUploadCleanup: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
   };
@@ -210,6 +211,7 @@ describe('AttachmentService', () => {
         `attachments/${userId}/${contentId}/${attachmentId}.pdf`,
         file.buffer,
         file.mimetype,
+        expect.any(AbortSignal),
       );
 
       expect(attachmentRepository.createUploaded).toHaveBeenCalledWith(
@@ -223,6 +225,7 @@ describe('AttachmentService', () => {
           path: `attachments/${userId}/${contentId}/${attachmentId}.pdf`,
           mimeType: 'application/pdf',
           size: 1234,
+          cleanupReserved: true,
           metadata: {
             uploadedBy: userId,
           },
@@ -310,7 +313,7 @@ describe('AttachmentService', () => {
       expect(attachmentRepository.createUploaded).not.toHaveBeenCalled();
     });
 
-    it('should delete uploaded object when persistence fails', async () => {
+    it('reserves durable cleanup before upload and keeps it on persistence failure', async () => {
       const userId = 'user-1';
       const contentId = 'content-1';
       const attachmentId = 'attachment-1';
@@ -338,7 +341,13 @@ describe('AttachmentService', () => {
         } satisfies UploadAttachmentDto),
       ).rejects.toThrow(error);
 
-      expect(cloudflareR2Service.delete).toHaveBeenCalledWith(storageKey);
+      expect(attachmentRepository.reserveUploadCleanup).toHaveBeenCalledWith(
+        storageKey,
+      );
+      expect(
+        attachmentRepository.reserveUploadCleanup.mock.invocationCallOrder[0],
+      ).toBeLessThan(cloudflareR2Service.upload.mock.invocationCallOrder[0]);
+      expect(cloudflareR2Service.delete).not.toHaveBeenCalled();
     });
   });
 

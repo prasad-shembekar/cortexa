@@ -154,11 +154,13 @@ export class AttachmentService {
       `${attachmentId}${safeExtension}`,
     ].join('/');
 
+    await this.attachmentRepository.reserveUploadCleanup(storageKey);
     try {
       await this.cloudflareR2Service.upload(
         storageKey,
         file.buffer,
         file.mimetype,
+        AbortSignal.timeout(120_000),
       );
 
       const attachment = await this.attachmentRepository.createUploaded(
@@ -180,6 +182,7 @@ export class AttachmentService {
           size: file.size,
 
           checksum: createHash('sha256').update(file.buffer).digest('hex'),
+          cleanupReserved: true,
 
           metadata: {
             uploadedBy: userId,
@@ -196,15 +199,6 @@ export class AttachmentService {
         storageKey,
         error,
       });
-
-      try {
-        await this.cloudflareR2Service.delete(storageKey);
-      } catch (cleanupError) {
-        this.logger.error('Failed to clean up R2 object', {
-          storageKey,
-          error: cleanupError,
-        });
-      }
 
       throw error;
     }
@@ -444,6 +438,7 @@ export class AttachmentService {
       return '';
     }
 
-    return fileName.slice(lastDotIndex + 1).toLowerCase();
+    const extension = fileName.slice(lastDotIndex + 1).toLowerCase();
+    return /^[a-z0-9]{1,12}$/.test(extension) ? extension : '';
   }
 }

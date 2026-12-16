@@ -903,6 +903,66 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     ).toBe(2);
   });
 
+  it('consumes a live upload reservation and retains cleanup when finalization is rejected', async () => {
+    const owner = 'integration-user-a';
+    const content = await contentRepository.create(
+      'reservation-source',
+      owner,
+      {
+        title: 'Reservation source',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+    const upload = async (id: string) => {
+      const path = `attachments/${owner}/${content.id}/${id}.pdf`;
+      await attachmentRepository.reserveUploadCleanup(path);
+      return {
+        path,
+        finalize: () =>
+          attachmentRepository.createUploaded(owner, id, {
+            contentId: content.id,
+            storageProvider: StorageProvider.CLOUDFLARE_R2,
+            originalFileName: 'source.pdf',
+            extension: 'pdf',
+            path,
+            mimeType: 'application/pdf',
+            size: 128,
+            cleanupReserved: true,
+          }),
+      };
+    };
+
+    const accepted = await upload('accepted-upload');
+    await expect(accepted.finalize()).resolves.toMatchObject({
+      path: accepted.path,
+    });
+    expect(
+      await prisma.managedObjectDeletion.count({
+        where: { key: accepted.path },
+      }),
+    ).toBe(0);
+
+    const expired = await upload('expired-upload');
+    await prisma.managedObjectDeletion.update({
+      where: { key: expired.path },
+      data: { availableAt: new Date(0) },
+    });
+    await expect(expired.finalize()).rejects.toThrow('The upload expired');
+    const disabled = await upload('disabled-upload');
+    await prisma.user.update({
+      where: { id: owner },
+      data: { deletedAt: new Date() },
+    });
+    await expect(disabled.finalize()).rejects.toBeInstanceOf(NotFoundException);
+    expect(await prisma.managedObjectDeletion.count()).toBe(2);
+    expect(
+      await prisma.attachment.count({
+        where: { path: { in: [expired.path, disabled.path] } },
+      }),
+    ).toBe(0);
+  });
+
   it('reclaims expired document processing leases', async () => {
     const content = await contentRepository.create(
       'integration-content-lease',
