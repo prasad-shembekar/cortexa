@@ -43,6 +43,7 @@ model User {
   workspaceActivity WorkspaceActivity[]
   ingestionBatches AttachmentBatch[]
   memoryPreferences AssistantMemoryPreference[]
+  researchRuns ResearchRun[]
 
   @@index([deletedAt])
 }
@@ -286,6 +287,54 @@ model DocumentSummary {
   style       DocumentSummaryStyle
   fingerprint String
   generatedAt DateTime @default(now())
+}
+
+enum ResearchRunStatus {
+  AWAITING_APPROVAL
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model ResearchRun {
+  id             String @id @default(uuid())
+  userId         String
+  workspaceId    String
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  question       String
+  focuses        String[]
+  status         ResearchRunStatus @default(AWAITING_APPROVAL)
+  availableAt    DateTime @default(now())
+  lease          String?
+  leaseExpiresAt DateTime?
+  deadlineAt     DateTime?
+  approvedAt     DateTime?
+  reservedMicroUsd Int @default(0)
+  attempts       Int @default(0)
+  result         Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  events         ResearchRunEvent[]
+
+  @@index([userId, workspaceId, createdAt])
+  @@index([workspaceId])
+  @@index([workspaceId, approvedAt])
+  @@index([status, availableAt])
+  @@index([status, leaseExpiresAt])
+}
+
+model ResearchRunEvent {
+  id        String @id @default(uuid())
+  runId     String
+  run       ResearchRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  stage     String
+  sequence  BigInt @default(autoincrement())
+  createdAt DateTime @default(now())
+
+  @@index([runId, sequence])
 }
 
 model AssistantMemoryPreference {
@@ -818,6 +867,7 @@ model Workspace {
   activity       WorkspaceActivity[]
   documentUsage  WorkspaceDocumentUsage[]
   memoryPreferences AssistantMemoryPreference[]
+  researchRuns ResearchRun[]
 
   @@unique([organizationId, slug])
   @@unique([ownerUserId, slug])

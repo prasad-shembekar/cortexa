@@ -7,15 +7,22 @@ import { DocumentSummaryService } from './document-summary.service';
 import { KnowledgeGraphService } from './knowledge-graph.service';
 import { AssistantMemoryController } from './assistant-memory.controller';
 import { AssistantMemoryService } from './assistant-memory.service';
+import { ResearchWorkflowController } from './research-workflow.controller';
+import { ResearchWorkflowService } from './research-workflow.service';
 
 @Module({
   imports: [SearchModule],
-  controllers: [KnowledgeAssistantController, AssistantMemoryController],
+  controllers: [
+    KnowledgeAssistantController,
+    AssistantMemoryController,
+    ResearchWorkflowController,
+  ],
   providers: [
     KnowledgeAssistantService,
     DocumentSummaryService,
     KnowledgeGraphService,
     AssistantMemoryService,
+    ResearchWorkflowService,
   ],
   exports: [KnowledgeAssistantService],
 })

@@ -102,6 +102,26 @@ export const envValidationSchema = Joi.object({
     .min(1000)
     .max(60000)
     .default(30000),
+  RESEARCH_INPUT_RATE_MICRO_USD: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000_000_000)
+    .default(1_000_000),
+  RESEARCH_OUTPUT_RATE_MICRO_USD: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000_000_000)
+    .default(4_000_000),
+  RESEARCH_EMBEDDING_RATE_MICRO_USD: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000_000_000)
+    .default(100_000),
+  RESEARCH_DAILY_MAX_MICRO_USD: Joi.number()
+    .integer()
+    .min(1)
+    .max(1_000_000_000)
+    .default(2_000_000),
 
   THROTTLER_TTL: Joi.number().integer().min(1000).default(60000),
   THROTTLER_LIMIT: Joi.number().integer().min(1).default(300),

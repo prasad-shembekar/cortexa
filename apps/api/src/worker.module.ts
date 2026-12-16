@@ -20,6 +20,8 @@ import { PersonalArchiveWorker } from './modules/auth/personal-archive.worker';
 import { BrowserPushWorker } from './modules/notification/browser-push.worker';
 import { DocumentPreviewWorker } from './modules/document-processing/document-preview.worker';
 import { MemoryRetentionWorker } from './modules/knowledge-assistant/memory-retention.worker';
+import { KnowledgeAssistantModule } from './modules/knowledge-assistant/knowledge-assistant.module';
+import { ResearchWorkflowWorker } from './modules/knowledge-assistant/research-workflow.worker';
 
 @Module({
   imports: [
@@ -30,6 +32,7 @@ import { MemoryRetentionWorker } from './modules/knowledge-assistant/memory-rete
     OpenSearchModule,
     SearchModule,
     DocumentProcessingWorkerModule,
+    KnowledgeAssistantModule,
     StorageModule,
   ],
   providers: [
@@ -45,6 +48,7 @@ import { MemoryRetentionWorker } from './modules/knowledge-assistant/memory-rete
     BrowserPushWorker,
     DocumentPreviewWorker,
     MemoryRetentionWorker,
+    ResearchWorkflowWorker,
   ],
 })
 export class WorkerModule {}

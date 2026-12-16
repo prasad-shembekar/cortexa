@@ -88,6 +88,8 @@ try {
   let generatedGraph = false;
   let memoryPreference = { enabled: false, retentionDays: 30 };
   let memoryEntries = [];
+  let researchRun;
+  let researchReads = 0;
   let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
@@ -188,6 +190,40 @@ try {
         memoryEntries[0].text = route.request().postDataJSON().text;
         data = { updated: true };
       }
+    }
+    if (path === '/v1/assistant/research') {
+      if (route.request().method() === 'POST') {
+        const { question, focuses } = route.request().postDataJSON();
+        researchRun = { id: 'fixture-research', question, focuses, status: 'AWAITING_APPROVAL', attempts: 0 };
+        researchReads = 0;
+        data = researchRun;
+      } else {
+        data = researchRun ? [researchRun] : [];
+      }
+    }
+    if (path === '/v1/assistant/research/fixture-research/approve') {
+      researchRun.status = 'QUEUED';
+      data = { status: researchRun.status };
+    }
+    if (path === '/v1/assistant/research/fixture-research/cancel') {
+      researchRun.status = 'CANCELLED';
+      data = { status: researchRun.status };
+    }
+    if (path === '/v1/assistant/research/fixture-research') {
+      if (researchRun.status === 'QUEUED' && ++researchReads > 1) researchRun.status = 'COMPLETED';
+      const complete = researchRun.status === 'COMPLETED';
+      data = {
+        ...researchRun,
+        events: [
+          { id: 'created-event', stage: 'AWAITING_APPROVAL', createdAt: new Date().toISOString() },
+          ...(complete ? [{ id: 'finished-event', stage: 'COMPLETED', createdAt: new Date().toISOString() }] : []),
+        ],
+        result: complete ? {
+          answer: 'Atlas launch evidence [S1]',
+          citations: [{ chunkId: 'atlas-chunk', attachmentId: 'visual-fixture', contentId: 'version-fixture',
+            reference: 'S1', title: 'Atlas document', excerpt: 'Atlas launch evidence' }],
+        } : null,
+      };
     }
     if (path === '/v1/content/version-fixture/attachments') {
       data = [{
@@ -517,6 +553,16 @@ try {
   page.once('dialog', (dialog) => dialog.accept());
   await memoryPanel.getByRole('button', { name: 'Delete note' }).click();
   await page.getByText('Prefer bullet points for Atlas', { exact: true }).waitFor({ state: 'hidden' });
+  await page.getByText('Research workflows', { exact: true }).click();
+  await page.getByLabel('Research question').fill('When does Atlas launch?');
+  await page.getByLabel('Focus areas, one per line (optional)').fill('Release dates');
+  await page.getByRole('button', { name: 'Create research plan' }).click();
+  await page.getByText('Focus areas · Release dates', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Approve and run' }).click();
+  await page.getByText('Atlas launch evidence [S1]', { exact: true }).waitFor();
+  await page.getByRole('link', { name: '[S1] Atlas document' }).waitFor();
+  await page.getByText('Execution history', { exact: true }).click();
+  await page.getByText('Plan created', { exact: false }).waitFor();
 
   showBulkFixtures = true;
   await page.goto(`${baseUrl}/information`);

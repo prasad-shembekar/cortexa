@@ -43,6 +43,9 @@ import { DocumentSummaryService } from '../src/modules/knowledge-assistant/docum
 import { KnowledgeAssistantService } from '../src/modules/knowledge-assistant/knowledge-assistant.service';
 import { KnowledgeGraphService } from '../src/modules/knowledge-assistant/knowledge-graph.service';
 import { AssistantMemoryService } from '../src/modules/knowledge-assistant/assistant-memory.service';
+import { ResearchWorkflowService } from '../src/modules/knowledge-assistant/research-workflow.service';
+import { ResearchWorkflowWorker } from '../src/modules/knowledge-assistant/research-workflow.worker';
+import { evaluateRetrieval } from '../src/modules/search/retrieval-evaluation';
 import { MemoryRetentionWorker } from '../src/modules/knowledge-assistant/memory-retention.worker';
 import {
   inspectDeadLetters,
@@ -1319,6 +1322,180 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       blockRepository.findByContentForUser('integration-user-b', saved.id),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('requires approval, retries a transient provider failure, and returns only current workspace research evidence', async () => {
+    const user = 'integration-user-a';
+    const outsider = 'integration-user-b';
+    const document = await contentRepository.create('research-doc', user, {
+      title: 'Atlas decisions',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+    });
+    const attachment = await attachmentRepository.createUploaded(
+      user,
+      'research-file',
+      {
+        contentId: document.id,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        path: `attachments/${user}/${document.id}/research-file.txt`,
+        originalFileName: 'atlas.txt',
+        extension: 'txt',
+        mimeType: 'text/plain',
+        size: 31,
+      },
+    );
+    const digest = 'a'.repeat(64);
+    await prisma.attachment.update({
+      where: { id: attachment.id },
+      data: {
+        scanState: 'CLEAN',
+        scanDigest: digest,
+        processingStatus: 'COMPLETED',
+      },
+    });
+    const text = 'Atlas will launch in September.';
+    const chunkId = 'research-atlas-evidence';
+    await prisma.documentChunk.create({
+      data: {
+        id: chunkId,
+        contentId: document.id,
+        attachmentId: attachment.id,
+        chunkIndex: 0,
+        text,
+        characterCount: text.length,
+        endOffset: text.length,
+      },
+    });
+    const vector = Array.from({ length: 1536 }, (_, index) =>
+      Number(index === 0),
+    );
+    await prisma.$executeRaw`
+      INSERT INTO "ChunkEmbedding" ("id", "chunkId", "userId", "provider", "model", "embedding", "updatedAt")
+      VALUES ('research-atlas-vector', ${chunkId}, ${user}, 'test', 'test', ${JSON.stringify(vector)}::vector, NOW())
+    `;
+    const search = new SearchRepository({} as OpenSearchService, prisma, {
+      dimensions: 1536,
+      providerName: 'test',
+      model: 'test',
+      isConfigured: () => true,
+      embed: () => Promise.resolve([vector]),
+    });
+    const measuredAt = performance.now();
+    const ranked = await search.retrieveRelevantChunks(
+      user,
+      'Atlas launch date',
+    );
+    expect(
+      evaluateRetrieval(
+        [
+          {
+            relevance: { [chunkId]: 3 },
+            results: ranked.map((result) => result.chunkId),
+            latencyMs: performance.now() - measuredAt,
+            claims: [{ citations: [chunkId], supportingSources: [chunkId] }],
+          },
+        ],
+        1,
+      ),
+    ).toMatchObject({
+      recallAtK: 1,
+      precisionAtK: 1,
+      meanReciprocalRank: 1,
+      ndcgAtK: 1,
+      citationCorrectness: 1,
+      groundedClaimRate: 1,
+    });
+    const research = new ResearchWorkflowService(prisma);
+    const assistant = new KnowledgeAssistantService(
+      search,
+      new ConfigService({ AI_CHAT_API_KEY: 'research-fixture' }),
+    );
+    const worker = new ResearchWorkflowWorker(
+      prisma,
+      search,
+      assistant,
+      logger,
+    );
+    const run = await research.create(user, 'What is the Atlas launch date?', [
+      'launch timing',
+    ]);
+    await expect(worker.processNext()).resolves.toBe(false);
+    await expect(research.approve(outsider, run.id)).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(research.detail(outsider, run.id)).rejects.toThrow(
+      NotFoundException,
+    );
+    await research.approve(user, run.id);
+    const provider = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({ choices: [{ message: { content: `${text} [S1]` } }] }),
+      );
+    try {
+      await expect(worker.processNext()).resolves.toBe(true);
+      await expect(research.detail(user, run.id)).resolves.toMatchObject({
+        status: 'QUEUED',
+        attempts: 1,
+      });
+      await prisma.researchRun.update({
+        where: { id: run.id },
+        data: { availableAt: new Date(0) },
+      });
+      await expect(worker.processNext()).resolves.toBe(true);
+      expect(provider).toHaveBeenCalledTimes(2);
+      const result = await research.detail(user, run.id);
+      expect(result).toMatchObject({
+        status: 'COMPLETED',
+        attempts: 2,
+        result: {
+          answer: `${text} [S1]`,
+          citations: [{ chunkId, attachmentId: attachment.id }],
+        },
+      });
+      expect(result.events.map(({ stage }) => stage)).toEqual([
+        'AWAITING_APPROVAL',
+        'APPROVED',
+        'SEARCHING',
+        'SYNTHESIZING',
+        'RETRY_QUEUED',
+        'SEARCHING',
+        'SYNTHESIZING',
+        'COMPLETED',
+      ]);
+      const cancelled = await research.create(user, 'Confirm Atlas timing');
+      const noBudget = new ResearchWorkflowService(
+        prisma,
+        new ConfigService({ RESEARCH_DAILY_MAX_MICRO_USD: 1 }),
+      );
+      await expect(noBudget.approve(user, cancelled.id)).rejects.toThrow(
+        'today’s research limit',
+      );
+      await research.approve(user, cancelled.id);
+      provider.mockImplementationOnce(async () => {
+        await research.cancel(user, cancelled.id);
+        return Response.json({
+          choices: [{ message: { content: 'Late result [S1]' } }],
+        });
+      });
+      await expect(worker.processNext()).resolves.toBe(true);
+      await expect(research.detail(user, cancelled.id)).resolves.toMatchObject({
+        status: 'CANCELLED',
+        result: null,
+      });
+      await prisma.attachment.update({
+        where: { id: attachment.id },
+        data: { scanState: 'QUARANTINED', scanDigest: null },
+      });
+      await expect(research.detail(user, run.id)).resolves.toMatchObject({
+        result: null,
+        sourcesChanged: true,
+      });
+    } finally {
+      provider.mockRestore();
+    }
+  }, 15_000);
 
   it('enforces explicit memory consent, retention, scoped edits and personal export', async () => {
     const user = 'integration-user-a';

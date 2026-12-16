@@ -1,6 +1,7 @@
 import {
   Injectable,
   Optional,
+  PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -10,6 +11,10 @@ import { SearchRepository } from '../search/search.repository';
 import type { RetrievedChunk } from '../search/search.repository';
 import { parseGraphEvidence } from './graph-extraction';
 import { AssistantMemoryService } from './assistant-memory.service';
+import {
+  RESEARCH_MAX_INPUT_BYTES,
+  RESEARCH_MAX_OUTPUT_TOKENS,
+} from './research-workflow.service';
 
 export const MAX_SOURCES = 8;
 const MAX_SOURCE_CHARACTERS = 4_000;
@@ -66,8 +71,10 @@ export class KnowledgeAssistantService {
           question,
           MAX_SOURCES,
         ),
-      'ANSWER',
-      () => this.memory?.relevant(userId, question) ?? Promise.resolve([]),
+      {
+        loadMemory: () =>
+          this.memory?.relevant(userId, question) ?? Promise.resolve([]),
+      },
     );
   }
 
@@ -87,7 +94,7 @@ export class KnowledgeAssistantService {
     const { answer } = await this.generate(
       question,
       () => Promise.resolve(sources),
-      'GRAPH',
+      { output: 'GRAPH' },
     );
     return parseGraphEvidence(
       answer,
@@ -98,12 +105,23 @@ export class KnowledgeAssistantService {
     );
   }
 
+  research(question: string, sources: AssistantSource[], signal: AbortSignal) {
+    return this.generate(question, () => Promise.resolve(sources), {
+      output: 'RESEARCH',
+      signal,
+    });
+  }
+
   private async generate(
     question: string,
     loadSources: () => Promise<AssistantSource[]>,
-    output: 'ANSWER' | 'GRAPH' = 'ANSWER',
-    loadMemory?: () => Promise<string[]>,
+    options: {
+      output?: 'ANSWER' | 'GRAPH' | 'RESEARCH';
+      loadMemory?: () => Promise<string[]>;
+      signal?: AbortSignal;
+    } = {},
   ) {
+    const { output = 'ANSWER', loadMemory, signal } = options;
     const apiKey = this.config.get<string>('AI_CHAT_API_KEY');
     if (!apiKey) {
       throw new ServiceUnavailableException(
@@ -133,8 +151,11 @@ export class KnowledgeAssistantService {
       reference: 'S' + (index + 1),
       chunkId: source.chunkId,
       contentId: source.contentId,
-      title: source.title,
-      text: source.text.slice(0, MAX_SOURCE_CHARACTERS),
+      title: output === 'RESEARCH' ? source.title.slice(0, 160) : source.title,
+      text: source.text.slice(
+        0,
+        output === 'RESEARCH' ? 1000 : MAX_SOURCE_CHARACTERS,
+      ),
     }));
     const privateContext = await loadMemory?.();
 
@@ -149,12 +170,39 @@ export class KnowledgeAssistantService {
           ]
         : []),
       'Do not use outside knowledge to fill gaps. If the sources do not support an answer, say so clearly.',
+      ...(output === 'RESEARCH'
+        ? [
+            'Write a cited research brief organized by findings, supporting evidence, and unresolved questions.',
+          ]
+        : []),
       output === 'GRAPH'
         ? 'Return only valid JSON, grounded in exact source quotations. Never invent a source reference.'
         : 'Cite each factual statement with one or more source references such as [S1]. Never invent a reference.',
       'Be concise, distinguish direct evidence from inference, and do not claim that a source says something it does not say.',
     ].join(' ');
 
+    const payloadBody = JSON.stringify({
+      model,
+      temperature: 0.1,
+      max_tokens: output === 'GRAPH' ? 2_500 : RESEARCH_MAX_OUTPUT_TOKENS,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        {
+          role: 'user',
+          content: JSON.stringify({
+            question,
+            sourceExcerpts: numberedSources,
+            ...(privateContext?.length ? { privateContext } : {}),
+          }),
+        },
+      ],
+    });
+    if (
+      output === 'RESEARCH' &&
+      Buffer.byteLength(payloadBody) > RESEARCH_MAX_INPUT_BYTES
+    ) {
+      throw new PayloadTooLargeException('Research exceeded its input budget.');
+    }
     let response: Response;
     try {
       response = await fetch(endpoint, {
@@ -163,23 +211,10 @@ export class KnowledgeAssistantService {
           Authorization: 'Bearer ' + apiKey,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          max_tokens: output === 'GRAPH' ? 2_500 : 1_200,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            {
-              role: 'user',
-              content: JSON.stringify({
-                question,
-                sourceExcerpts: numberedSources,
-                ...(privateContext?.length ? { privateContext } : {}),
-              }),
-            },
-          ],
-        }),
-        signal: AbortSignal.timeout(timeout),
+        body: payloadBody,
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+          : AbortSignal.timeout(timeout),
         redirect: 'error',
       });
     } catch {

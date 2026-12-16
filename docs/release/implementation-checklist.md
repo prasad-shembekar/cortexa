@@ -109,26 +109,26 @@ Default dependency for this group: C trusted ingestion; B tenancy.
 | D-27 | Privacy safeguards | See D-21 | Explicit saving, account erasure, personal export | Notes remain private and disabled memory is excluded from retrieval | Database and assistant tests | Implemented; external verification pending |
 | D-28 | Tenant isolation | See D-21 | Same user and workspace boundary on read, write and relevance | Revoked-member and sibling workspace denial | Database authorization regression | Implemented; external verification pending |
 | D-29 | Appropriate memory retrieval within assistant workflows | See D-21 | Relevant notes are used as private context for cited assistant answers | Keep private notes out of factual evidence and citations | Assistant provider request test | Implemented; external verification pending |
-| D-30 | Multi-step research execution | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-31 | Persisted workflow and execution state | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-32 | Asynchronous execution | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-33 | Execution history | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-34 | Tool permission boundaries | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-35 | Approval gates | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-36 | Cancellation | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-37 | Timeouts and retry limits | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-38 | Execution audit trails | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-39 | Token and cost budgets | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-40 | Grounded research outputs | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-41 | Source citations | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-42 | User-facing workflow and execution interfaces | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-43 | Recall@K | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-44 | Precision@K | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-45 | Mean Reciprocal Rank | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-46 | nDCG@K | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-47 | Citation correctness | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-48 | Retrieval latency | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-49 | Grounded response quality | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-30 | Multi-step research execution | Research workflow migration | Approved plan runs bounded workspace searches and synthesizes a cited brief | Workspace-only retrieval | Worker, database and browser regressions | Implemented; external verification pending |
+| D-31 | Persisted workflow and execution state | See D-30 | Persisted run state, attempts, execution lease and result | Scoped status changes | Database workflow regression | Implemented; external verification pending |
+| D-32 | Asynchronous execution | See D-30 | Worker claims queued runs and recovers expired leases | Compare-and-set execution | Database workflow regression | Implemented; external verification pending |
+| D-33 | Execution history | See D-30 | Recent runs and timestamped execution history | Only creator within the current workspace | Browser workflow regression | Implemented; external verification pending |
+| D-34 | Tool permission boundaries | See D-30 | Only scoped workspace retrieval and brief synthesis | Checks membership, live content and scan clearance | Database authorization regression | Implemented; external verification pending |
+| D-35 | Approval gates | See D-30 | Explicit approval before any provider call | Scoped approval and bounded reservation | Database and browser regression | Implemented; external verification pending |
+| D-36 | Cancellation | See D-30 | Cancel a pending, queued or running plan | Late results cannot commit after cancellation | Database cancellation regression | Implemented; external verification pending |
+| D-37 | Timeouts and retry limits | See D-30 | Bounded attempts, lease and execution deadline | Persist retry and terminal state | Database retry regression | Implemented; external verification pending |
+| D-38 | Execution audit trails | See D-30 | Durable ordered lifecycle events | Private history | Database workflow regression | Implemented; external verification pending |
+| D-39 | Token and cost budgets | See D-30 | Input and output bounds, attempt cap and daily estimated cost cap | Atomic workspace budget reservation | Database quota regression and configured provider rates | Implemented; external verification pending |
+| D-40 | Grounded research outputs | See D-30 | Cited synthesis from verified chunks | Invalidate stale source snapshots | Database provider simulation | Implemented; external verification pending |
+| D-41 | Source citations | See D-40 | Source citations link to the approved attachment | Check source digest before serving a saved brief | Database and browser regression | Implemented; external verification pending |
+| D-42 | User-facing workflow and execution interfaces | See D-30 | Assistant research panel with plans, approvals, history and results | Scoped API throughout | Browser workflow regression | Implemented; external verification pending |
+| D-43 | Recall@K | — | Retrieval evaluator computes recall at a configured cutoff | Explicit relevance fixtures | Unit and pgvector integration evidence | Implemented; external verification pending |
+| D-44 | Precision@K | See D-43 | Precision at the same cutoff | No duplicate credit | Unit and pgvector integration evidence | Implemented; external verification pending |
+| D-45 | Mean Reciprocal Rank | See D-43 | Mean reciprocal rank | Observed rank and graded expected sources | Unit and pgvector integration evidence | Implemented; external verification pending |
+| D-46 | nDCG@K | See D-43 | Normalized discounted cumulative gain | Explicit graded relevance | Unit and pgvector integration evidence | Implemented; external verification pending |
+| D-47 | Citation correctness | See D-43 | Citation correctness from annotated supporting sources | Missing annotations report no score | Unit evaluator and representative staging fixtures | Implemented; external verification pending |
+| D-48 | Retrieval latency | See D-43 | Observed retrieval latency and p50/p95 metrics | Measure supplied observations | Timed pgvector fixture and staging load acceptance | Implemented; external verification pending |
+| D-49 | Grounded response quality | See D-43 | Grounded claim rate from annotated claims and sources | Unsupported citations lower the score | Unit evaluator and representative staging fixtures | Implemented; external verification pending |
 
 ## E — Billing and monetization
 
