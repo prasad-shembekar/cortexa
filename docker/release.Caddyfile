@@ -13,6 +13,11 @@
 		reverse_proxy api:3001
 	}
 
+	@developerDocs path /developer-api /developer-api/* /developer-api-json /developer-api-yaml
+	handle @developerDocs {
+		reverse_proxy api:3001
+	}
+
 	handle /health/live {
 		reverse_proxy api:3001
 	}

@@ -13,6 +13,7 @@ import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 import { MetricsService } from './modules/metrics/metrics.service';
+import { DeveloperModule } from './modules/developer/developer.module';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -41,7 +42,12 @@ async function bootstrap() {
   app.enableCors({
     origin: corsOrigins,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Workspace-Id'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Workspace-Id',
+      'X-API-Key',
+    ],
     credentials: true,
   });
 
@@ -74,11 +80,27 @@ async function bootstrap() {
     .setTitle('Cortexa API')
     .setDescription('Backend APIs for Cortexa')
     .setVersion('1.0')
+    .addBearerAuth()
+    .addApiKey(
+      { type: 'apiKey', in: 'header', name: 'X-API-Key' },
+      'workspaceApiKey',
+    )
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
 
   SwaggerModule.setup('api', app, document);
+  const developerDocument = SwaggerModule.createDocument(
+    app,
+    {
+      ...swaggerConfig,
+      info: { ...swaggerConfig.info, title: 'Cortexa Developer API' },
+    },
+    { include: [DeveloperModule] },
+  );
+  SwaggerModule.setup('developer-api', app, developerDocument, {
+    yamlDocumentUrl: '/developer-api-yaml',
+  });
 
   // Port
   const port = configService.get<number>('app.port') || 3001;

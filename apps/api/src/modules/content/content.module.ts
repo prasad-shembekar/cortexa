@@ -40,6 +40,11 @@ import {
     LibraryTransferService,
     ContentCaptureService,
   ],
-  exports: [ContentService, ContentRepository, ContentHistoryService],
+  exports: [
+    ContentService,
+    ContentRepository,
+    ContentHistoryService,
+    ContentCaptureService,
+  ],
 })
 export class ContentModule {}

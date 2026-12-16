@@ -90,6 +90,7 @@ try {
   let memoryEntries = [];
   let researchRun;
   let researchReads = 0;
+  let developerKeys = [];
   let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
@@ -387,6 +388,21 @@ try {
           amountPaid: 2000, currency: 'usd', issuedAt: '2026-12-17T00:00:00.000Z' }],
       };
     }
+    if (path === '/v1/organizations/deletion-fixture/developer/keys') {
+      if (route.request().method() === 'POST') {
+        const { workspaceId, label, scopes } = route.request().postDataJSON();
+        const record = { id: 'key-browser-fixture', workspaceId, label, scopes, requests: 0,
+          expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null, lastUsedAt: null };
+        developerKeys = [record];
+        data = { ...record, secret: 'cxk_browser_fixture_once' };
+      } else {
+        data = developerKeys;
+      }
+    }
+    if (path === '/v1/organizations/deletion-fixture/developer/keys/key-browser-fixture' && route.request().method() === 'DELETE') {
+      developerKeys[0].revokedAt = new Date().toISOString();
+      data = { revoked: true };
+    }
     if (path === '/v1/organizations/deletion-fixture/workspaces/deletion-workspace/settings'
       && route.request().method() === 'PATCH') {
       disposableWorkspaceName = route.request().postDataJSON().name;
@@ -670,6 +686,18 @@ try {
   await page.getByRole('heading', { name: 'Pro plan' }).waitFor();
   await page.getByRole('cell', { name: 'CX-2026-01' }).waitFor();
   await page.getByRole('button', { name: 'Open billing portal' }).waitFor();
+  await page.getByText('Workspace API keys', { exact: true }).click();
+  await page.getByLabel('Key name', { exact: true }).fill('Browser server integration');
+  await page.getByLabel('Search workspace', { exact: true }).check();
+  await page.getByRole('button', { name: 'Create API key' }).click();
+  const secret = page.getByLabel('API key secret', { exact: true });
+  await secret.waitFor();
+  if (await secret.inputValue() !== 'cxk_browser_fixture_once') throw new Error('Created key was not shown once.');
+  await page.getByRole('button', { name: 'Hide key' }).click();
+  await secret.waitFor({ state: 'hidden' });
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Revoke key' }).click();
+  await page.getByText('Revoked', { exact: true }).waitFor();
   await page.getByText('Organization and workspace settings', { exact: true }).click();
   await page.getByLabel('Name for Disposable workspace').fill('Renamed workspace');
   await page.getByRole('button', { name: 'Save workspace name' }).click();

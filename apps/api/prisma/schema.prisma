@@ -44,6 +44,7 @@ model User {
   ingestionBatches AttachmentBatch[]
   memoryPreferences AssistantMemoryPreference[]
   researchRuns ResearchRun[]
+  createdWorkspaceApiKeys WorkspaceApiKey[]
 
   @@index([deletedAt])
 }
@@ -459,6 +460,41 @@ model WorkspaceDocumentUsage {
 enum AiUsageKind {
   CHAT
   EMBEDDING
+}
+
+enum WorkspaceApiScope {
+  CONTENT_READ
+  CONTENT_WRITE
+  SEARCH_READ
+}
+
+model WorkspaceApiKey {
+  id           String @id
+  workspaceId  String
+  createdById  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy    User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  label        String
+  digest       String
+  scopes       WorkspaceApiScope[]
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  lastUsedAt   DateTime?
+  requests     BigInt @default(0)
+  dailyUsage   WorkspaceApiKeyDailyUsage[]
+
+  @@index([workspaceId, createdAt])
+  @@index([createdById])
+}
+
+model WorkspaceApiKeyDailyUsage {
+  keyId    String
+  day      DateTime @db.Date
+  requests Int
+  key      WorkspaceApiKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+
+  @@id([keyId, day])
 }
 
 model AiUsageEvent {
@@ -936,6 +972,7 @@ model Workspace {
   activity       WorkspaceActivity[]
   documentUsage  WorkspaceDocumentUsage[]
   aiUsageEvents AiUsageEvent[]
+  apiKeys WorkspaceApiKey[]
   memoryPreferences AssistantMemoryPreference[]
   researchRuns ResearchRun[]
 

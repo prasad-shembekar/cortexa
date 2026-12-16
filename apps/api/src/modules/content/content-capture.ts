@@ -7,6 +7,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   BlockType,
   ContentType,
@@ -21,16 +22,19 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { ContentRepository } from './content.repository';
 
-class CaptureDto {
+export class CaptureDto {
+  @ApiProperty({ maxLength: 200 })
   @IsString()
   @MaxLength(200)
   title!: string;
 
+  @ApiPropertyOptional({ maxLength: 2048 })
   @IsOptional()
   @IsString()
   @MaxLength(2048)
   url?: string;
 
+  @ApiPropertyOptional({ maxLength: 10_000 })
   @IsOptional()
   @IsString()
   @MaxLength(10_000)

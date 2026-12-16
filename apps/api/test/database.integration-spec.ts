@@ -1,6 +1,14 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  NotFoundException,
+  ValidationPipe,
+  VersioningType,
+  type INestApplication,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import type { App } from 'supertest/types';
 import {
   BlockType,
   ContentType,
@@ -47,6 +55,11 @@ import { ResearchWorkflowService } from '../src/modules/knowledge-assistant/rese
 import { ResearchWorkflowWorker } from '../src/modules/knowledge-assistant/research-workflow.worker';
 import { evaluateRetrieval } from '../src/modules/search/retrieval-evaluation';
 import { BillingService } from '../src/modules/billing/billing.service';
+import { WorkspaceApiKeyService } from '../src/modules/developer/workspace-api-key.service';
+import { WorkspaceApiKeyGuard } from '../src/modules/developer/workspace-api-key.guard';
+import { DeveloperController } from '../src/modules/developer/developer.controller';
+import { ContentService } from '../src/modules/content/content.service';
+import { SearchService } from '../src/modules/search/search.service';
 import {
   AiUsageService,
   providerUsage,
@@ -1331,6 +1344,157 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       blockRepository.findByContentForUser('integration-user-b', saved.id),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('enforces the workspace, scopes, expiration, rotation and revocation of developer API keys', async () => {
+    const owner = 'integration-user-a';
+    const member = 'integration-user-b';
+    const organizationId = 'developer-fixture';
+    const keyWorkspace = 'developer-workspace';
+    const sibling = 'developer-sibling';
+    await prisma.organization.create({
+      data: {
+        id: organizationId,
+        name: 'Developer team',
+        slug: organizationId,
+        members: {
+          create: [
+            { id: 'developer-owner', userId: owner, role: 'OWNER' },
+            { id: 'developer-member', userId: member, role: 'MEMBER' },
+          ],
+        },
+        workspaces: {
+          create: [
+            { id: keyWorkspace, name: 'API workspace', slug: 'api' },
+            { id: sibling, name: 'Sibling workspace', slug: 'sibling' },
+          ],
+        },
+      },
+    });
+    const seed = (id: string, workspaceId: string) =>
+      workspaceContext.run(
+        { id: workspaceId, organizationId, userId: owner },
+        () =>
+          contentRepository.create(id, owner, {
+            title: id,
+            type: ContentType.NOTE,
+            visibility: Visibility.PRIVATE,
+          }),
+      );
+    await seed('accessible-api-document', keyWorkspace);
+    await seed('outside-api-document', sibling);
+    const keys = new WorkspaceApiKeyService(prisma);
+    const input = {
+      workspaceId: keyWorkspace,
+      label: 'Server reader',
+      scopes: ['CONTENT_READ'] as const,
+      lifetimeDays: 7,
+    };
+    await expect(
+      keys.create(member, organizationId, {
+        ...input,
+        scopes: [...input.scopes],
+      }),
+    ).rejects.toThrow('administrators');
+    const created = await keys.create(owner, organizationId, {
+      ...input,
+      scopes: [...input.scopes],
+    });
+    expect((await keys.list(owner, organizationId))[0]).not.toHaveProperty(
+      'secret',
+    );
+    expect((await keys.list(owner, organizationId))[0]).not.toHaveProperty(
+      'digest',
+    );
+    const module = await Test.createTestingModule({
+      controllers: [DeveloperController],
+      providers: [
+        WorkspaceApiKeyGuard,
+        { provide: WorkspaceApiKeyService, useValue: keys },
+        {
+          provide: ContentService,
+          useValue: new ContentService(
+            contentRepository,
+            new IdService(),
+            logger,
+          ),
+        },
+        {
+          provide: ContentCaptureService,
+          useValue: new ContentCaptureService(contentRepository),
+        },
+        { provide: SearchService, useValue: {} },
+      ],
+    }).compile();
+    const app = module.createNestApplication<INestApplication<App>>();
+    app.enableVersioning({ type: VersioningType.URI });
+    app.useGlobalPipes(
+      new ValidationPipe({ transform: true, whitelist: true }),
+    );
+    await app.init();
+    try {
+      const http = request(app.getHttpServer());
+      await http.get('/v1/developer/content').expect(401);
+      await http
+        .get('/v1/developer/content/accessible-api-document')
+        .set('X-API-Key', created.secret)
+        .set('X-Workspace-Id', sibling)
+        .expect(200);
+      await http
+        .get('/v1/developer/content/outside-api-document')
+        .set('X-API-Key', created.secret)
+        .expect(404);
+      await http
+        .post('/v1/developer/capture')
+        .set('X-API-Key', created.secret)
+        .send({ title: 'Scope denied', text: 'Private' })
+        .expect(403);
+      expect((await keys.list(owner, organizationId))[0].requests).toBe(2);
+      const rotated = await keys.rotate(owner, organizationId, created.id);
+      await http
+        .get('/v1/developer/content')
+        .set('X-API-Key', created.secret)
+        .expect(401);
+      await http
+        .get('/v1/developer/content')
+        .set('X-API-Key', rotated.secret)
+        .expect(200);
+      await prisma.workspaceApiKey.update({
+        where: { id: rotated.id },
+        data: { createdAt: new Date(0), expiresAt: new Date(1000) },
+      });
+      await http
+        .get('/v1/developer/content')
+        .set('X-API-Key', rotated.secret)
+        .expect(401);
+      const writer = await keys.create(owner, organizationId, {
+        ...input,
+        scopes: ['CONTENT_WRITE'],
+      });
+      await http
+        .post('/v1/developer/capture')
+        .set('X-API-Key', writer.secret)
+        .send({ title: 'API note', text: 'Approved workspace note' })
+        .expect(201);
+      expect(
+        await prisma.content.count({
+          where: { title: 'API note', workspaceId: keyWorkspace },
+        }),
+      ).toBe(1);
+      await keys.revoke(owner, organizationId, writer.id);
+      await http
+        .post('/v1/developer/capture')
+        .set('X-API-Key', writer.secret)
+        .send({ title: 'Revoked key', text: 'No write' })
+        .expect(401);
+      expect(
+        await prisma.auditLog.count({
+          where: { organizationId, action: 'API_KEY_REVOKED' },
+        }),
+      ).toBe(1);
+    } finally {
+      await app.close();
+    }
+  }, 15_000);
 
   it('meters provider tokens, preserves estimates for unknown counts and enforces organization-wide AI limits', async () => {
     const user = 'integration-user-a';

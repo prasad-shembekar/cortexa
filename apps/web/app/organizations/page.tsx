@@ -4,6 +4,7 @@ import { OrganizationAudit } from "@/components/organizations/organization-audit
 
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { OrganizationBilling } from "@/components/content/organization-billing";
+import { OrganizationApiKeys } from "@/components/content/organization-api-keys";
 import { AppShell } from "@/components/layout/app-shell";
 
 import { Building2, Check, Copy, LoaderCircle, Plus, Users, X } from "lucide-react";
@@ -339,6 +340,9 @@ export default function OrganizationsPage() {
                   organizationId={selected.id}
                   opened={new URLSearchParams(window.location.search).get("billing") === selected.id}
                 />
+              )}
+              {["OWNER", "ADMIN"].includes(selected.members[0]?.role ?? "") && (
+                <OrganizationApiKeys key={selected.id + "-api-keys"} organizationId={selected.id} workspaces={selected.workspaces} />
               )}
               <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
                 <h2 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">Workspaces</h2>

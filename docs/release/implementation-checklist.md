@@ -165,16 +165,16 @@ Default dependency for this group: A tenancy; E entitlements where applicable.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| F-01 | Scoped API keys | — | — | Verify where applicable | — | Incomplete implementation |
-| F-02 | Cryptographically secure key generation | — | — | Verify where applicable | — | Incomplete implementation |
-| F-03 | Secure key hashing | — | — | Verify where applicable | — | Incomplete implementation |
-| F-04 | Expiration | — | — | Verify where applicable | — | Incomplete implementation |
-| F-05 | Rotation | — | — | Verify where applicable | — | Incomplete implementation |
-| F-06 | Revocation | — | — | Verify where applicable | — | Incomplete implementation |
-| F-07 | API key usage tracking | — | — | Verify where applicable | — | Incomplete implementation |
-| F-08 | Server-side scope enforcement | — | — | Verify where applicable | — | Incomplete implementation |
-| F-09 | Developer API documentation | — | — | Verify where applicable | — | Incomplete implementation |
-| F-10 | OpenAPI documentation | — | — | Verify where applicable | — | Incomplete implementation |
+| F-01 | Scoped API keys | Workspace API key migration | Organization-managed keys bound to one workspace and a permissions list | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
+| F-02 | Cryptographically secure key generation | Workspace API key migration | CSPRNG generates a public identifier and 256-bit secret | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
+| F-03 | Secure key hashing | Workspace API key migration | Store only a domain-bound SHA-256 digest and compare in constant time | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
+| F-04 | Expiration | Workspace API key migration | Enforce configured expiry on each request | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
+| F-05 | Rotation | Workspace API key migration | Atomic immediate revocation and one-time replacement | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
+| F-06 | Revocation | Workspace API key migration | Idempotent revocation, with creator role rechecked on every request | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
+| F-07 | API key usage tracking | Workspace API key migration | Request totals, last use and atomic per-key daily budgets | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
+| F-08 | Server-side scope enforcement | Workspace API key migration | Explicit per-route scopes and workspace context derived from the key | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
+| F-09 | Developer API documentation | Workspace API key migration | Developer API runbook and one-time secret management UI | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
+| F-10 | OpenAPI documentation | Workspace API key migration | Dedicated OpenAPI reference with key scheme and authentication scopes | Organization admin and key scopes | HTTP, database, unit or browser evidence | Implemented; external verification pending |
 | F-11 | Signed outgoing webhooks | — | — | Verify where applicable | — | Incomplete implementation |
 | F-12 | Webhook delivery retries | — | — | Verify where applicable | — | Incomplete implementation |
 | F-13 | Replay protection | — | — | Verify where applicable | — | Incomplete implementation |
