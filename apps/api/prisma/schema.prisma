@@ -238,6 +238,7 @@ model Attachment {
   restoredDigest String?
   processingError String?
   processedAt DateTime?
+  classification DocumentClassification?
 
   documentChunks DocumentChunk[]
   processingEvents DocumentProcessingOutboxEvent[]
@@ -557,6 +558,17 @@ enum DocumentProcessingOutboxStatus {
   DISPATCHED
   DEAD_LETTER
   REPLAYED
+}
+
+enum DocumentClassification {
+  INVOICE
+  AGREEMENT
+  RESEARCH
+  MEETING_NOTES
+  DATASET
+  IMAGE
+  MEDIA
+  GENERAL
 }
 
 enum DocumentProcessingStatus {

@@ -12,6 +12,7 @@ import { PrismaService } from '../../database/prisma/prisma.service';
 import { isManagedObject } from '../attachment/managed-object';
 import { revokePersonalArchive } from '../auth/personal-archive-retention';
 import { ClamAvScanner } from './clamav-scanner';
+import { classifyDocument } from './classify-document';
 
 import { DocumentChunker } from './document-chunker';
 import { DocumentTextExtractor } from './document-text-extractor';
@@ -97,6 +98,7 @@ export class DocumentProcessingProcessor extends WorkerHost {
           data: {
             scanState,
             scanDigest: scanState === 'CLEAN' ? checksum : null,
+            ...(scanState === 'QUARANTINED' ? { classification: null } : {}),
             ...(scanState === 'QUARANTINED'
               ? {
                   processingStatus: DocumentProcessingStatus.FAILED,
@@ -192,6 +194,10 @@ export class DocumentProcessingProcessor extends WorkerHost {
             processingStatus: DocumentProcessingStatus.COMPLETED,
             processingError: null,
             processedAt: new Date(),
+            classification: classifyDocument(
+              extracted.text,
+              attachment.mimeType,
+            ),
             metadata: {
               ...attachmentMetadata,
               extractionMethod: extracted.extractionMethod,

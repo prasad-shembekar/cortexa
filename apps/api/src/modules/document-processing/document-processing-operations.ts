@@ -22,11 +22,14 @@ function requiredOption(name: string, maxLength: number): string {
   return value;
 }
 
-async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
-  const eventId = requiredOption('event-id', 200);
-  const actor = requiredOption('actor', 200);
-  const reason = requiredOption('reason', 1_000);
-
+export async function replayDeadLetter(
+  prisma: PrismaClient,
+  {
+    eventId,
+    actor,
+    reason,
+  }: { eventId: string; actor: string; reason: string },
+): Promise<void> {
   await prisma.$transaction(async (transaction) => {
     const event = await transaction.documentProcessingOutboxEvent.findUnique({
       where: { id: eventId },
@@ -34,7 +37,6 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
         status: true,
         attempts: true,
         attachmentId: true,
-        userId: true,
       },
     });
 
@@ -42,13 +44,28 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
       throw new Error('Event does not exist or is not in DEAD_LETTER state');
     }
 
-    const attachment = await transaction.attachment.findUnique({
-      where: { id: event.attachmentId },
-      select: { id: true },
+    await transaction.$queryRaw`
+      SELECT "id" FROM "Attachment" WHERE "id" = ${event.attachmentId} FOR UPDATE
+    `;
+    const attachment = await transaction.attachment.findFirst({
+      where: {
+        id: event.attachmentId,
+        scanState: { not: 'QUARANTINED' },
+        processingStatus: { in: ['PENDING', 'FAILED'] },
+        content: { deletedAt: null },
+      },
+      select: { content: { select: { userId: true } } },
     });
     if (!attachment) {
-      throw new Error('The source attachment no longer exists');
+      throw new Error('The source attachment is no longer eligible for replay');
     }
+    const active = await transaction.documentProcessingOutboxEvent.count({
+      where: {
+        attachmentId: event.attachmentId,
+        status: { in: ['PENDING', 'PROCESSING'] },
+      },
+    });
+    if (active) throw new Error('The attachment already has an active event');
 
     const result = await transaction.documentProcessingOutboxEvent.updateMany({
       where: {
@@ -78,7 +95,7 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
     await transaction.documentProcessingOutboxEvent.create({
       data: {
         attachmentId: event.attachmentId,
-        userId: event.userId,
+        userId: attachment.content.userId,
       },
     });
 
@@ -91,9 +108,18 @@ async function replayDeadLetter(prisma: PrismaClient): Promise<void> {
       },
     });
   });
+}
 
-  process.stdout.write(`Requeued one document processing event: ${eventId}\n`);
-  process.stdout.write('Replay audit metadata was persisted.\n');
+export function inspectDeadLetters(prisma: PrismaClient, limit: number) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error('--limit must be an integer from 1 to 100');
+  }
+  return prisma.documentProcessingOutboxEvent.findMany({
+    where: { status: DocumentProcessingOutboxStatus.DEAD_LETTER },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+    select: { id: true, attachmentId: true, attempts: true, updatedAt: true },
+  });
 }
 
 async function pruneProcessed(prisma: PrismaClient): Promise<void> {
@@ -167,9 +193,9 @@ async function pruneProcessed(prisma: PrismaClient): Promise<void> {
 
 async function main(): Promise<void> {
   const command = process.argv[2];
-  if (!['replay', 'prune'].includes(command ?? '')) {
+  if (!['inspect', 'replay', 'prune'].includes(command ?? '')) {
     throw new Error(
-      'Usage: document-processing:replay --event-id <id> --actor <operator> --reason <reason> | document-processing:prune [--dry-run]',
+      'Usage: document-processing:inspect [--limit 25] | document-processing:replay --event-id <id> --actor <operator> --reason <reason> | document-processing:prune [--dry-run]',
     );
   }
   if (!process.env.DATABASE_URL) {
@@ -181,16 +207,35 @@ async function main(): Promise<void> {
   });
 
   try {
-    if (command === 'replay') await replayDeadLetter(prisma);
-    else await pruneProcessed(prisma);
+    if (command === 'inspect') {
+      const events = await inspectDeadLetters(
+        prisma,
+        Number(readOption('limit') ?? '25'),
+      );
+      process.stdout.write(`${JSON.stringify(events, null, 2)}\n`);
+    } else if (command === 'replay') {
+      const eventId = requiredOption('event-id', 200);
+      await replayDeadLetter(prisma, {
+        eventId,
+        actor: requiredOption('actor', 200),
+        reason: requiredOption('reason', 1_000),
+      });
+      process.stdout.write(
+        `Requeued document processing event ${eventId}. Replay audit metadata was persisted.\n`,
+      );
+    } else {
+      await pruneProcessed(prisma);
+    }
   } finally {
     await prisma.$disconnect();
   }
 }
 
-void main().catch((error: unknown) => {
-  process.stderr.write(
-    `Document processing operation failed: ${error instanceof Error ? error.message : 'unknown error'}\n`,
-  );
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  void main().catch((error: unknown) => {
+    process.stderr.write(
+      `Document processing operation failed: ${error instanceof Error ? error.message : 'unknown error'}\n`,
+    );
+    process.exitCode = 1;
+  });
+}

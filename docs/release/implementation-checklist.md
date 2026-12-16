@@ -66,10 +66,10 @@ Default dependency for this group: B resource access.
 | C-08 | Document preview generation | Attachments | On-demand larger first-page PDF and raster preview, alongside existing extracted text | Renderer, database and browser regressions | Native worker acceptance | Implemented; external verification pending |
 | C-09 | Bulk ingestion | Attachment batch migration | Multi-file import and retry in attachment panel | Creator- and workspace-scoped manifest; existing upload validation and scan flow | Database and browser regression | Implemented; external verification pending |
 | C-10 | Batch processing status | Same as C-09 | Durable recent imports with live attachment scan and extraction state | Batch progress uses the current attachment state | Database and browser regression | Implemented; external verification pending |
-| C-11 | Automatic document classification | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-11 | Automatic document classification | Classification migration | Worker labels scan-approved attachments; historical backfill uses extracted text | Digest scoped; clear on quarantine | Classifier, database and browser regression | Implemented; external verification pending |
 | C-12 | Processing and storage quotas | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-13 | Retry and failure recovery | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-14 | Dead-letter inspection and replay | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-13 | Retry and failure recovery | Existing outbox and queue | Dispatcher backoff, BullMQ bounded retries, and workspace-scoped retry for failed processing | Quarantined attachments cannot be retried | Dispatcher, processor and batch regression | Implemented; external verification pending |
+| C-14 | Dead-letter inspection and replay | Existing outbox and replay audit | Operator CLI lists bounded event metadata and replays one eligible event | Reject quarantine, deleted content and duplicate replay | Database replay and audit regression | Implemented; external verification pending |
 | C-15 | Storage lifecycle management | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
 | C-16 | Derived-data cleanup after deletion | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
 | C-17 | Complete document management frontend | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
@@ -457,7 +457,7 @@ Default dependency for this group: Matching main workstream.
 | M-46 | Text chunking and embedding generation | — | — | Verify where applicable | — | Incomplete implementation |
 | M-47 | Processing quotas | — | — | Verify where applicable | — | Incomplete implementation |
 | M-48 | Failed processing retries | — | — | Verify where applicable | — | Incomplete implementation |
-| M-49 | Dispatcher dead-letter inspection and recovery | — | — | Verify where applicable | — | Incomplete implementation |
+| M-49 | Dispatcher dead-letter inspection and recovery | See C-13 and C-14 | Shared retry and replay evidence | See C-14 | See C-14 | Implemented; external verification pending |
 | M-50 | Secure authenticated downloads | — | — | Verify where applicable | — | Incomplete implementation |
 | M-51 | Attachment deletion and derived-data cleanup | — | — | Verify where applicable | — | Incomplete implementation |
 | M-52 | Lexical retrieval | — | — | Verify where applicable | — | Incomplete implementation |
@@ -735,7 +735,7 @@ Default dependency for this group: Matching roadmap workstream.
 | P-06 | Production OCR provider integration and operational quotas | — | — | Verify where applicable | — | Incomplete implementation |
 | P-07 | Thumbnail and preview generation workers | — | — | Verify where applicable | — | Incomplete implementation |
 | P-08 | Bulk ingestion and batch status | — | — | Verify where applicable | — | Incomplete implementation |
-| P-09 | Document classification and operational recovery for dispatcher dead letters | — | — | Verify where applicable | — | Incomplete implementation |
+| P-09 | Document classification and operational recovery for dispatcher dead letters | See C-11 and C-14 | Shared classifier and operator recovery evidence | See C-11 and C-14 | See C-11 and C-14 | Implemented; external verification pending |
 | P-10 | Import/export workflows | H-24 for data export | Personal archive uses A-09 | See A-09 | Reuse personal archive evidence. Knowledge import and broader export remain open. | Incomplete implementation |
 | P-11 | Configurable and persistent summaries | — | — | Verify where applicable | — | Incomplete implementation |
 | P-12 | Automatic tagging and categorization | — | — | Verify where applicable | — | Incomplete implementation |

@@ -90,6 +90,17 @@ function formatFileSize(size: number): string {
   return `${(size / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
 
+const CLASSIFICATION_LABELS = {
+  INVOICE: "Invoice",
+  AGREEMENT: "Agreement",
+  RESEARCH: "Research",
+  MEETING_NOTES: "Meeting notes",
+  DATASET: "Dataset",
+  IMAGE: "Image",
+  MEDIA: "Media",
+  GENERAL: "General document",
+};
+
 function AttachmentIcon({ mimeType }: { mimeType: string }) {
   if (mimeType.startsWith("image/")) return <FileImage size={16} strokeWidth={1.6} />;
   if (mimeType.startsWith("video/")) return <Video size={16} strokeWidth={1.6} />;
@@ -429,6 +440,11 @@ export default function ContentDetailPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[11px] font-medium text-[var(--text-primary)]">{attachment.originalFileName}</p>
                       <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">{formatFileSize(attachment.size)} · {attachment.mimeType}</p>
+                      {attachment.scanState === "CLEAN" && attachment.classification && (
+                        <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                          {CLASSIFICATION_LABELS[attachment.classification]}
+                        </p>
+                      )}
                       <p className="mt-1 text-[9px] text-[var(--text-muted)]" role="status">{attachment.processingStatus === 'COMPLETED' ? 'Text extracted' : attachment.processingStatus === 'FAILED' ? `Processing failed: ${attachment.processingError ?? 'Unknown error'}` : attachment.processingStatus === 'PROCESSING' ? 'Extracting text…' : 'Queued for extraction'}</p>
                       {attachment.scanState === "QUARANTINED" && <p role="status" className="mt-1 text-xs text-[var(--danger)]">Quarantined. Download and extraction are blocked.</p>}
                       {attachment.scanState === "PENDING" && attachment.processingStatus !== "FAILED" && <p role="status" className="mt-1 text-xs text-[var(--text-secondary)]">Waiting for malware scan clearance.</p>}

@@ -272,6 +272,7 @@ describe('DocumentProcessingProcessor', () => {
       data: {
         scanState: 'QUARANTINED',
         scanDigest: null,
+        classification: null,
         processingStatus: DocumentProcessingStatus.FAILED,
         processingError:
           'The attachment was quarantined by the malware scanner.',

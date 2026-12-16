@@ -129,7 +129,8 @@ try {
       data = [{
         id: 'visual-fixture', contentId: 'version-fixture', originalFileName: 'Approved.pdf',
         mimeType: 'application/pdf', size: 100, storageProvider: 'CLOUDFLARE_R2',
-        scanState: 'CLEAN', processingStatus: 'COMPLETED', createdAt: new Date().toISOString(),
+        scanState: 'CLEAN', processingStatus: 'COMPLETED', classification: 'INVOICE',
+        createdAt: new Date().toISOString(),
       }];
     }
     if (path === '/v1/content/version-fixture/attachment-batches') {
@@ -365,6 +366,7 @@ try {
   await Promise.all([contentRequest(''), workspace.selectOption('')]);
 
   await page.goto(`${baseUrl}/information/version-fixture`);
+  await page.getByText('Invoice', { exact: true }).waitFor();
   await page.getByText('Visual preview', { exact: true }).click();
   await page.getByRole('img', { name: 'Scan-approved attachment preview' }).waitFor();
   const largerPreview = page.waitForResponse((response) =>

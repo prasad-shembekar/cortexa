@@ -24,6 +24,7 @@
     "outbox:replay": "node dist/modules/search-outbox/search-outbox-operations.js replay",
     "outbox:prune": "node dist/modules/search-outbox/search-outbox-operations.js prune",
     "document-processing:replay": "node dist/modules/document-processing/document-processing-operations.js replay",
+    "document-processing:inspect": "node dist/modules/document-processing/document-processing-operations.js inspect",
     "document-processing:prune": "node dist/modules/document-processing/document-processing-operations.js prune",
     "embedding-outbox:replay": "node dist/modules/search/embedding-outbox-operations.js replay",
     "embedding-outbox:prune": "node dist/modules/search/embedding-outbox-operations.js prune"

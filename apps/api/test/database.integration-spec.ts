@@ -38,6 +38,10 @@ import { ContentLinksService } from '../src/modules/content/content-links';
 import { LibraryTransferService } from '../src/modules/content/library-transfer';
 import { ContentCaptureService } from '../src/modules/content/content-capture';
 import { DocumentPreviewWorker } from '../src/modules/document-processing/document-preview.worker';
+import {
+  inspectDeadLetters,
+  replayDeadLetter,
+} from '../src/modules/document-processing/document-processing-operations';
 import { TagRepository } from '../src/modules/tag/tag.repository';
 import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
@@ -1274,6 +1278,75 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     expect(await prisma.documentProcessingOutboxEvent.count()).toBe(2);
   });
 
+  it('inspects dead letters without returning provider errors and audits one scoped replay', async () => {
+    const user = 'integration-user-a';
+    const document = await contentRepository.create(
+      'dead-letter-document',
+      user,
+      {
+        title: 'Dead letter document',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+      },
+    );
+    const attachment = await attachmentRepository.createUploaded(
+      user,
+      'dead-letter-attachment',
+      {
+        contentId: document.id,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        path: `attachments/${user}/${document.id}/dead-letter-attachment.pdf`,
+        extension: 'pdf',
+        originalFileName: 'document.pdf',
+        mimeType: 'application/pdf',
+        size: 10,
+      },
+    );
+    const [event] = await prisma.documentProcessingOutboxEvent.findMany();
+    await prisma.documentProcessingOutboxEvent.update({
+      where: { id: event.id },
+      data: {
+        status: 'DEAD_LETTER',
+        attempts: 12,
+        lastError: 'private provider error',
+      },
+    });
+    const inspect = await inspectDeadLetters(prisma, 10);
+    expect(inspect).toHaveLength(1);
+    expect(inspect[0]).toMatchObject({
+      id: event.id,
+      attachmentId: attachment.id,
+      attempts: 12,
+    });
+    expect(inspect[0]).not.toHaveProperty('lastError');
+    const replay = {
+      eventId: event.id,
+      actor: 'test operator',
+      reason: 'Queue recovered',
+    };
+    await prisma.attachment.update({
+      where: { id: attachment.id },
+      data: { scanState: 'QUARANTINED' },
+    });
+    await expect(replayDeadLetter(prisma, replay)).rejects.toThrow(
+      'no longer eligible',
+    );
+    await prisma.attachment.update({
+      where: { id: attachment.id },
+      data: { scanState: 'PENDING' },
+    });
+    await replayDeadLetter(prisma, replay);
+    await expect(replayDeadLetter(prisma, replay)).rejects.toThrow(
+      'DEAD_LETTER state',
+    );
+    await expect(inspectDeadLetters(prisma, 10)).resolves.toEqual([]);
+    expect(
+      await prisma.documentProcessingOutboxReplayAudit.count({
+        where: { eventId: event.id, actor: replay.actor, previousAttempts: 12 },
+      }),
+    ).toBe(1);
+  });
+
   it('renders only exact approved bytes and hides stale or quarantined thumbnails', async () => {
     const user = 'integration-user-a';
     const file = Buffer.from('preview source bytes');
@@ -1319,6 +1392,17 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(worker.processNext(render)).resolves.toBe(false);
     expect(downloadStream).toHaveBeenCalledTimes(2);
     expect(render).toHaveBeenCalledTimes(1);
+    await prisma.attachment.update({
+      where: { id: 'visual-clean' },
+      data: { processingStatus: 'COMPLETED' },
+    });
+    await expect(worker.classifyNext()).resolves.toBe(true);
+    await expect(worker.classifyNext()).resolves.toBe(false);
+    expect(
+      await prisma.attachment.findUniqueOrThrow({
+        where: { id: 'visual-clean' },
+      }),
+    ).toMatchObject({ classification: 'GENERAL' });
     expect(
       await attachmentRepository.findVisualForUser(
         'integration-user-b',
@@ -1352,7 +1436,11 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     ).toBeNull();
     await prisma.attachment.update({
       where: { id: 'visual-clean' },
-      data: { scanState: 'QUARANTINED', scanDigest: null },
+      data: {
+        scanState: 'QUARANTINED',
+        scanDigest: null,
+        classification: null,
+      },
     });
     expect(
       await attachmentRepository.findVisualForUser(

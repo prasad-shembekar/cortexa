@@ -6,6 +6,7 @@ import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service'
 import { readVerifiedObject } from '../../common/storage/verified-object';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { isManagedObject } from '../attachment/managed-object';
+import { classifyDocument } from './classify-document';
 import {
   PREVIEW_INPUT_LIMIT,
   PREVIEW_MIME_TYPES,
@@ -40,12 +41,53 @@ export class DocumentPreviewWorker implements OnModuleInit, OnModuleDestroy {
     if (this.stopping) return;
     this.timer = setTimeout(() => {
       this.active = this.processNext()
+        .then((processed) => processed || this.classifyNext())
         .then((processed) => this.schedule(processed ? 200 : 5_000))
         .catch(() => {
           this.logger.warn('Document preview queue is unavailable');
           this.schedule(5_000);
         });
     }, delay);
+  }
+
+  async classifyNext(): Promise<boolean> {
+    const attachment = await this.prisma.attachment.findFirst({
+      where: {
+        classification: null,
+        processingStatus: 'COMPLETED',
+        scanState: 'CLEAN',
+        content: { deletedAt: null },
+      },
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        mimeType: true,
+        scanDigest: true,
+        documentChunks: {
+          select: { text: true },
+          orderBy: { chunkIndex: 'asc' },
+          take: 12,
+        },
+      },
+    });
+    if (!attachment) return false;
+    await this.prisma.attachment.updateMany({
+      where: {
+        id: attachment.id,
+        classification: null,
+        processingStatus: 'COMPLETED',
+        scanState: 'CLEAN',
+        scanDigest: attachment.scanDigest,
+        content: { deletedAt: null },
+      },
+      data: {
+        classification: classifyDocument(
+          attachment.documentChunks.map(({ text }) => text).join('\n'),
+          attachment.mimeType,
+        ),
+      },
+    });
+    return true;
   }
 
   async processNext(render = renderDocumentPreview): Promise<boolean> {

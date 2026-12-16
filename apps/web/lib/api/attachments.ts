@@ -9,6 +9,7 @@ export interface AttachmentItem {
   size: number;
   storageProvider: string;
   processingStatus: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  classification?: "INVOICE" | "AGREEMENT" | "RESEARCH" | "MEETING_NOTES" | "DATASET" | "IMAGE" | "MEDIA" | "GENERAL" | null;
   scanState?: 'PENDING' | 'CLEAN' | 'QUARANTINED';
   processingError?: string | null;
   processedAt?: string | null;
