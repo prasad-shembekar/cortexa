@@ -83,6 +83,8 @@ try {
   let batchFiles = [];
   let batchAttempts = 0;
   let summaryStyle;
+  let categoryOverride;
+  let reviewedTag;
   let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
@@ -149,8 +151,23 @@ try {
         id: 'visual-fixture', contentId: 'version-fixture', originalFileName: 'Approved.pdf',
         mimeType: 'application/pdf', size: 100, storageProvider: 'CLOUDFLARE_R2',
         scanState: 'CLEAN', processingStatus: 'COMPLETED', classification: 'INVOICE',
+        classificationOverride: categoryOverride,
         createdAt: new Date().toISOString(),
       }];
+    }
+    if (path === '/v1/attachments/visual-fixture/classification') {
+      categoryOverride = route.request().postDataJSON().classification;
+      data = { classification: categoryOverride };
+    }
+    if (path === '/v1/content/version-fixture/tag-suggestions') {
+      data = reviewedTag ? [] : [{ id: 'tag-suggestion', name: 'Finance', source: 'Approved.pdf' }];
+    }
+    if (path === '/v1/content/version-fixture/tag-suggestions/tag-suggestion') {
+      reviewedTag = route.request().postDataJSON().name;
+      data = { reviewed: true };
+    }
+    if (path === '/v1/content/version-fixture/tags' && reviewedTag) {
+      data = [{ id: 'reviewed-tag', name: reviewedTag }];
     }
     if (path === '/v1/attachments/quota') {
       data = {
@@ -391,7 +408,12 @@ try {
   await Promise.all([contentRequest(''), workspace.selectOption('')]);
 
   await page.goto(`${baseUrl}/information/version-fixture`);
-  await page.getByText('Invoice', { exact: true }).waitFor();
+  const category = page.getByRole('combobox', { name: 'Category' });
+  await category.selectOption('AGREEMENT');
+  await page.waitForFunction(() => document.querySelector('select option:checked[value="AGREEMENT"]'));
+  await page.getByLabel('Suggested tag from Approved.pdf').fill('Accounts payable');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove Accounts payable tag' }).waitFor();
   await page.getByLabel('Summary style').selectOption('BRIEF');
   await page.getByRole('button', { name: 'Generate AI summary' }).click();
   await page.getByText('The invoice lists payment terms. [S1]', { exact: true }).waitFor();

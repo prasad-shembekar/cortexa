@@ -116,6 +116,7 @@ describe('DocumentProcessingProcessor', () => {
           },
           contentVersionFile: { updateMany: versionFilesUpdate },
           documentSummary: { updateMany: summaryUpdate },
+          attachmentTagSuggestion: { deleteMany: jest.fn() },
           personalArchive: { deleteMany: archiveDelete },
           managedObjectDeletion: { upsert: archiveCleanup },
           documentChunk: {
@@ -284,6 +285,8 @@ describe('DocumentProcessingProcessor', () => {
         scanState: 'QUARANTINED',
         scanDigest: null,
         classification: null,
+        classificationOverride: null,
+        tagSuggestionDigest: null,
         quarantinedAt,
         processingStatus: DocumentProcessingStatus.FAILED,
         processingError:

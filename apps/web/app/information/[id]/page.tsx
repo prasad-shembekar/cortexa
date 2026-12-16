@@ -23,6 +23,7 @@ import { DocumentExtractionPreview } from "@/components/content/document-extract
 import { DocumentVisualPreview } from "@/components/content/document-visual-preview";
 import { AttachmentBatches } from "@/components/content/attachment-batches";
 import { DocumentSummary } from "@/components/content/document-summary";
+import { DocumentCategory } from "@/components/content/document-category";
 import { ContentHistoryPanel } from "@/components/content/content-history-panel";
 import { AppShell } from "@/components/layout/app-shell";
 import {
@@ -89,17 +90,6 @@ function formatFileSize(size: number): string {
   if (size < 1024 * 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`;
   return `${(size / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
-
-const CLASSIFICATION_LABELS = {
-  INVOICE: "Invoice",
-  AGREEMENT: "Agreement",
-  RESEARCH: "Research",
-  MEETING_NOTES: "Meeting notes",
-  DATASET: "Dataset",
-  IMAGE: "Image",
-  MEDIA: "Media",
-  GENERAL: "General document",
-};
 
 function AttachmentIcon({ mimeType }: { mimeType: string }) {
   if (mimeType.startsWith("image/")) return <FileImage size={16} strokeWidth={1.6} />;
@@ -441,9 +431,7 @@ export default function ContentDetailPage() {
                       <p className="truncate text-[11px] font-medium text-[var(--text-primary)]">{attachment.originalFileName}</p>
                       <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">{formatFileSize(attachment.size)} · {attachment.mimeType}</p>
                       {attachment.scanState === "CLEAN" && attachment.classification && (
-                        <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                          {CLASSIFICATION_LABELS[attachment.classification]}
-                        </p>
+                        <DocumentCategory attachmentId={attachment.id} automatic={attachment.classification} override={attachment.classificationOverride} />
                       )}
                       <p className="mt-1 text-[9px] text-[var(--text-muted)]" role="status">{attachment.processingStatus === 'COMPLETED' ? 'Text extracted' : attachment.processingStatus === 'FAILED' ? `Processing failed: ${attachment.processingError ?? 'Unknown error'}` : attachment.processingStatus === 'PROCESSING' ? 'Extracting text…' : 'Queued for extraction'}</p>
                       {attachment.scanState === "QUARANTINED" && (

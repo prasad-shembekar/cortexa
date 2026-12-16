@@ -99,7 +99,12 @@ export class DocumentProcessingProcessor extends WorkerHost {
             scanState,
             scanDigest: scanState === 'CLEAN' ? checksum : null,
             ...(scanState === 'QUARANTINED'
-              ? { classification: null, quarantinedAt: new Date() }
+              ? {
+                  classification: null,
+                  classificationOverride: null,
+                  tagSuggestionDigest: null,
+                  quarantinedAt: new Date(),
+                }
               : {}),
             ...(scanState === 'QUARANTINED'
               ? {
@@ -114,6 +119,9 @@ export class DocumentProcessingProcessor extends WorkerHost {
         if (updated.count !== 1)
           throw new BadRequestException('The attachment is quarantined.');
         if (quarantined) {
+          await tx.attachmentTagSuggestion.deleteMany({
+            where: { attachmentId },
+          });
           await tx.documentSummary.updateMany({
             where: { contentId: attachment.contentId },
             data: { answer: null },

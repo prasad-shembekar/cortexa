@@ -87,10 +87,10 @@ Default dependency for this group: C trusted ingestion; B tenancy.
 | D-05 | Citation navigation | See D-04 | Excerpt citation links navigate to the attachment | Scoped attachment detail | Browser citation regression | Implemented; external verification pending |
 | D-06 | Workspace authorization | See D-01 | Existing workspace scope on summary reads and writes | Cross-workspace and revoked-member denial | Database authorization regression | Implemented; external verification pending |
 | D-07 | Stale-summary handling when source content changes | See D-01 | Fingerprint source snapshot; show regeneration when stale | Hide stale answer and clear it on quarantine or file deletion | Database race and browser stale state | Implemented; external verification pending |
-| D-08 | Automatic tagging | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-09 | Automatic categorization | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-10 | User review and correction | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-11 | Idempotent background processing | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-08 | Automatic tagging | Document tag review migration | Worker proposes category labels and matching workspace tags from extracted text | Approval applies tags in the selected workspace | Database and browser review regressions | Implemented; external verification pending |
+| D-09 | Automatic categorization | See C-11 and D-08 | Shared attachment classification with user override | Clean attachments only | Classification tests and browser correction | Implemented; external verification pending |
+| D-10 | User review and correction | See D-08 | Edit and apply or dismiss a suggestion; correct or reset the category | Scoped review and duplicate-review rejection | Database and browser regressions | Implemented; external verification pending |
+| D-11 | Idempotent background processing | See D-08 | Per-file scan digest and database claim prevent duplicate suggestions | Quarantine invalidates generated suggestions | Database worker regression | Implemented; external verification pending |
 | D-12 | Entity extraction | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
 | D-13 | Relationship extraction | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
 | D-14 | Entity and relationship persistence | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |

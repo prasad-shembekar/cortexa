@@ -240,6 +240,8 @@ model Attachment {
   processingError String?
   processedAt DateTime?
   classification DocumentClassification?
+  classificationOverride DocumentClassification?
+  tagSuggestionDigest String?
   quarantinedAt DateTime?
   quarantineCleanupAt DateTime?
 
@@ -247,6 +249,7 @@ model Attachment {
   processingEvents DocumentProcessingOutboxEvent[]
   visualPreview AttachmentVisualPreview?
   batchItem AttachmentBatchItem?
+  tagSuggestions AttachmentTagSuggestion[]
 
   createdAt DateTime @default(now())
 
@@ -254,6 +257,17 @@ model Attachment {
 
   @@index([contentId])
   @@index([processingStatus])
+}
+
+model AttachmentTagSuggestion {
+  id           String @id @default(uuid())
+  attachmentId String
+  attachment   Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  sourceDigest String
+  name         String
+  reviewedAt   DateTime?
+
+  @@unique([attachmentId, name])
 }
 
 enum DocumentSummaryStyle {

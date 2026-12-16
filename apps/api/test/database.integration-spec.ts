@@ -26,6 +26,7 @@ import { BlockRepository } from '../src/modules/block/block.repository';
 import { AttachmentRepository } from '../src/modules/attachment/attachment.repository';
 import { AttachmentService } from '../src/modules/attachment/attachment.service';
 import { AttachmentBatchService } from '../src/modules/attachment/attachment-batch.service';
+import { DocumentOrganizationService } from '../src/modules/attachment/document-organization.service';
 import { ManagedObjectDeletionWorker } from '../src/modules/attachment/managed-object-deletion.worker';
 import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
 import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-processing/document-processing-outbox.dispatcher';
@@ -1513,6 +1514,18 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(worker.processNext(render)).resolves.toBe(false);
     expect(downloadStream).toHaveBeenCalledTimes(2);
     expect(render).toHaveBeenCalledTimes(1);
+    await prisma.documentChunk.create({
+      data: {
+        id: 'visual-approved-chunk',
+        attachmentId: 'visual-clean',
+        contentId: document.id,
+        chunkIndex: 0,
+        text: 'Invoice amount due and subtotal',
+        startOffset: 0,
+        endOffset: 31,
+        characterCount: 31,
+      },
+    });
     await prisma.attachment.update({
       where: { id: 'visual-clean' },
       data: { processingStatus: 'COMPLETED' },
@@ -1523,7 +1536,44 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       await prisma.attachment.findUniqueOrThrow({
         where: { id: 'visual-clean' },
       }),
-    ).toMatchObject({ classification: 'GENERAL' });
+    ).toMatchObject({ classification: 'INVOICE' });
+    const organization = new DocumentOrganizationService(
+      prisma,
+      new IdService(),
+    );
+    const [suggestion] = await organization.suggestions(user, document.id);
+    expect(suggestion.name).toBe('Finance');
+    await expect(
+      organization.suggestions('integration-user-b', document.id),
+    ).resolves.toEqual([]);
+    await expect(
+      organization.review(
+        'integration-user-b',
+        document.id,
+        suggestion.id,
+        'ACCEPT',
+      ),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      organization.classify('integration-user-b', 'visual-clean', 'GENERAL'),
+    ).rejects.toThrow(NotFoundException);
+    await organization.classify(user, 'visual-clean', 'AGREEMENT');
+    await organization.review(
+      user,
+      document.id,
+      suggestion.id,
+      'ACCEPT',
+      'Accounts payable',
+    );
+    expect(
+      await new TagRepository(prisma).findForContent(user, document.id),
+    ).toMatchObject([{ name: 'Accounts payable' }]);
+    await expect(organization.suggestions(user, document.id)).resolves.toEqual(
+      [],
+    );
+    await expect(
+      organization.review(user, document.id, suggestion.id, 'ACCEPT'),
+    ).rejects.toThrow('already reviewed');
     expect(
       await attachmentRepository.findVisualForUser(
         'integration-user-b',
@@ -1561,6 +1611,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         scanState: 'QUARANTINED',
         scanDigest: null,
         classification: null,
+        classificationOverride: null,
       },
     });
     expect(

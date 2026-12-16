@@ -7,6 +7,7 @@ import { readVerifiedObject } from '../../common/storage/verified-object';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { isManagedObject } from '../attachment/managed-object';
 import { classifyDocument } from './classify-document';
+import { writeDocumentTagSuggestions } from './document-tag-suggestions';
 import {
   PREVIEW_INPUT_LIMIT,
   PREVIEW_MIME_TYPES,
@@ -51,43 +52,53 @@ export class DocumentPreviewWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   async classifyNext(): Promise<boolean> {
-    const attachment = await this.prisma.attachment.findFirst({
-      where: {
-        classification: null,
-        processingStatus: 'COMPLETED',
-        scanState: 'CLEAN',
-        content: { deletedAt: null },
-      },
-      orderBy: { id: 'asc' },
-      select: {
-        id: true,
-        mimeType: true,
-        scanDigest: true,
-        documentChunks: {
-          select: { text: true },
-          orderBy: { chunkIndex: 'asc' },
-          take: 12,
+    return this.prisma.$transaction(async (tx) => {
+      const [job] = await tx.$queryRaw<{ id: string; scanDigest: string }[]>`
+        SELECT attachment."id", attachment."scanDigest"
+        FROM "Attachment" attachment JOIN "Content" content
+          ON content."id" = attachment."contentId"
+        WHERE attachment."scanState" = 'CLEAN' AND attachment."processingStatus" = 'COMPLETED'
+          AND attachment."scanDigest" IS NOT NULL AND content."deletedAt" IS NULL
+          AND (attachment."classification" IS NULL OR attachment."tagSuggestionDigest" IS NULL
+            OR attachment."tagSuggestionDigest" <> attachment."scanDigest")
+        ORDER BY attachment."id" FOR UPDATE OF attachment SKIP LOCKED LIMIT 1
+      `;
+      if (!job) return false;
+      const attachment = await tx.attachment.findUniqueOrThrow({
+        where: { id: job.id },
+        select: {
+          id: true,
+          mimeType: true,
+          classification: true,
+          content: { select: { workspaceId: true } },
+          documentChunks: {
+            select: { text: true },
+            orderBy: { chunkIndex: 'asc' },
+            take: 12,
+          },
         },
-      },
+      });
+      const text = attachment.documentChunks
+        .map((chunk) => chunk.text)
+        .join('\n');
+      const classification =
+        attachment.classification ??
+        classifyDocument(text, attachment.mimeType);
+      if (!attachment.classification) {
+        await tx.attachment.update({
+          where: { id: job.id },
+          data: { classification },
+        });
+      }
+      await writeDocumentTagSuggestions(
+        tx,
+        attachment,
+        job.scanDigest,
+        classification,
+        text,
+      );
+      return true;
     });
-    if (!attachment) return false;
-    await this.prisma.attachment.updateMany({
-      where: {
-        id: attachment.id,
-        classification: null,
-        processingStatus: 'COMPLETED',
-        scanState: 'CLEAN',
-        scanDigest: attachment.scanDigest,
-        content: { deletedAt: null },
-      },
-      data: {
-        classification: classifyDocument(
-          attachment.documentChunks.map(({ text }) => text).join('\n'),
-          attachment.mimeType,
-        ),
-      },
-    });
-    return true;
   }
 
   async processNext(render = renderDocumentPreview): Promise<boolean> {

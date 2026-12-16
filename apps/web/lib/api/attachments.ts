@@ -1,5 +1,9 @@
 import { apiFetch, apiRequest } from "@/lib/api/client";
 
+export type DocumentClassification =
+  | "INVOICE" | "AGREEMENT" | "RESEARCH" | "MEETING_NOTES"
+  | "DATASET" | "IMAGE" | "MEDIA" | "GENERAL";
+
 export interface AttachmentItem {
   id: string;
   contentId: string;
@@ -9,7 +13,8 @@ export interface AttachmentItem {
   size: number;
   storageProvider: string;
   processingStatus: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
-  classification?: "INVOICE" | "AGREEMENT" | "RESEARCH" | "MEETING_NOTES" | "DATASET" | "IMAGE" | "MEDIA" | "GENERAL" | null;
+  classification?: DocumentClassification | null;
+  classificationOverride?: DocumentClassification | null;
   scanState?: 'PENDING' | 'CLEAN' | 'QUARANTINED';
   quarantineCleanupAt?: string | null;
   processingError?: string | null;
