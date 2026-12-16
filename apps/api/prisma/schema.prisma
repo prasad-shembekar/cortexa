@@ -239,6 +239,7 @@ model Attachment {
 
   documentChunks DocumentChunk[]
   processingEvents DocumentProcessingOutboxEvent[]
+  visualPreview AttachmentVisualPreview?
 
   createdAt DateTime @default(now())
 
@@ -246,6 +247,17 @@ model Attachment {
 
   @@index([contentId])
   @@index([processingStatus])
+}
+
+model AttachmentVisualPreview {
+  attachmentId String @id
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  sourceDigest String
+  availableAt DateTime @default(now())
+  attempts Int @default(0)
+  completedAt DateTime?
+  thumbnail Bytes?
+  preview Bytes?
 }
 
 model ManagedObjectDeletion {

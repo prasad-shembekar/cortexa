@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { inflateRawSync, inflateSync } from 'node:zlib';
+import { extractLocalOcr } from './local-document-ocr';
 
 const MAX_DOCX_DOCUMENT_XML_BYTES = 10 * 1024 * 1024;
 const MAX_PDF_STREAM_BYTES = 10 * 1024 * 1024;
@@ -270,17 +271,23 @@ export class DocumentTextExtractor {
     buffer: Buffer,
     mimeType: string,
   ): Promise<ExtractedDocument> {
-    const endpoint = this.config.get<string>('DOCUMENT_OCR_ENDPOINT');
-
-    if (!endpoint) {
-      throw new ServiceUnavailableException(
-        'OCR is required but DOCUMENT_OCR_ENDPOINT is not configured.',
-      );
-    }
-
     if (buffer.length > MAX_OCR_INPUT_BYTES) {
       throw new BadRequestException(
         'The document exceeds the 20 MB OCR input limit.',
+      );
+    }
+    if (this.config.get<string>('DOCUMENT_OCR_ENGINE') === 'tesseract') {
+      const text = await extractLocalOcr(
+        buffer,
+        mimeType,
+        this.config.get<string>('DOCUMENT_OCR_LANGUAGE', 'eng'),
+      );
+      return { text, extractionMethod: 'ocr' };
+    }
+    const endpoint = this.config.get<string>('DOCUMENT_OCR_ENDPOINT');
+    if (!endpoint) {
+      throw new ServiceUnavailableException(
+        'OCR is required but DOCUMENT_OCR_ENDPOINT is not configured.',
       );
     }
 
@@ -293,12 +300,18 @@ export class DocumentTextExtractor {
       );
     }
 
-    const isLocalEndpoint = ['localhost', '127.0.0.1', '::1'].includes(
+    const isLocalEndpoint = ['localhost', '127.0.0.1', '[::1]'].includes(
       ocrUrl.hostname,
     );
     if (
-      ocrUrl.protocol !== 'https:' &&
-      !(process.env.NODE_ENV !== 'production' && isLocalEndpoint)
+      ocrUrl.username ||
+      ocrUrl.password ||
+      (ocrUrl.protocol !== 'https:' &&
+        !(
+          ocrUrl.protocol === 'http:' &&
+          process.env.NODE_ENV !== 'production' &&
+          isLocalEndpoint
+        ))
     ) {
       throw new ServiceUnavailableException(
         'The OCR endpoint must use HTTPS outside local development.',
@@ -320,9 +333,11 @@ export class DocumentTextExtractor {
         contentBase64: buffer.toString('base64'),
       }),
       signal: AbortSignal.timeout(60000),
+      redirect: 'error',
     });
 
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
       throw new ServiceUnavailableException(
         `OCR provider returned HTTP ${response.status}.`,
       );
@@ -330,6 +345,7 @@ export class DocumentTextExtractor {
 
     const contentLength = Number(response.headers.get('content-length') ?? 0);
     if (contentLength > MAX_OCR_RESPONSE_BYTES) {
+      await response.body?.cancel().catch(() => undefined);
       throw new ServiceUnavailableException(
         'OCR provider response exceeds the 5 MB response limit.',
       );

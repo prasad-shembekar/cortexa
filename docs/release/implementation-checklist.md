@@ -61,9 +61,9 @@ Default dependency for this group: B resource access.
 | C-03 | Persist scan states and quarantine detected uploads | Same migration | DocumentProcessingProcessor and attachment UI | Quarantine blocks releases and user-triggered retries | Worker regression with simulated detection; live acceptance pending | Implemented; external verification pending |
 | C-04 | Release only the exact scan-approved bytes | Same migration | Download service verifies the approved digest | Scoped lookup and digest validation | Unit tests reject quarantined and changed bytes | Implemented and verified |
 | C-05 | Block unscanned downloads, previews, summaries, chunks and vectors | Same migration | Attachment, assistant, search and embedding code | Scan-state and tenant predicates | PGLite verifies pending sources are excluded from vector and summary retrieval | Implemented and verified |
-| C-06 | Production OCR provider integration | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-07 | Document thumbnail generation | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-08 | Document preview generation | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-06 | Production OCR provider integration | Worker | Bounded HTTP adapter and worker-image Tesseract adapter | Adapter tests | Native worker and provider acceptance | Implemented; external verification pending |
+| C-07 | Document thumbnail generation | Attachments | Private, digest-bound first-page PDF and raster thumbnails | Renderer and database regression | Native worker acceptance | Implemented; external verification pending |
+| C-08 | Document preview generation | Attachments | On-demand larger first-page PDF and raster preview, alongside existing extracted text | Renderer, database and browser regressions | Native worker acceptance | Implemented; external verification pending |
 | C-09 | Bulk ingestion | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
 | C-10 | Batch processing status | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
 | C-11 | Automatic document classification | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |

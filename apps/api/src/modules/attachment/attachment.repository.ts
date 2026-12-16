@@ -212,6 +212,27 @@ export class AttachmentRepository extends BaseRepository {
     });
   }
 
+  async findVisualForUser(
+    userId: string,
+    id: string,
+    variant: 'thumbnail' | 'preview',
+  ) {
+    const source = await this.prisma.attachment.findFirst({
+      where: {
+        id,
+        scanState: 'CLEAN',
+        content: { ...workspaceScope(userId), deletedAt: null },
+      },
+      select: {
+        scanDigest: true,
+        visualPreview: { select: { sourceDigest: true, [variant]: true } },
+      },
+    });
+    const visual = source?.visualPreview;
+    if (!visual || visual.sourceDigest !== source?.scanDigest) return null;
+    return visual[variant] ?? null;
+  }
+
   /**
    * Find attachment by id.
    */

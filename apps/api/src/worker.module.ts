@@ -18,6 +18,7 @@ import { AccountErasureWorker } from './modules/auth/account-erasure.worker';
 import { PersonalArchiveBuilder } from './modules/auth/personal-archive-builder';
 import { PersonalArchiveWorker } from './modules/auth/personal-archive.worker';
 import { BrowserPushWorker } from './modules/notification/browser-push.worker';
+import { DocumentPreviewWorker } from './modules/document-processing/document-preview.worker';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { BrowserPushWorker } from './modules/notification/browser-push.worker';
     PersonalArchiveBuilder,
     PersonalArchiveWorker,
     BrowserPushWorker,
+    DocumentPreviewWorker,
   ],
 })
 export class WorkerModule {}

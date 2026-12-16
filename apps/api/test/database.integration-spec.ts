@@ -35,6 +35,7 @@ import { BulkContentService } from '../src/modules/content/bulk-content';
 import { ContentLinksService } from '../src/modules/content/content-links';
 import { LibraryTransferService } from '../src/modules/content/library-transfer';
 import { ContentCaptureService } from '../src/modules/content/content-capture';
+import { DocumentPreviewWorker } from '../src/modules/document-processing/document-preview.worker';
 import { TagRepository } from '../src/modules/tag/tag.repository';
 import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
@@ -1181,6 +1182,101 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       blockRepository.findByContentForUser('integration-user-b', saved.id),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('renders only exact approved bytes and hides stale or quarantined thumbnails', async () => {
+    const user = 'integration-user-a';
+    const file = Buffer.from('preview source bytes');
+    const digest = createHash('sha256').update(file).digest('hex');
+    const document = await contentRepository.create('visual-document', user, {
+      title: 'Visual document',
+      type: ContentType.PDF,
+      visibility: Visibility.PRIVATE,
+    });
+    for (const id of ['visual-clean', 'visual-pending', 'visual-replaced']) {
+      await attachmentRepository.createUploaded(user, id, {
+        contentId: document.id,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        path: `attachments/${user}/${document.id}/${id}.pdf`,
+        extension: 'pdf',
+        originalFileName: 'source.pdf',
+        mimeType: 'application/pdf',
+        size: file.length,
+      });
+      if (id !== 'visual-pending') {
+        await prisma.attachment.update({
+          where: { id },
+          data: { scanState: 'CLEAN', scanDigest: digest },
+        });
+      }
+    }
+    const downloadStream = jest.fn((key: string) =>
+      Promise.resolve({
+        body: Readable.from([
+          key.endsWith('visual-clean.pdf') ? file : Buffer.alloc(file.length),
+        ]),
+        length: file.length,
+      }),
+    );
+    const storage = { downloadStream } as unknown as CloudflareR2Service;
+    const worker = new DocumentPreviewWorker(prisma, storage, logger);
+    const render = jest.fn().mockResolvedValue({
+      thumbnail: Buffer.from('thumb'),
+      preview: Buffer.from('preview'),
+    });
+    await expect(worker.processNext(render)).resolves.toBe(true);
+    await expect(worker.processNext(render)).resolves.toBe(true);
+    await expect(worker.processNext(render)).resolves.toBe(false);
+    expect(downloadStream).toHaveBeenCalledTimes(2);
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(
+      await attachmentRepository.findVisualForUser(
+        'integration-user-b',
+        'visual-clean',
+        'thumbnail',
+      ),
+    ).toBeNull();
+    const thumbnail = await attachmentRepository.findVisualForUser(
+      user,
+      'visual-clean',
+      'thumbnail',
+    );
+    expect(thumbnail && Buffer.from(thumbnail).toString()).toBe('thumb');
+    expect(
+      await attachmentRepository.findVisualForUser(
+        user,
+        'visual-replaced',
+        'preview',
+      ),
+    ).toBeNull();
+    await prisma.attachment.update({
+      where: { id: 'visual-clean' },
+      data: { scanDigest: 'b'.repeat(64) },
+    });
+    expect(
+      await attachmentRepository.findVisualForUser(
+        user,
+        'visual-clean',
+        'preview',
+      ),
+    ).toBeNull();
+    await prisma.attachment.update({
+      where: { id: 'visual-clean' },
+      data: { scanState: 'QUARANTINED', scanDigest: null },
+    });
+    expect(
+      await attachmentRepository.findVisualForUser(
+        user,
+        'visual-clean',
+        'preview',
+      ),
+    ).toBeNull();
+    await attachmentRepository.delete(user, 'visual-clean');
+    expect(
+      await prisma.attachmentVisualPreview.count({
+        where: { attachmentId: 'visual-clean' },
+      }),
+    ).toBe(0);
   });
 
   it('supports owner-scoped trash, restore, and search re-indexing for content and folders', async () => {

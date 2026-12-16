@@ -24,6 +24,8 @@ To run ClamAV on the application host, pin `CORTEXA_CLAMAV_IMAGE` to an approved
 
 While verification is pending or the scanner is unavailable, users cannot download attachments or use them in text previews or AI retrieval. A positive verdict quarantines the object. Retain quarantined bytes in private storage until reviewed and deleted under the environment's retention policy. The migration requeues previously completed R2 uploads for scanning, so deploy the scanner and worker before reopening attachment downloads. Verify clean and detected fixture behavior in staging and monitor processing failures.
 
+Set `DOCUMENT_OCR_ENGINE=tesseract` on the worker for local OCR with the packaged English language data. For a remote OCR service, use `DOCUMENT_OCR_ENGINE=http` and an HTTPS `DOCUMENT_OCR_ENDPOINT`. Exercise both a scanned PDF and an image in staging, and verify a clean PDF produces a private first-page thumbnail and preview.
+
 Attachment deletion removes database access and queues search and managed R2 cleanup in the same transaction. Run the worker continuously to process the cleanup queue. Alert when the oldest `ManagedObjectDeletion.createdAt` exceeds the environment's deletion target. Pending rows survive restarts and retry indefinitely with backoff during storage outages. Keep the worker's object deletion permissions in place until that queue drains.
 
 Uploads reserve a cleanup job before writing bytes to R2. A successful attachment transaction consumes the reservation. If an upload fails or a process stops before committing, the worker may collect the object after the 15-minute reservation expires. Account for this normal reservation window when setting the queue age alert.

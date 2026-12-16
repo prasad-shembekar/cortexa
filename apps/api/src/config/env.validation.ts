@@ -55,6 +55,10 @@ export const envValidationSchema = Joi.object({
     .max(104857600)
     .default(104857600),
 
+  DOCUMENT_OCR_ENGINE: Joi.string().valid('http', 'tesseract').default('http'),
+  DOCUMENT_OCR_LANGUAGE: Joi.string()
+    .pattern(/^[a-z]{3}(?:\+[a-z]{3}){0,4}$/)
+    .default('eng'),
   DOCUMENT_OCR_ENDPOINT: Joi.string()
     .uri({ scheme: ['http', 'https'] })
     .optional()

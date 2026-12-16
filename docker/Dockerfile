@@ -38,6 +38,11 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
 CMD ["node", "dist/main.js"]
 
 FROM api-runtime AS worker
+USER root
+RUN apt-get update \
+  && apt-get install --yes --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng libvips-tools \
+  && rm -rf /var/lib/apt/lists/*
+USER node
 CMD ["node", "dist/worker.js"]
 
 FROM api-build AS migrate

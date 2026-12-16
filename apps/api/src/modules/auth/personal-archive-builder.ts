@@ -10,6 +10,7 @@ import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
+import { readVerifiedObject } from '../../common/storage/verified-object';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { isManagedObject } from '../attachment/managed-object';
 import { archiveFile, ARCHIVE_END } from './personal-archive-format';
@@ -262,22 +263,13 @@ export class PersonalArchiveBuilder {
     digest: string | null,
     signal: AbortSignal,
   ) {
-    const { body, length } = await this.storage.downloadStream(path, signal);
-    try {
-      if (length !== size || length > MAX_ATTACHMENT_BYTES) return null;
-      const chunks: Buffer[] = [];
-      let received = 0;
-      const hash = createHash('sha256');
-      for await (const chunk of body as AsyncIterable<Buffer>) {
-        received += chunk.length;
-        if (received > length) return null;
-        chunks.push(chunk);
-        hash.update(chunk);
-      }
-      if (received !== length || hash.digest('hex') !== digest) return null;
-      return Buffer.concat(chunks, received);
-    } finally {
-      body.destroy();
-    }
+    return readVerifiedObject(
+      this.storage,
+      path,
+      size,
+      digest,
+      MAX_ATTACHMENT_BYTES,
+      signal,
+    );
   }
 }

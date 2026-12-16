@@ -123,6 +123,19 @@ try {
       };
     }
     if (path === '/v1/content/capture') data = { id: 'version-fixture' };
+    if (path === '/v1/content/version-fixture/attachments') {
+      data = [{
+        id: 'visual-fixture', contentId: 'version-fixture', originalFileName: 'Approved.pdf',
+        mimeType: 'application/pdf', size: 100, storageProvider: 'CLOUDFLARE_R2',
+        scanState: 'CLEAN', processingStatus: 'COMPLETED', createdAt: new Date().toISOString(),
+      }];
+    }
+    if (path.startsWith('/v1/attachments/visual-fixture/visual/')) {
+      await route.fulfill({ contentType: 'image/webp', body: Buffer.from(
+        'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA', 'base64',
+      ) });
+      return;
+    }
     if (path === '/v1/content/version-fixture/versions') {
       data = [{
         id: 'browser-revision', versionNumber: 1, createdAt: new Date().toISOString(),
@@ -325,13 +338,19 @@ try {
   await Promise.all([contentRequest(''), workspace.selectOption('')]);
 
   await page.goto(`${baseUrl}/information/version-fixture`);
+  await page.getByText('Visual preview', { exact: true }).click();
+  await page.getByRole('img', { name: 'Scan-approved attachment preview' }).waitFor();
+  const largerPreview = page.waitForResponse((response) =>
+    response.url().endsWith('/attachments/visual-fixture/visual/preview') && response.ok());
+  await page.getByRole('button', { name: 'View larger preview' }).click();
+  await largerPreview;
   await page.getByRole('heading', { name: 'Version history' }).waitFor();
   await page.getByText('Compare with current version', { exact: true }).click();
   await page.getByText('Earlier draft text', { exact: false }).waitFor();
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await page.getByRole('heading', { name: 'Restored version fixture' }).waitFor();
-  await page.getByLabel('Find content to link').fill('Related fixture');
+  await page.getByRole('textbox', { name: 'Find content to link' }).fill('Related fixture');
   await page.getByLabel('Link target').selectOption('related-fixture');
   await page.getByRole('button', { name: 'Add link' }).click();
   await page.getByRole('link', { name: 'Related fixture' }).waitFor();

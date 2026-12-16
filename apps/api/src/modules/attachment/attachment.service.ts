@@ -230,6 +230,18 @@ export class AttachmentService {
     return bytes;
   }
 
+  async visual(userId: string, id: string, variant: string) {
+    if (variant !== 'thumbnail' && variant !== 'preview')
+      throw new NotFoundException('Visual preview is unavailable.');
+    const bytes = await this.attachmentRepository.findVisualForUser(
+      userId,
+      id,
+      variant,
+    );
+    if (!bytes) throw new NotFoundException('Visual preview is unavailable.');
+    return Buffer.from(bytes);
+  }
+
   async retryProcessing(userId: string, id: string) {
     const attachment = await this.attachmentRepository.findByIdForUser(
       userId,

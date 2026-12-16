@@ -20,6 +20,7 @@ import { BlockEditor } from "@/components/content/block-editor";
 import { ContentTagManager } from "@/components/content/content-tag-manager";
 import { ContentLinks } from "@/components/content/content-links";
 import { DocumentExtractionPreview } from "@/components/content/document-extraction-preview";
+import { DocumentVisualPreview } from "@/components/content/document-visual-preview";
 import { DocumentSummary } from "@/components/content/document-summary";
 import { ContentHistoryPanel } from "@/components/content/content-history-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -355,7 +356,7 @@ export default function ContentDetailPage() {
           <ContentTagManager contentId={content.id} />
           <ContentLinks key={content.id} contentId={content.id} />
           {attachments.some((attachment) => attachment.processingStatus === "COMPLETED") && (
-            <DocumentSummary key={contentId} contentId={contentId} />
+            <DocumentSummary key={`summary-${contentId}`} contentId={contentId} />
           )}
           <ContentHistoryPanel
             contentId={content.id}
@@ -425,6 +426,17 @@ export default function ContentDetailPage() {
                       {attachment.scanState === "QUARANTINED" && <p role="status" className="mt-1 text-xs text-[var(--danger)]">Quarantined. Download and extraction are blocked.</p>}
                       {attachment.scanState === "PENDING" && attachment.processingStatus !== "FAILED" && <p role="status" className="mt-1 text-xs text-[var(--text-secondary)]">Waiting for malware scan clearance.</p>}
                       {attachment.scanState === "CLEAN" && <DocumentExtractionPreview attachmentId={attachment.id} processingStatus={attachment.processingStatus} />}
+                      {attachment.scanState === "CLEAN" &&
+                        attachment.size <= 20 * 1024 * 1024 &&
+                        [
+                          "application/pdf",
+                          "image/jpeg",
+                          "image/png",
+                          "image/webp",
+                          "image/gif",
+                        ].includes(attachment.mimeType) && (
+                          <DocumentVisualPreview attachmentId={attachment.id} />
+                        )}
                       <div className="mt-2 flex flex-wrap gap-3 text-xs">
                         {attachment.storageProvider === "CLOUDFLARE_R2" && attachment.scanState === "CLEAN" && (
                           <button type="button" className="underline" onClick={() => {
