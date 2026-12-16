@@ -10,6 +10,7 @@ import {
   WorkspaceActivityService,
 } from './workspace-activity';
 import { BulkContentController, BulkContentService } from './bulk-content';
+import { ContentLinksController, ContentLinksService } from './content-links';
 
 @Module({
   controllers: [
@@ -17,6 +18,7 @@ import { BulkContentController, BulkContentService } from './bulk-content';
     ContentHistoryController,
     WorkspaceActivityController,
     BulkContentController,
+    ContentLinksController,
   ],
   providers: [
     ContentService,
@@ -24,6 +26,7 @@ import { BulkContentController, BulkContentService } from './bulk-content';
     ContentHistoryService,
     WorkspaceActivityService,
     BulkContentService,
+    ContentLinksService,
   ],
   exports: [ContentService, ContentRepository, ContentHistoryService],
 })

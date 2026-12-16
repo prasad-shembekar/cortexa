@@ -32,6 +32,7 @@ import { workspaceContext } from '../src/common/workspace/workspace-context';
 import { ContentHistoryService } from '../src/modules/content/content-history.service';
 import { WorkspaceActivityService } from '../src/modules/content/workspace-activity';
 import { BulkContentService } from '../src/modules/content/bulk-content';
+import { ContentLinksService } from '../src/modules/content/content-links';
 import { TagRepository } from '../src/modules/tag/tag.repository';
 import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
@@ -1024,6 +1025,62 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     expect(
       await prisma.workspaceActivity.count({
         where: { contentId: { in: ids }, kind: 'CONTENT_RESTORED' },
+      }),
+    ).toBe(2);
+  });
+
+  it('serves directed backlinks within the workspace and excludes trashed or foreign content', async () => {
+    const user = 'integration-user-a';
+    const dto = {
+      title: 'Linked note',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+    };
+    const source = await contentRepository.create('links-source', user, dto);
+    const target = await contentRepository.create('links-target', user, dto);
+    const foreign = await contentRepository.create(
+      'links-foreign',
+      'integration-user-b',
+      dto,
+    );
+    const links = new ContentLinksService(prisma);
+    await expect(links.create(user, source.id, source.id)).rejects.toThrow(
+      'cannot link to itself',
+    );
+    await expect(links.create(user, source.id, foreign.id)).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(
+      prisma.contentLink.create({
+        data: {
+          id: 'invalid-edge',
+          sourceId: source.id,
+          targetId: foreign.id,
+          workspaceId: source.workspaceId,
+        },
+      }),
+    ).rejects.toThrow();
+    await links.create(user, source.id, target.id);
+    await links.create(user, source.id, target.id);
+    const outgoing = await links.list(user, source.id);
+    expect(outgoing.items).toHaveLength(1);
+    expect(outgoing.items[0].content.id).toBe(target.id);
+    const incoming = await links.list(user, target.id, 'incoming');
+    expect(incoming.items[0].content.id).toBe(source.id);
+    await expect(
+      links.list(user, target.id, 'outgoing', outgoing.items[0].id),
+    ).rejects.toThrow('Invalid link cursor');
+    const exported = await new PersonalExportService(prisma).export(user);
+    expect(exported.toString()).toContain('"links":[{');
+    await contentRepository.remove(user, target.id);
+    expect((await links.list(user, source.id)).items).toEqual([]);
+    await links.remove(user, source.id, target.id);
+    expect(
+      await prisma.workspaceActivity.count({
+        where: {
+          contentId: source.id,
+          kind: { in: ['CONTENT_LINKED', 'CONTENT_UNLINKED'] },
+        },
       }),
     ).toBe(2);
   });

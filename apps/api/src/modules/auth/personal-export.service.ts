@@ -31,6 +31,7 @@ export class PersonalExportService {
             where: { ...related, authorId: userId, deletedAt: null },
           }),
           tx.contentTag.count({ where: { ...related, tag: scope } }),
+          tx.contentLink.count({ where: { source: scope, target: scope } }),
         ]);
         if (rows.reduce((count, value) => count + value, 0) > MAX_ROWS)
           this.tooLarge();
@@ -60,6 +61,7 @@ export class PersonalExportService {
           versions,
           comments,
           assignments,
+          links,
         ] = await Promise.all([
           collections.folders(),
           collections.tags(),
@@ -69,6 +71,7 @@ export class PersonalExportService {
           collections.versions(),
           collections.comments(),
           collections.assignments(),
+          collections.links(),
         ]);
         return {
           format: 'cortexa.personal-workspace.v1',
@@ -83,6 +86,7 @@ export class PersonalExportService {
           versions,
           comments,
           assignments,
+          links,
         };
       },
       {
@@ -233,6 +237,13 @@ export function personalExportCollections(
           createdAt: true,
           editedAt: true,
         },
+      }),
+    links: (page?: { skip: number; take: number }) =>
+      tx.contentLink.findMany({
+        where: { source: scope, target: scope },
+        orderBy: { id: 'asc' },
+        ...page,
+        select: { id: true, sourceId: true, targetId: true, createdAt: true },
       }),
     assignments: (page?: { skip: number; take: number }) =>
       tx.contentTag.findMany({

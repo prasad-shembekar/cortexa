@@ -75,6 +75,7 @@ try {
   let pushEnabled = false;
   let disposableWorkspaceName = 'Disposable workspace';
   let versionRestored = false;
+  let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
   let bulkRestored = false;
@@ -131,6 +132,20 @@ try {
     }
     if (path === '/v1/content/version-fixture/versions/browser-revision/restore' && route.request().method() === 'POST') {
       versionRestored = true;
+    }
+    if (path === '/v1/content/version-fixture/links') {
+      if (route.request().method() === 'POST') fixtureLinked = true;
+      const outgoing = new URL(route.request().url()).searchParams.get('direction') === 'outgoing';
+      data = { items: fixtureLinked && outgoing ? [{
+        id: 'link-fixture', content: { id: 'related-fixture', title: 'Related fixture', type: 'NOTE' },
+      }] : [], nextCursor: null };
+    }
+    if (path === '/v1/content/version-fixture/links/related-fixture' && route.request().method() === 'DELETE') {
+      fixtureLinked = false;
+      data = { linked: false };
+    }
+    if (path === '/v1/content' && new URL(route.request().url()).searchParams.get('search') === 'Related fixture') {
+      data = [{ id: 'related-fixture', title: 'Related fixture', type: 'NOTE' }];
     }
     if (showBulkFixtures && (path === '/v1/content' || path === '/v1/content/trash')) {
       const trashed = path.endsWith('/trash');
@@ -290,6 +305,12 @@ try {
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await page.getByRole('heading', { name: 'Restored version fixture' }).waitFor();
+  await page.getByLabel('Find content to link').fill('Related fixture');
+  await page.getByLabel('Link target').selectOption('related-fixture');
+  await page.getByRole('button', { name: 'Add link' }).click();
+  await page.getByRole('link', { name: 'Related fixture' }).waitFor();
+  await page.getByRole('button', { name: 'Remove link to Related fixture' }).click();
+  await page.getByRole('link', { name: 'Related fixture' }).waitFor({ state: 'hidden' });
 
   showBulkFixtures = true;
   await page.goto(`${baseUrl}/information`);

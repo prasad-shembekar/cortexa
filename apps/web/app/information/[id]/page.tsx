@@ -18,6 +18,7 @@ import { ConfirmationDialog } from "@/components/content/confirmation-dialog";
 import { ContentEditDialog } from "@/components/content/content-edit-dialog";
 import { BlockEditor } from "@/components/content/block-editor";
 import { ContentTagManager } from "@/components/content/content-tag-manager";
+import { ContentLinks } from "@/components/content/content-links";
 import { DocumentExtractionPreview } from "@/components/content/document-extraction-preview";
 import { DocumentSummary } from "@/components/content/document-summary";
 import { ContentHistoryPanel } from "@/components/content/content-history-panel";
@@ -352,6 +353,7 @@ export default function ContentDetailPage() {
 
           <BlockEditor key={editorRevision} contentId={content.id} />
           <ContentTagManager contentId={content.id} />
+          <ContentLinks key={content.id} contentId={content.id} />
           {attachments.some((attachment) => attachment.processingStatus === "COMPLETED") && (
             <DocumentSummary key={contentId} contentId={contentId} />
           )}

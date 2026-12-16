@@ -9,6 +9,8 @@ import { activeWorkspaceId, openWorkspaceContent } from "@/lib/api/workspace";
 
 const action = {
   CONTENT_CREATED: "created",
+  CONTENT_LINKED: "added a link from",
+  CONTENT_UNLINKED: "removed a link from",
   CONTENT_EDITED: "edited",
   CONTENT_MOVED: "moved",
   CONTENT_ARCHIVED: "archived",

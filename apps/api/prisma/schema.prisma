@@ -159,6 +159,8 @@ model Content {
   versions ContentVersion[]
   notifications Notification[]
   activity WorkspaceActivity[]
+  outgoingLinks ContentLink[] @relation("LinkSource")
+  incomingLinks ContentLink[] @relation("LinkTarget")
 
   @@unique([id, workspaceId])
   @@index([userId])
@@ -659,6 +661,8 @@ model Workspace {
 }
 
 enum WorkspaceActivityKind {
+  CONTENT_LINKED
+  CONTENT_UNLINKED
   CONTENT_CREATED
   CONTENT_EDITED
   CONTENT_MOVED
@@ -671,6 +675,20 @@ enum WorkspaceActivityKind {
   COMMENT_REMOVED
   ATTACHMENT_ADDED
   ATTACHMENT_REMOVED
+}
+
+model ContentLink {
+  id          String @id
+  workspaceId String
+  sourceId    String
+  targetId    String
+  source      Content @relation("LinkSource", fields: [sourceId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  target      Content @relation("LinkTarget", fields: [targetId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([sourceId, targetId])
+  @@index([sourceId, workspaceId, createdAt, id])
+  @@index([targetId, workspaceId, createdAt, id])
 }
 
 model WorkspaceActivity {
