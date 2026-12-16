@@ -42,6 +42,7 @@ model User {
   auditLogs AuditLog[]
   workspaceActivity WorkspaceActivity[]
   ingestionBatches AttachmentBatch[]
+  memoryPreferences AssistantMemoryPreference[]
 
   @@index([deletedAt])
 }
@@ -155,6 +156,7 @@ model Content {
   attachmentBatches AttachmentBatch[]
   documentSummary DocumentSummary?
   knowledgeGraph DocumentGraph?
+  assistantMemories AssistantMemory[]
 
   documentChunks DocumentChunk[]
 
@@ -284,6 +286,36 @@ model DocumentSummary {
   style       DocumentSummaryStyle
   fingerprint String
   generatedAt DateTime @default(now())
+}
+
+model AssistantMemoryPreference {
+  userId        String
+  workspaceId   String
+  enabled       Boolean @default(false)
+  retentionDays Int @default(30)
+  user          User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  memories      AssistantMemory[]
+
+  @@id([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model AssistantMemory {
+  id              String @id @default(uuid())
+  userId          String
+  workspaceId     String
+  sourceContentId String?
+  text            String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  expiresAt       DateTime
+  preference      AssistantMemoryPreference @relation(fields: [userId, workspaceId], references: [userId, workspaceId], onDelete: Cascade)
+  sourceContent   Content? @relation(fields: [sourceContentId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@index([userId, workspaceId, updatedAt])
+  @@index([expiresAt])
+  @@index([sourceContentId])
 }
 
 model DocumentGraph {
@@ -785,6 +817,7 @@ model Workspace {
   notifications  Notification[]
   activity       WorkspaceActivity[]
   documentUsage  WorkspaceDocumentUsage[]
+  memoryPreferences AssistantMemoryPreference[]
 
   @@unique([organizationId, slug])
   @@unique([ownerUserId, slug])

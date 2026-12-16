@@ -68,6 +68,7 @@ export class AccountErasureService {
           await revokePersonalArchive(tx, userId);
           await tx.refreshToken.deleteMany({ where: { userId } });
           await tx.accountAction.deleteMany({ where: { userId } });
+          await tx.assistantMemoryPreference.deleteMany({ where: { userId } });
           await tx.organizationMember.deleteMany({ where: { userId } });
           await tx.organizationInvitation.deleteMany({
             where: {

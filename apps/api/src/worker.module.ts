@@ -19,6 +19,7 @@ import { PersonalArchiveBuilder } from './modules/auth/personal-archive-builder'
 import { PersonalArchiveWorker } from './modules/auth/personal-archive.worker';
 import { BrowserPushWorker } from './modules/notification/browser-push.worker';
 import { DocumentPreviewWorker } from './modules/document-processing/document-preview.worker';
+import { MemoryRetentionWorker } from './modules/knowledge-assistant/memory-retention.worker';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { DocumentPreviewWorker } from './modules/document-processing/document-pr
     PersonalArchiveWorker,
     BrowserPushWorker,
     DocumentPreviewWorker,
+    MemoryRetentionWorker,
   ],
 })
 export class WorkerModule {}

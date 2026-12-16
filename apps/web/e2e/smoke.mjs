@@ -86,6 +86,8 @@ try {
   let categoryOverride;
   let reviewedTag;
   let generatedGraph = false;
+  let memoryPreference = { enabled: false, retentionDays: 30 };
+  let memoryEntries = [];
   let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
@@ -164,6 +166,28 @@ try {
         edges: [{ key: 'atlas-invoice', subject: 'ORGANIZATION:cortexa', object: 'PROJECT:atlas', relation: 'issues', sources: [source] }],
         truncated: false,
       } : { nodes: [], edges: [], truncated: false };
+    }
+    if (path === '/v1/assistant/memory/preferences') {
+      memoryPreference = route.request().postDataJSON();
+      data = memoryPreference;
+    }
+    if (path === '/v1/assistant/memory') {
+      if (route.request().method() === 'POST') {
+        const { text } = route.request().postDataJSON();
+        memoryEntries = [{ id: 'fixture-memory', text, expiresAt: '2027-01-17T00:00:00.000Z', sourceContent: null }];
+        data = memoryEntries[0];
+      } else {
+        data = { preference: memoryPreference, memories: memoryEntries };
+      }
+    }
+    if (path === '/v1/assistant/memory/fixture-memory') {
+      if (route.request().method() === 'DELETE') {
+        memoryEntries = [];
+        data = { deleted: true };
+      } else {
+        memoryEntries[0].text = route.request().postDataJSON().text;
+        data = { updated: true };
+      }
     }
     if (path === '/v1/content/version-fixture/attachments') {
       data = [{
@@ -477,6 +501,22 @@ try {
   await page.getByText('Import files', { exact: true }).click();
   await secondImport.getByLabel('Choose original file for second.txt').setInputFiles(secondFile);
   await secondImport.getByText('Ready', { exact: true }).waitFor();
+
+  await page.goto(`${baseUrl}/assistant`);
+  await page.getByText('Private assistant memory', { exact: true }).click();
+  await page.getByLabel('Use my saved memory').check();
+  await page.getByRole('button', { name: 'Save memory settings' }).click();
+  await page.getByLabel('Memory note', { exact: true }).fill('Prefer compact Atlas updates');
+  await page.getByRole('button', { name: 'Save memory note' }).click();
+  await page.getByText('Prefer compact Atlas updates', { exact: true }).waitFor();
+  const memoryPanel = page.locator('details').filter({ hasText: 'Private assistant memory' });
+  await memoryPanel.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByLabel('Edit memory note', { exact: true }).fill('Prefer bullet points for Atlas');
+  await page.getByRole('button', { name: 'Save note edit' }).click();
+  await page.getByText('Prefer bullet points for Atlas', { exact: true }).waitFor();
+  page.once('dialog', (dialog) => dialog.accept());
+  await memoryPanel.getByRole('button', { name: 'Delete note' }).click();
+  await page.getByText('Prefer bullet points for Atlas', { exact: true }).waitFor({ state: 'hidden' });
 
   showBulkFixtures = true;
   await page.goto(`${baseUrl}/information`);

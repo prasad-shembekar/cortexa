@@ -32,6 +32,10 @@ export class PersonalExportService {
           }),
           tx.contentTag.count({ where: { ...related, tag: scope } }),
           tx.contentLink.count({ where: { source: scope, target: scope } }),
+          tx.assistantMemory.count({
+            where: { ...scope, expiresAt: { gt: new Date() } },
+          }),
+          tx.assistantMemoryPreference.count({ where: scope }),
         ]);
         if (rows.reduce((count, value) => count + value, 0) > MAX_ROWS)
           this.tooLarge();
@@ -51,6 +55,10 @@ export class PersonalExportService {
           SELECT octet_length(COALESCE(summary."answer", '')) FROM "DocumentSummary" summary
             JOIN "Content" content ON content."id" = summary."contentId"
             WHERE content."workspaceId" = ${workspace.id} AND content."userId" = ${userId}
+          UNION ALL
+          SELECT octet_length(memory."text") FROM "AssistantMemory" memory
+            WHERE memory."workspaceId" = ${workspace.id} AND memory."userId" = ${userId}
+              AND memory."expiresAt" > NOW()
         ) sizes
       `;
         if (sizes.bytes > BigInt(MAX_BYTES)) this.tooLarge();
@@ -66,6 +74,8 @@ export class PersonalExportService {
           comments,
           assignments,
           links,
+          assistantMemories,
+          assistantMemoryPreferences,
         ] = await Promise.all([
           collections.folders(),
           collections.tags(),
@@ -76,6 +86,8 @@ export class PersonalExportService {
           collections.comments(),
           collections.assignments(),
           collections.links(),
+          collections.assistantMemories(),
+          collections.assistantMemoryPreferences(),
         ]);
         return {
           format: 'cortexa.personal-workspace.v1',
@@ -91,6 +103,8 @@ export class PersonalExportService {
           comments,
           assignments,
           links,
+          assistantMemories,
+          assistantMemoryPreferences,
         };
       },
       {
@@ -149,6 +163,30 @@ export function personalExportCollections(
   const activeScope = activeOnly ? { ...scope, deletedAt: null } : scope;
   const related = { content: activeScope };
   return {
+    assistantMemories: (page?: { skip: number; take: number }) =>
+      scope.userId
+        ? tx.assistantMemory.findMany({
+            where: { ...scope, expiresAt: { gt: new Date() } },
+            orderBy: { id: 'asc' },
+            ...page,
+            select: {
+              id: true,
+              text: true,
+              sourceContentId: true,
+              createdAt: true,
+              expiresAt: true,
+            },
+          })
+        : Promise.resolve([]),
+    assistantMemoryPreferences: (page?: { skip: number; take: number }) =>
+      scope.userId
+        ? tx.assistantMemoryPreference.findMany({
+            where: scope,
+            orderBy: { userId: 'asc' },
+            ...page,
+            select: { enabled: true, retentionDays: true },
+          })
+        : Promise.resolve([]),
     folders: (page?: { skip: number; take: number }) =>
       tx.folder.findMany({
         where: activeScope,

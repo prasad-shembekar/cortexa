@@ -100,15 +100,15 @@ Default dependency for this group: C trusted ingestion; B tenancy.
 | D-18 | Relationship exploration | See D-17 | Expand directional relationships and supporting quotes | Uses scoped graph queries | Browser graph journey | Implemented; external verification pending |
 | D-19 | Source navigation | See D-17 | Links navigate to the cited document attachment | Uses existing scoped document detail | Browser citation and graph journey | Implemented; external verification pending |
 | D-20 | Graph updates and cleanup when source documents change | See D-12 | Refresh builds from the current fingerprint; obsolete observations disappear with their source chunks | Quarantine and digest changes hide evidence immediately | Database invalidation and cascade regression | Implemented; external verification pending |
-| D-21 | Workspace-scoped memory | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-22 | User-controlled memory settings | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-23 | Memory inspection | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-24 | Memory editing and deletion | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-25 | Provenance | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-26 | Retention controls | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-27 | Privacy safeguards | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-28 | Tenant isolation | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
-| D-29 | Appropriate memory retrieval within assistant workflows | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
+| D-21 | Workspace-scoped memory | Assistant memory migration | Private entries per user and selected workspace | Current workspace membership and author checks | Database isolation regression | Implemented; external verification pending |
+| D-22 | User-controlled memory settings | See D-21 | Explicit opt-in and retention settings | Disabled by default | Database and browser regressions | Implemented; external verification pending |
+| D-23 | Memory inspection | See D-21 | Assistant memory panel lists notes, source and expiration | Private responses and scoped lookup | Browser inspection | Implemented; external verification pending |
+| D-24 | Memory editing and deletion | See D-21 | Edit and delete individual notes | Reject cross-user edits and deletes | Database and browser regressions | Implemented; external verification pending |
+| D-25 | Provenance | See D-21 | Optional source from assistant citations and a document link | Composite workspace foreign key and scoped source lookup | Cross-workspace source denial | Implemented; external verification pending |
+| D-26 | Retention controls | See D-21 | 7, 30, 90 or 365 days and bounded worker cleanup | Expired entries cannot reappear after preference changes | Database retention regression | Implemented; external verification pending |
+| D-27 | Privacy safeguards | See D-21 | Explicit saving, account erasure, personal export | Notes remain private and disabled memory is excluded from retrieval | Database and assistant tests | Implemented; external verification pending |
+| D-28 | Tenant isolation | See D-21 | Same user and workspace boundary on read, write and relevance | Revoked-member and sibling workspace denial | Database authorization regression | Implemented; external verification pending |
+| D-29 | Appropriate memory retrieval within assistant workflows | See D-21 | Relevant notes are used as private context for cited assistant answers | Keep private notes out of factual evidence and citations | Assistant provider request test | Implemented; external verification pending |
 | D-30 | Multi-step research execution | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
 | D-31 | Persisted workflow and execution state | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |
 | D-32 | Asynchronous execution | — | Search and assistant modules | Verify where applicable | — | Incomplete implementation |

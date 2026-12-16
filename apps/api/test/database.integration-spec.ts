@@ -42,6 +42,8 @@ import { DocumentPreviewWorker } from '../src/modules/document-processing/docume
 import { DocumentSummaryService } from '../src/modules/knowledge-assistant/document-summary.service';
 import { KnowledgeAssistantService } from '../src/modules/knowledge-assistant/knowledge-assistant.service';
 import { KnowledgeGraphService } from '../src/modules/knowledge-assistant/knowledge-graph.service';
+import { AssistantMemoryService } from '../src/modules/knowledge-assistant/assistant-memory.service';
+import { MemoryRetentionWorker } from '../src/modules/knowledge-assistant/memory-retention.worker';
 import {
   inspectDeadLetters,
   replayDeadLetter,
@@ -768,6 +770,27 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     const assistant = new KnowledgeAssistantService(search, config);
     const summaries = new DocumentSummaryService(prisma, search, assistant);
     const knowledgeGraph = new KnowledgeGraphService(prisma, search, assistant);
+    const memory = new AssistantMemoryService(prisma);
+    await inTeam(member, () =>
+      memory.preferences(member, { enabled: true, retentionDays: 30 }),
+    );
+    await expect(
+      inTeam(member, () =>
+        memory.create(member, 'Atlas project terminology', personal.id),
+      ),
+    ).rejects.toThrow(NotFoundException);
+    const memoryEntry = await inTeam(member, () =>
+      memory.create(member, 'Atlas project terminology', shared.id),
+    );
+    await expect(
+      inTeam(owner, () => memory.relevant(owner, 'Atlas terminology')),
+    ).resolves.toEqual([]);
+    await expect(memory.relevant(member, 'Atlas terminology')).resolves.toEqual(
+      [],
+    );
+    await expect(
+      inTeam(member, () => memory.relevant(member, 'Atlas terminology')),
+    ).resolves.toEqual([memoryEntry.text]);
     const completion = () =>
       Response.json({
         choices: [{ message: { content: 'Notes from this workspace. [S1]' } }],
@@ -862,6 +885,9 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       provider.mockRestore();
     }
     await prisma.organizationMember.delete({ where: { id: 'seat-member' } });
+    await expect(inTeam(member, () => memory.list(member))).rejects.toThrow(
+      NotFoundException,
+    );
     await expect(
       inTeam(member, () => summaries.get(member, shared.id)),
     ).rejects.toThrow(NotFoundException);
@@ -1292,6 +1318,48 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       blockRepository.findByContentForUser('integration-user-b', saved.id),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('enforces explicit memory consent, retention, scoped edits and personal export', async () => {
+    const user = 'integration-user-a';
+    const outsider = 'integration-user-b';
+    const memory = new AssistantMemoryService(prisma);
+    await expect(memory.list(user)).resolves.toEqual({
+      preference: { enabled: false, retentionDays: 30 },
+      memories: [],
+    });
+    await expect(memory.create(user, 'Atlas approved style')).rejects.toThrow(
+      'Enable memory',
+    );
+    await memory.preferences(user, { enabled: true, retentionDays: 30 });
+    const saved = await memory.create(user, 'Atlas approved style');
+    await expect(
+      memory.edit(outsider, saved.id, 'Foreign update'),
+    ).rejects.toThrow(NotFoundException);
+    await expect(memory.remove(outsider, saved.id)).rejects.toThrow(
+      NotFoundException,
+    );
+    await memory.edit(user, saved.id, 'Atlas compact style');
+    const exported = (
+      await new PersonalExportService(prisma).export(user)
+    ).toString('utf8');
+    expect(exported).toContain('Atlas compact style');
+    await memory.preferences(user, { enabled: false, retentionDays: 7 });
+    await expect(memory.relevant(user, 'Atlas style')).resolves.toEqual([]);
+    await expect(memory.list(user)).resolves.toMatchObject({
+      memories: [{ text: 'Atlas compact style' }],
+    });
+    await prisma.assistantMemory.update({
+      where: { id: saved.id },
+      data: { expiresAt: new Date(0) },
+    });
+    await expect(memory.list(user)).resolves.toMatchObject({ memories: [] });
+    await expect(
+      new MemoryRetentionWorker(prisma, logger).prune(),
+    ).resolves.toBe(1);
+    expect(
+      await prisma.assistantMemory.count({ where: { id: saved.id } }),
+    ).toBe(0);
   });
 
   it('enforces workspace quotas across concurrent uploads, retained files and processing retries', async () => {

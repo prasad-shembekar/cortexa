@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { KnowledgeGraph } from "@/components/content/knowledge-graph";
+import { AssistantMemory } from "@/components/content/assistant-memory";
 import { AppShell } from "@/components/layout/app-shell";
 import { askKnowledgeAssistant, type AssistantAnswer } from "@/lib/api/assistant";
 
@@ -47,6 +48,7 @@ function AssistantExperience() {
       </header>
 
       <KnowledgeGraph />
+      <AssistantMemory citations={answer?.citations ?? []} />
 
       <form onSubmit={(event) => void submitQuestion(event)} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-sm sm:p-4">
         <label htmlFor="knowledge-question" className="sr-only">Your question</label>
