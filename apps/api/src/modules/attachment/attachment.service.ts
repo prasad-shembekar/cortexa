@@ -321,21 +321,7 @@ export class AttachmentService {
       attachmentId: id,
     });
 
-    const attachment = await this.attachmentRepository.findByIdForUser(
-      userId,
-      id,
-    );
-
-    if (isManagedObject(attachment)) {
-      await this.cloudflareR2Service.delete(attachment.path);
-    }
-
-    const deletedAttachment = await this.attachmentRepository.delete(
-      userId,
-      id,
-    );
-
-    return deletedAttachment;
+    return this.attachmentRepository.delete(userId, id);
   }
 
   /**

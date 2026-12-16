@@ -16,6 +16,7 @@ import { appendSearchOutboxEvent } from '../search-outbox/search-outbox.writer';
 
 import { CreateAttachmentDto } from './dto/create-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
+import { isManagedObject } from './managed-object';
 
 interface CreateUploadedAttachmentInput {
   contentId: string;
@@ -344,8 +345,12 @@ export class AttachmentRepository extends BaseRepository {
    */
   async delete(userId: string, id: string): Promise<Attachment> {
     return this.prisma.$transaction(async (transaction) => {
+      const where = {
+        id,
+        content: { ...workspaceScope(userId), deletedAt: null },
+      };
       const existing = await transaction.attachment.findFirst({
-        where: { id, content: { ...workspaceScope(userId), deletedAt: null } },
+        where,
         select: { content: { select: { userId: true } } },
       });
       const owner = this.throwIfNotFound(
@@ -353,7 +358,12 @@ export class AttachmentRepository extends BaseRepository {
         `Attachment '${id}' not found`,
       );
 
-      const attachment = await transaction.attachment.delete({ where: { id } });
+      const attachment = await transaction.attachment.delete({ where });
+      if (isManagedObject(attachment)) {
+        await transaction.managedObjectDeletion.create({
+          data: { key: attachment.path },
+        });
+      }
       await this.enqueue(
         transaction,
         id,

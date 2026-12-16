@@ -392,7 +392,7 @@ describe('AttachmentService', () => {
   });
 
   describe('delete', () => {
-    it('should delete R2 object, database record, and search index', async () => {
+    it('delegates deletion without contacting R2 in the request', async () => {
       const userId = 'user-1';
       const attachmentId = 'attachment-1';
 
@@ -408,20 +408,11 @@ describe('AttachmentService', () => {
         ...attachment,
       };
 
-      attachmentRepository.findByIdForUser.mockResolvedValue(attachment);
-
-      cloudflareR2Service.delete.mockResolvedValue(undefined);
-
       attachmentRepository.delete.mockResolvedValue(deletedAttachment);
 
       const result = await service.delete(userId, attachmentId);
 
-      expect(attachmentRepository.findByIdForUser).toHaveBeenCalledWith(
-        userId,
-        attachmentId,
-      );
-
-      expect(cloudflareR2Service.delete).toHaveBeenCalledWith(attachment.path);
+      expect(cloudflareR2Service.delete).not.toHaveBeenCalled();
 
       expect(attachmentRepository.delete).toHaveBeenCalledWith(
         userId,

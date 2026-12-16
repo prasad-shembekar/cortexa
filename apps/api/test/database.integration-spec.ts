@@ -12,11 +12,13 @@ import {
 } from '@prisma/client';
 
 import { LoggerService } from '../src/common/logger/logger.service';
+import { CloudflareR2Service } from '../src/common/storage/cloudflare-r2.service';
 import { PrismaService } from '../src/database/prisma/prisma.service';
 import { ContentRepository } from '../src/modules/content/content.repository';
 import { FolderRepository } from '../src/modules/folder/folder.repository';
 import { BlockRepository } from '../src/modules/block/block.repository';
 import { AttachmentRepository } from '../src/modules/attachment/attachment.repository';
+import { ManagedObjectDeletionWorker } from '../src/modules/attachment/managed-object-deletion.worker';
 import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
 import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-processing/document-processing-outbox.dispatcher';
 import { SearchIndexService } from '../src/modules/search/search-index.service';
@@ -75,6 +77,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await prisma.searchOutboxReplayAudit.deleteMany();
     await prisma.documentProcessingOutboxReplayAudit.deleteMany();
     await prisma.documentProcessingOutboxEvent.deleteMany();
+    await prisma.managedObjectDeletion.deleteMany();
     await prisma.searchOutboxEvent.deleteMany();
     await prisma.contentTag.deleteMany();
     await prisma.contentBlock.deleteMany();
@@ -772,6 +775,67 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       status: DocumentProcessingOutboxStatus.PENDING,
       attempts: 0,
     });
+  });
+
+  it('restricts object deletion to the workspace and retries storage outages durably', async () => {
+    const owner = 'integration-user-a';
+    const id = 'pending-object-deletion';
+    const content = await contentRepository.create('deletion-source', owner, {
+      title: 'Deletion source',
+      type: ContentType.PDF,
+      visibility: Visibility.PRIVATE,
+    });
+    const key = `attachments/${owner}/${content.id}/${id}.pdf`;
+    await attachmentRepository.createUploaded(owner, id, {
+      contentId: content.id,
+      storageProvider: StorageProvider.CLOUDFLARE_R2,
+      originalFileName: 'source.pdf',
+      extension: 'pdf',
+      path: key,
+      mimeType: 'application/pdf',
+      size: 128,
+    });
+
+    await expect(
+      attachmentRepository.delete('integration-user-b', id),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(await prisma.managedObjectDeletion.count()).toBe(0);
+
+    await attachmentRepository.delete(owner, id);
+    expect(await prisma.attachment.count({ where: { id } })).toBe(0);
+    expect(
+      await prisma.searchOutboxEvent.count({
+        where: { entityId: id, operation: SearchOutboxOperation.DELETE },
+      }),
+    ).toBe(1);
+    expect(await prisma.managedObjectDeletion.count({ where: { key } })).toBe(
+      1,
+    );
+
+    const deleteObject = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('R2 unavailable'));
+    const storage = { delete: deleteObject } as unknown as CloudflareR2Service;
+    const first = new ManagedObjectDeletionWorker(prisma, storage, logger);
+    const second = new ManagedObjectDeletionWorker(prisma, storage, logger);
+    expect(
+      await Promise.all([first.processNext(), second.processNext()]),
+    ).toEqual(expect.arrayContaining([true, false]));
+    expect(deleteObject).toHaveBeenCalledTimes(1);
+    const retry = await prisma.managedObjectDeletion.findUniqueOrThrow({
+      where: { key },
+    });
+    expect(retry.attempts).toBe(1);
+    expect(retry.availableAt.getTime()).toBeGreaterThan(Date.now());
+    await prisma.managedObjectDeletion.update({
+      where: { key },
+      data: { availableAt: new Date(0) },
+    });
+    await expect(second.processNext()).resolves.toBe(true);
+    expect(deleteObject).toHaveBeenCalledWith(key, expect.any(AbortSignal));
+    expect(await prisma.managedObjectDeletion.count({ where: { key } })).toBe(
+      0,
+    );
   });
 
   it('claims document processing events safely across concurrent dispatchers', async () => {

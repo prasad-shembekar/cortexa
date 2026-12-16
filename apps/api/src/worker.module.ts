@@ -12,6 +12,8 @@ import { EmbeddingOutboxWorker } from './modules/search/embedding-outbox.worker'
 import { InvitationMailWorker } from './modules/organization/invitation-mail.worker';
 import { AccountMailWorker } from './modules/auth/account-mail.worker';
 import { NotificationEmailWorker } from './modules/notification/notification-email.worker';
+import { ManagedObjectDeletionWorker } from './modules/attachment/managed-object-deletion.worker';
+import { StorageModule } from './common/storage/storage.module';
 
 @Module({
   imports: [
@@ -22,6 +24,7 @@ import { NotificationEmailWorker } from './modules/notification/notification-ema
     OpenSearchModule,
     SearchModule,
     DocumentProcessingWorkerModule,
+    StorageModule,
   ],
   providers: [
     SearchOutboxWorker,
@@ -29,6 +32,7 @@ import { NotificationEmailWorker } from './modules/notification/notification-ema
     InvitationMailWorker,
     AccountMailWorker,
     NotificationEmailWorker,
+    ManagedObjectDeletionWorker,
   ],
 })
 export class WorkerModule {}

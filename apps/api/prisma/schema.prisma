@@ -219,6 +219,15 @@ model Attachment {
   @@index([processingStatus])
 }
 
+model ManagedObjectDeletion {
+  key         String   @id
+  createdAt   DateTime @default(now())
+  availableAt DateTime @default(now())
+  attempts    Int      @default(0)
+
+  @@index([availableAt, key])
+}
+
 model DocumentProcessingOutboxEvent {
   id          String                         @id @default(cuid())
   attachmentId String

@@ -62,12 +62,13 @@ export class CloudflareR2Service implements StorageService {
     return Buffer.from(await response.Body.transformToByteArray());
   }
 
-  async delete(key: string): Promise<void> {
+  async delete(key: string, abortSignal?: AbortSignal): Promise<void> {
     await this.client.send(
       new DeleteObjectCommand({
         Bucket: this.bucket,
         Key: key,
       }),
+      { abortSignal },
     );
   }
 
