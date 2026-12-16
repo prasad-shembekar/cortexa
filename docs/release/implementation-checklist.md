@@ -136,28 +136,28 @@ Default dependency for this group: A organization roles.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| E-01 | Configurable plans and pricing | — | — | Verify where applicable | — | Incomplete implementation |
-| E-02 | Free and paid entitlements | — | — | Verify where applicable | — | Incomplete implementation |
-| E-03 | Trial lifecycle | — | — | Verify where applicable | — | Incomplete implementation |
-| E-04 | Checkout | — | — | Verify where applicable | — | Incomplete implementation |
-| E-05 | Subscription creation | — | — | Verify where applicable | — | Incomplete implementation |
-| E-06 | Renewal | — | — | Verify where applicable | — | Incomplete implementation |
-| E-07 | Upgrade and downgrade | — | — | Verify where applicable | — | Incomplete implementation |
-| E-08 | Customer billing portal | — | — | Verify where applicable | — | Incomplete implementation |
-| E-09 | Payment failure handling | — | — | Verify where applicable | — | Incomplete implementation |
-| E-10 | Secure webhook signature verification | — | — | Verify where applicable | — | Incomplete implementation |
-| E-11 | Idempotent webhook processing | — | — | Verify where applicable | — | Incomplete implementation |
-| E-12 | Duplicate and out-of-order event handling | — | — | Verify where applicable | — | Incomplete implementation |
-| E-13 | Server-side feature gating | — | — | Verify where applicable | — | Incomplete implementation |
+| E-01 | Configurable plans and pricing | Organization billing migration | Configured recurring Pro and optional Team Stripe prices | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-02 | Free and paid entitlements | Organization billing migration | Free limits plus Pro and Team entitlements enforced from current subscription state | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-03 | Trial lifecycle | Organization billing migration | Configurable first-subscription trial and trial expiry shown in billing | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-04 | Checkout | Organization billing migration | Owner-only hosted Checkout with persistent attempt idempotency | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-05 | Subscription creation | Organization billing migration | Worker reconciles active subscriptions from verified callbacks | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-06 | Renewal | Organization billing migration | Invoice and subscription changes refresh canonical periods | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-07 | Upgrade and downgrade | Organization billing migration | Owner portal manages plan changes and cancellation | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-08 | Customer billing portal | Organization billing migration | Owner-only portal for the stored Stripe customer | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-09 | Payment failure handling | Organization billing migration | Past-due and unpaid subscriptions receive free limits | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-10 | Secure webhook signature verification | Organization billing migration | Authenticate original bytes with timestamped Stripe signature and mode checks | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-11 | Idempotent webhook processing | Organization billing migration | Durable inbox deduplicates Stripe event IDs before processing | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-12 | Duplicate and out-of-order event handling | Organization billing migration | Per-customer lease and canonical provider read avoid stale snapshots | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-13 | Server-side feature gating | Organization billing migration | Resolve paid document entitlements server-side before accepting work | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
 | E-14 | Usage metering | — | — | Verify where applicable | — | Incomplete implementation |
-| E-15 | Storage usage tracking | — | — | Verify where applicable | — | Incomplete implementation |
+| E-15 | Storage usage tracking | Organization billing migration | Deduplicated current, retained and reserved storage usage | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
 | E-16 | AI token and cost tracking | — | — | Verify where applicable | — | Incomplete implementation |
 | E-17 | Document processing quotas | See C-12 | Shared workspace quota enforcement | See C-12 | Plan-specific limits remain part of billing | Implemented; external verification pending |
-| E-18 | Organization-level consumption limits | — | — | Verify where applicable | — | Incomplete implementation |
-| E-19 | Billing history | — | — | Verify where applicable | — | Incomplete implementation |
-| E-20 | Subscription management UI | — | — | Verify where applicable | — | Incomplete implementation |
+| E-18 | Organization-level consumption limits | Organization billing migration | Organization-wide document limits across sibling workspaces | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-19 | Billing history | Organization billing migration | Scoped invoice history from synchronized billing records | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
+| E-20 | Subscription management UI | Organization billing migration | Organization billing panel and owner Checkout and portal actions | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
 | E-21 | Usage and quota dashboards | — | — | Verify where applicable | — | Incomplete implementation |
-| E-22 | Authorized administrative billing visibility | — | — | Verify where applicable | — | Incomplete implementation |
+| E-22 | Authorized administrative billing visibility | Organization billing migration | Authorized admins can view billing and only owners can change it | Owner/admin and tenant scope as applicable | Database, provider simulation or browser regression | Implemented; external verification pending |
 
 ## F — Developer platform
 

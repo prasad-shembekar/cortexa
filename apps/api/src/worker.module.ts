@@ -22,6 +22,8 @@ import { DocumentPreviewWorker } from './modules/document-processing/document-pr
 import { MemoryRetentionWorker } from './modules/knowledge-assistant/memory-retention.worker';
 import { KnowledgeAssistantModule } from './modules/knowledge-assistant/knowledge-assistant.module';
 import { ResearchWorkflowWorker } from './modules/knowledge-assistant/research-workflow.worker';
+import { BillingModule } from './modules/billing/billing.module';
+import { BillingReconcileWorker } from './modules/billing/billing-reconcile.worker';
 
 @Module({
   imports: [
@@ -33,6 +35,7 @@ import { ResearchWorkflowWorker } from './modules/knowledge-assistant/research-w
     SearchModule,
     DocumentProcessingWorkerModule,
     KnowledgeAssistantModule,
+    BillingModule,
     StorageModule,
   ],
   providers: [
@@ -49,6 +52,7 @@ import { ResearchWorkflowWorker } from './modules/knowledge-assistant/research-w
     DocumentPreviewWorker,
     MemoryRetentionWorker,
     ResearchWorkflowWorker,
+    BillingReconcileWorker,
   ],
 })
 export class WorkerModule {}

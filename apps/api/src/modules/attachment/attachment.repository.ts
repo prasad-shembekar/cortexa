@@ -24,6 +24,7 @@ import { recordWorkspaceActivity } from '../content/workspace-activity';
 import { scheduleUnreferencedObject } from '../content/version-files';
 import {
   attachmentUsage,
+  effectiveAttachmentQuota,
   reserveDocumentQuota,
   type AttachmentQuota,
 } from './attachment-quota';
@@ -534,15 +535,25 @@ export class AttachmentRepository extends BaseRepository {
   }
 
   async quotaUsage(userId: string, limit: AttachmentQuota) {
-    const workspace = await this.prisma.workspace.findFirst({
+    const selected = await this.prisma.workspace.findFirst({
       where: workspaceSelection(userId),
-      select: { id: true },
+      select: { id: true, organizationId: true },
     });
+    const workspace = this.throwIfNotFound(selected, 'Workspace not found');
     const usage = await attachmentUsage(
       this.prisma,
-      this.throwIfNotFound(workspace, 'Workspace not found').id,
+      workspace.id,
+      new Date(),
+      workspace.organizationId,
     );
-    return { ...limit, ...usage };
+    return {
+      ...(await effectiveAttachmentQuota(
+        this.prisma,
+        workspace.organizationId,
+        limit,
+      )),
+      ...usage,
+    };
   }
 
   private async enqueue(

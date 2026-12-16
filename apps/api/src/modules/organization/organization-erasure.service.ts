@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { lockActiveAccount } from '../auth/active-account-lock';
 import { AuthService } from '../auth/auth.service';
+import { openStripeSubscription } from '../billing/billing-subscription';
 
 export async function lockActiveOrganization(
   tx: Prisma.TransactionClient,
@@ -64,6 +65,36 @@ export class OrganizationErasureService {
             throw new ConflictException(
               'Enter the exact organization name to confirm deletion.',
             );
+          const billing = await tx.billingAccount.findUnique({
+            where: { organizationId },
+            select: {
+              customerId: true,
+              subscriptionStatus: true,
+              checkoutExpiresAt: true,
+            },
+          });
+          if (
+            openStripeSubscription(billing?.subscriptionStatus) ||
+            (billing?.checkoutExpiresAt &&
+              billing.checkoutExpiresAt > new Date())
+          ) {
+            throw new ConflictException(
+              'Close checkout and end active billing before deleting this organization.',
+            );
+          }
+          if (billing?.customerId) {
+            const queued = await tx.billingWebhookEvent.count({
+              where: {
+                customerId: billing.customerId,
+                completedAt: null,
+                failedAt: null,
+              },
+            });
+            if (queued)
+              throw new ConflictException(
+                'Wait for billing to finish synchronizing before deleting this organization.',
+              );
+          }
 
           await tx.organization.update({
             where: { id: organizationId },

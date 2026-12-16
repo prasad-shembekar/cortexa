@@ -145,6 +145,31 @@ export const envValidationSchema = Joi.object({
   WEB_PUSH_SUBJECT: Joi.string()
     .uri({ scheme: ['mailto', 'https'] })
     .optional(),
+  BILLING_STRIPE_SECRET_KEY: Joi.string()
+    .pattern(/^(?:sk|rk)_(?:test|live)_[A-Za-z0-9_]+$/u)
+    .empty('')
+    .optional(),
+  BILLING_STRIPE_WEBHOOK_SECRET: Joi.string()
+    .pattern(/^whsec_[A-Za-z0-9_]+$/u)
+    .empty('')
+    .optional(),
+  BILLING_STRIPE_PRO_PRICE_ID: Joi.string()
+    .pattern(/^price_[A-Za-z0-9]+$/u)
+    .empty('')
+    .optional(),
+  BILLING_STRIPE_TEAM_PRICE_ID: Joi.string()
+    .pattern(/^price_[A-Za-z0-9]+$/u)
+    .empty('')
+    .optional(),
+  BILLING_STRIPE_PORTAL_CONFIGURATION: Joi.string()
+    .pattern(/^bpc_[A-Za-z0-9]+$/u)
+    .empty('')
+    .optional(),
+  BILLING_APP_ORIGIN: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .empty('')
+    .optional(),
+  BILLING_TRIAL_DAYS: Joi.number().integer().min(0).max(30).default(0),
 })
   .and(
     'INVITATION_MAIL_API_KEY',
@@ -152,4 +177,10 @@ export const envValidationSchema = Joi.object({
     'INVITATION_MAIL_ORIGIN',
     'INVITATION_MAIL_TOKEN_KEY',
   )
-  .and('WEB_PUSH_PUBLIC_KEY', 'WEB_PUSH_PRIVATE_KEY', 'WEB_PUSH_SUBJECT');
+  .and('WEB_PUSH_PUBLIC_KEY', 'WEB_PUSH_PRIVATE_KEY', 'WEB_PUSH_SUBJECT')
+  .and(
+    'BILLING_STRIPE_SECRET_KEY',
+    'BILLING_STRIPE_WEBHOOK_SECRET',
+    'BILLING_STRIPE_PRO_PRICE_ID',
+    'BILLING_APP_ORIGIN',
+  );

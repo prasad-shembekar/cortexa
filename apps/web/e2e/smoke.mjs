@@ -377,6 +377,15 @@ try {
     if (path === '/v1/organizations/deletion-fixture/audit') {
       data = { events: [], nextCursor: null };
     }
+    if (path === '/v1/organizations/deletion-fixture/billing') {
+      data = {
+        configured: true, availablePlans: ['PRO'], plan: 'PRO', status: 'active', canOpenPortal: true,
+        canStartCheckout: false, periodEnd: '2027-01-17T00:00:00.000Z',
+        usage: { usedBytes: 50000, maxBytes: 53687091200, jobsUsed: 12, jobsPerDay: 2000 },
+        invoices: [{ id: 'in_browser', number: 'CX-2026-01', status: 'paid', amountDue: 2000,
+          amountPaid: 2000, currency: 'usd', issuedAt: '2026-12-17T00:00:00.000Z' }],
+      };
+    }
     if (path === '/v1/organizations/deletion-fixture/workspaces/deletion-workspace/settings'
       && route.request().method() === 'PATCH') {
       disposableWorkspaceName = route.request().postDataJSON().name;
@@ -656,6 +665,10 @@ try {
 
   await page.goto(`${baseUrl}/organizations`);
   await page.getByRole('button', { name: /Disposable organization/ }).click();
+  await page.getByText('Billing and usage', { exact: true }).click();
+  await page.getByRole('heading', { name: 'Pro plan' }).waitFor();
+  await page.getByRole('cell', { name: 'CX-2026-01' }).waitFor();
+  await page.getByRole('button', { name: 'Open billing portal' }).waitFor();
   await page.getByText('Organization and workspace settings', { exact: true }).click();
   await page.getByLabel('Name for Disposable workspace').fill('Renamed workspace');
   await page.getByRole('button', { name: 'Save workspace name' }).click();

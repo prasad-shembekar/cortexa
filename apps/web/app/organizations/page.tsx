@@ -3,6 +3,7 @@
 import { OrganizationAudit } from "@/components/organizations/organization-audit";
 
 import { AuthGuard } from "@/components/auth/auth-guard";
+import { OrganizationBilling } from "@/components/content/organization-billing";
 import { AppShell } from "@/components/layout/app-shell";
 
 import { Building2, Check, Copy, LoaderCircle, Plus, Users, X } from "lucide-react";
@@ -113,8 +114,10 @@ export default function OrganizationsPage() {
       const response = await getOrganizations();
       const items = response.data ?? [];
       setOrganizations(items);
+      const billingId = new URLSearchParams(window.location.search).get("billing");
       setSelectedId((current) =>
-        items.some((item) => item.id === current) ? current : (items[0]?.id ?? ""),
+        items.some((item) => item.id === current) ? current
+          : (items.find((item) => item.id === billingId)?.id ?? items[0]?.id ?? ""),
       );
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load organizations.");
@@ -330,6 +333,13 @@ export default function OrganizationsPage() {
 
           {selected && (
             <div className="space-y-6">
+              {["OWNER", "ADMIN"].includes(selected.members[0]?.role ?? "") && (
+                <OrganizationBilling
+                  key={selected.id}
+                  organizationId={selected.id}
+                  opened={new URLSearchParams(window.location.search).get("billing") === selected.id}
+                />
+              )}
               <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
                 <h2 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">Workspaces</h2>
                 <p className="mb-4 text-xs text-[var(--text-muted)]">Organization members can work together in these workspaces. Use the workspace selector to open one.</p>

@@ -31,6 +31,7 @@ import { UserModule } from './modules/user/user.module';
 import { OrganizationModule } from './modules/organization/organization.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { WorkspaceInterceptor } from './common/workspace/workspace.interceptor';
+import { BillingModule } from './modules/billing/billing.module';
 
 @Module({
   imports: [
@@ -88,6 +89,7 @@ import { WorkspaceInterceptor } from './common/workspace/workspace.interceptor';
     OrganizationModule,
 
     NotificationModule,
+    BillingModule,
   ],
   providers: [
     { provide: APP_INTERCEPTOR, useClass: WorkspaceInterceptor },

@@ -17,6 +17,7 @@ import { MetricsService } from './modules/metrics/metrics.service';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    rawBody: true,
   });
 
   const logger = app.get(Logger);

@@ -822,8 +822,57 @@ model Organization {
   members     OrganizationMember[]
   workspaces  Workspace[]
   invitations OrganizationInvitation[]
+  billingAccount BillingAccount?
 
   @@index([createdAt])
+}
+
+model BillingAccount {
+  organizationId     String @id
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId         String? @unique
+  subscriptionId     String? @unique
+  priceId            String?
+  subscriptionStatus String?
+  currentPeriodEnd   DateTime?
+  trialEnd           DateTime?
+  cancelAtPeriodEnd  Boolean @default(false)
+  checkoutAttempt    String?
+  checkoutPriceId    String?
+  checkoutSessionId  String?
+  checkoutExpiresAt  DateTime?
+  reconcileLease     String?
+  reconcileUntil     DateTime?
+  updatedAt          DateTime @updatedAt
+  invoices           BillingInvoice[]
+}
+
+model BillingInvoice {
+  id             String @id
+  organizationId String
+  account        BillingAccount @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  number         String?
+  currency       String
+  amountDue      Int
+  amountPaid     Int
+  status         String
+  issuedAt       DateTime
+
+  @@index([organizationId, issuedAt])
+}
+
+model BillingWebhookEvent {
+  id          String @id
+  customerId  String
+  type        String
+  availableAt DateTime @default(now())
+  attempts    Int @default(0)
+  receivedAt  DateTime @default(now())
+  completedAt DateTime?
+  failedAt    DateTime?
+
+  @@index([availableAt])
+  @@index([customerId])
 }
 
 model OrganizationErasure {

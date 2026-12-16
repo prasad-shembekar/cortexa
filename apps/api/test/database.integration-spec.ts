@@ -11,7 +11,7 @@ import {
   StorageProvider,
   Visibility,
 } from '@prisma/client';
-import { createECDH, createHash, randomUUID } from 'node:crypto';
+import { createECDH, createHash, createHmac, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
 
@@ -46,6 +46,9 @@ import { AssistantMemoryService } from '../src/modules/knowledge-assistant/assis
 import { ResearchWorkflowService } from '../src/modules/knowledge-assistant/research-workflow.service';
 import { ResearchWorkflowWorker } from '../src/modules/knowledge-assistant/research-workflow.worker';
 import { evaluateRetrieval } from '../src/modules/search/retrieval-evaluation';
+import { BillingService } from '../src/modules/billing/billing.service';
+import { BillingReconcileWorker } from '../src/modules/billing/billing-reconcile.worker';
+import { StripeGateway } from '../src/modules/billing/stripe-gateway';
 import { MemoryRetentionWorker } from '../src/modules/knowledge-assistant/memory-retention.worker';
 import {
   inspectDeadLetters,
@@ -109,6 +112,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
   });
 
   beforeEach(async () => {
+    await prisma.billingWebhookEvent.deleteMany();
     await prisma.organization.deleteMany();
     await prisma.organizationErasure.deleteMany();
     await prisma.searchOutboxReplayAudit.deleteMany();
@@ -1322,6 +1326,201 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       blockRepository.findByContentForUser('integration-user-b', saved.id),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('exposes billing only to authorized roles and reconciles signed callbacks idempotently from canonical state', async () => {
+    const owner = 'integration-user-a';
+    const admin = 'integration-user-b';
+    const organizationId = 'billing-fixture';
+    const workspaces = ['billing-home', 'billing-second'];
+    await prisma.organization.create({
+      data: {
+        id: organizationId,
+        name: 'Billing fixture',
+        slug: organizationId,
+        members: {
+          create: [
+            { id: 'billing-owner', userId: owner, role: 'OWNER' },
+            { id: 'billing-admin', userId: admin, role: 'ADMIN' },
+          ],
+        },
+        workspaces: {
+          create: workspaces.map((id) => ({ id, name: id, slug: id })),
+        },
+      },
+    });
+    const secret = 'whsec_billing_fixture';
+    const config = new ConfigService({
+      BILLING_STRIPE_SECRET_KEY: 'sk_test_fixture',
+      BILLING_STRIPE_WEBHOOK_SECRET: secret,
+      BILLING_STRIPE_PRO_PRICE_ID: 'price_pro',
+      BILLING_APP_ORIGIN: 'https://cortexa.example.test',
+      BILLING_TRIAL_DAYS: 7,
+    });
+    const stripe = new StripeGateway(config);
+    const billing = new BillingService(prisma, stripe, config);
+    const worker = new BillingReconcileWorker(prisma, stripe, logger);
+    let status = 'trialing';
+    let sessionCreates = 0;
+    const now = Math.floor(Date.now() / 1000);
+    const customer = 'cus_fixture';
+    const session = {
+      id: 'cs_test_fixture',
+      status: 'open',
+      url: 'https://checkout.stripe.com/c/pay/fixture',
+    };
+    const reply = (data: unknown) => Promise.resolve(Response.json(data));
+    const provider = jest
+      .spyOn(global, 'fetch')
+      .mockImplementation((request, options) => {
+        const url =
+          request instanceof URL
+            ? request
+            : new URL(typeof request === 'string' ? request : request.url);
+        if (url.pathname === '/v1/customers') return reply({ id: customer });
+        if (url.pathname === '/v1/checkout/sessions') {
+          sessionCreates++;
+          const params = options?.body;
+          expect(
+            params instanceof URLSearchParams &&
+              params.get('subscription_data[trial_period_days]'),
+          ).toBe('7');
+          return reply(session);
+        }
+        if (url.pathname === '/v1/checkout/sessions/cs_test_fixture')
+          return reply(session);
+        if (url.pathname === '/v1/billing_portal/sessions')
+          return reply({ url: 'https://billing.stripe.com/p/session/fixture' });
+        if (url.pathname === '/v1/subscriptions')
+          return reply({
+            data: [
+              {
+                id: 'sub_fixture',
+                customer,
+                status,
+                created: now,
+                trial_end: now + 600,
+                items: {
+                  data: [
+                    {
+                      price: { id: 'price_pro' },
+                      quantity: 1,
+                      current_period_end: now + 3600,
+                    },
+                  ],
+                },
+              },
+            ],
+          });
+        if (url.pathname === '/v1/invoices')
+          return reply({
+            data: [
+              {
+                id: 'in_fixture',
+                customer,
+                number: 'ATLAS-001',
+                currency: 'usd',
+                status: 'paid',
+                amount_due: 2000,
+                amount_paid: 2000,
+                created: now,
+              },
+            ],
+          });
+        return Promise.resolve(new Response(null, { status: 404 }));
+      });
+    function event(id: string, type: string) {
+      const body = Buffer.from(
+        JSON.stringify({
+          id,
+          type,
+          livemode: false,
+          object: 'event',
+          data: { object: { customer } },
+        }),
+      );
+      const timestamp = Math.floor(Date.now() / 1000);
+      const digest = createHmac('sha256', secret)
+        .update(`${timestamp}.`)
+        .update(body)
+        .digest('hex');
+      return billing.webhook(body, `t=${timestamp},v1=${digest}`);
+    }
+    try {
+      await expect(
+        billing.overview(admin, organizationId),
+      ).resolves.toMatchObject({ plan: 'FREE', canManage: false });
+      await expect(
+        billing.checkout(admin, organizationId, 'PRO'),
+      ).rejects.toThrow('permission');
+      await expect(billing.portal(admin, organizationId)).rejects.toThrow(
+        'permission',
+      );
+      expect(provider).not.toHaveBeenCalled();
+      await expect(
+        billing.checkout(owner, organizationId, 'PRO'),
+      ).resolves.toEqual({ url: session.url });
+      await expect(
+        billing.checkout(owner, organizationId, 'PRO'),
+      ).resolves.toEqual({ url: session.url });
+      expect(sessionCreates).toBe(1);
+      await event('evt_checkout_fixture', 'checkout.session.completed');
+      await event('evt_checkout_fixture', 'checkout.session.completed');
+      expect(await prisma.billingWebhookEvent.count()).toBe(1);
+      await expect(worker.processNext()).resolves.toBe(true);
+      expect(await billing.overview(owner, organizationId)).toMatchObject({
+        plan: 'PRO',
+        status: 'trialing',
+        canStartCheckout: false,
+        invoices: [{ number: 'ATLAS-001' }],
+      });
+      status = 'active';
+      await event('evt_renewal_fixture', 'invoice.paid');
+      await worker.processNext();
+      await event('evt_out_of_order_fixture', 'customer.subscription.deleted');
+      await worker.processNext();
+      expect(await billing.overview(owner, organizationId)).toMatchObject({
+        plan: 'PRO',
+        status: 'active',
+      });
+      const day = new Date();
+      day.setUTCHours(0, 0, 0, 0);
+      await prisma.workspaceDocumentUsage.createMany({
+        data: workspaces.map((workspaceId) => ({
+          workspaceId,
+          day,
+          jobs: 125,
+        })),
+      });
+      expect(await billing.overview(admin, organizationId)).toMatchObject({
+        usage: { jobsUsed: 250, jobsPerDay: 2000 },
+      });
+      await expect(billing.portal(owner, organizationId)).resolves.toEqual({
+        url: 'https://billing.stripe.com/p/session/fixture',
+      });
+      status = 'past_due';
+      await event('evt_failed_fixture', 'invoice.payment_failed');
+      await worker.processNext();
+      expect(await billing.overview(owner, organizationId)).toMatchObject({
+        plan: 'FREE',
+        status: 'past_due',
+        usage: { jobsUsed: 250, jobsPerDay: 250 },
+      });
+      await prisma.organizationMember.update({
+        where: { id: 'billing-admin' },
+        data: { role: 'MEMBER' },
+      });
+      await expect(billing.overview(admin, organizationId)).rejects.toThrow(
+        'permission',
+      );
+      expect(
+        await prisma.billingWebhookEvent.count({
+          where: { completedAt: { not: null } },
+        }),
+      ).toBe(4);
+    } finally {
+      provider.mockRestore();
+    }
+  }, 15_000);
 
   it('requires approval, retries a transient provider failure, and returns only current workspace research evidence', async () => {
     const user = 'integration-user-a';
