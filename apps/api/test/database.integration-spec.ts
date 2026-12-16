@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import {
   BlockType,
   ContentType,
@@ -12,6 +13,8 @@ import {
 } from '@prisma/client';
 
 import { LoggerService } from '../src/common/logger/logger.service';
+import { IdService } from '../src/common/id';
+import { TokenService } from '../src/common/security';
 import { CloudflareR2Service } from '../src/common/storage/cloudflare-r2.service';
 import { PrismaService } from '../src/database/prisma/prisma.service';
 import { ContentRepository } from '../src/modules/content/content.repository';
@@ -31,6 +34,9 @@ import { AuthRepository } from '../src/modules/auth/auth.repository';
 import { OrganizationService } from '../src/modules/organization/organization.service';
 import { InvitationMailWorker } from '../src/modules/organization/invitation-mail.worker';
 import { AccountLifecycleService } from '../src/modules/auth/account-lifecycle.service';
+import { AccountErasureService } from '../src/modules/auth/account-erasure.service';
+import { AccountErasureWorker } from '../src/modules/auth/account-erasure.worker';
+import { AuthService } from '../src/modules/auth/auth.service';
 import { AccountMailWorker } from '../src/modules/auth/account-mail.worker';
 import { accountActionToken } from '../src/modules/auth/account-action-token';
 import { PasswordService } from '../src/common/security/password.service';
@@ -78,6 +84,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await prisma.documentProcessingOutboxReplayAudit.deleteMany();
     await prisma.documentProcessingOutboxEvent.deleteMany();
     await prisma.managedObjectDeletion.deleteMany();
+    await prisma.accountErasure.deleteMany();
     await prisma.searchOutboxEvent.deleteMany();
     await prisma.contentTag.deleteMany();
     await prisma.contentBlock.deleteMany();
@@ -901,6 +908,135 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         },
       }),
     ).toBe(2);
+  });
+
+  it('reauthenticates erasure, preserves shared attribution, and purges private workspace data', async () => {
+    const owner = 'integration-user-a';
+    const recipient = 'integration-user-b';
+    const passwords = new PasswordService();
+    const password = 'account erasure test password';
+    await prisma.user.update({
+      where: { id: owner },
+      data: {
+        passwordHash: await passwords.hash(password),
+        bio: 'Private bio',
+      },
+    });
+    const repository = new AuthRepository(prisma);
+    const auth = new AuthService(
+      repository,
+      passwords,
+      new TokenService(new JwtService(), new ConfigService()),
+      new IdService(),
+    );
+    const erasure = new AccountErasureService(prisma, auth);
+    const organizations = new OrganizationService(prisma);
+    const team = await organizations.create(owner, { name: 'Retained team' });
+    await expect(erasure.request(owner, 'wrong password')).rejects.toThrow(
+      'incorrect',
+    );
+    await expect(erasure.request(owner, password)).rejects.toThrow(
+      'sole owner',
+    );
+    expect(await prisma.accountErasure.count()).toBe(0);
+    const member = await prisma.organizationMember.create({
+      data: {
+        id: 'erasure-owner-successor',
+        organizationId: team.id,
+        userId: recipient,
+      },
+    });
+    await organizations.transferOwnership(owner, team.id, member.id);
+
+    const shared = await workspaceContext.run(
+      { id: team.workspaces[0].id, organizationId: team.id, userId: owner },
+      () =>
+        contentRepository.create('shared-erasure-source', owner, {
+          title: 'Shared source',
+          type: ContentType.NOTE,
+          visibility: Visibility.PRIVATE,
+        }),
+    );
+    const folder = await folderRepository.create(
+      owner,
+      'personal-erasure-folder',
+      {
+        name: 'Personal folder',
+      },
+    );
+    const personal = await contentRepository.create(
+      'personal-erasure-source',
+      owner,
+      {
+        title: 'Personal source',
+        type: ContentType.PDF,
+        visibility: Visibility.PRIVATE,
+        folderId: folder.id,
+      },
+    );
+    const id = 'erasure-attachment';
+    const path = `attachments/${owner}/${personal.id}/${id}.pdf`;
+    await attachmentRepository.createUploaded(owner, id, {
+      contentId: personal.id,
+      path,
+      storageProvider: StorageProvider.CLOUDFLARE_R2,
+      originalFileName: 'source.pdf',
+      extension: 'pdf',
+      mimeType: 'application/pdf',
+      size: 128,
+    });
+    const session = await prisma.authSession.create({
+      data: {
+        id: 'erasure-session',
+        userId: owner,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    expect(await repository.isActiveSession(owner, session.id)).toBe(true);
+    await erasure.request(owner, password);
+    expect(await repository.isActiveSession(owner, session.id)).toBe(false);
+    await expect(
+      organizations.create(owner, { name: 'Unavailable' }),
+    ).rejects.toThrow('unavailable');
+    const anonymized = await prisma.user.findUniqueOrThrow({
+      where: { id: owner },
+    });
+    expect(anonymized).toMatchObject({
+      displayName: 'Deleted account',
+      bio: null,
+      passwordHash: '',
+    });
+    expect(anonymized.email).toMatch(/@deleted\.invalid$/);
+
+    const worker = new AccountErasureWorker(prisma, logger);
+    for (let batch = 0; batch < 4; batch++) {
+      await expect(worker.processNext()).resolves.toBe(true);
+    }
+    await expect(worker.processNext()).resolves.toBe(false);
+    expect(
+      await prisma.workspace.count({ where: { ownerUserId: owner } }),
+    ).toBe(0);
+    expect(
+      await prisma.managedObjectDeletion.count({ where: { key: path } }),
+    ).toBe(1);
+    const deletes = await prisma.searchOutboxEvent.findMany({
+      where: { operation: SearchOutboxOperation.DELETE },
+      select: { entityId: true },
+    });
+    expect(deletes.map(({ entityId }) => entityId).sort()).toEqual(
+      [id, personal.id, folder.id].sort(),
+    );
+    expect(
+      await prisma.content.findUniqueOrThrow({ where: { id: shared.id } }),
+    ).toMatchObject({
+      title: 'Shared source',
+      userId: owner,
+    });
+    expect(
+      await prisma.organizationMember.findMany({
+        where: { organizationId: team.id },
+      }),
+    ).toEqual([expect.objectContaining({ userId: recipient, role: 'OWNER' })]);
   });
 
   it('consumes a live upload reservation and retains cleanup when finalization is rejected', async () => {

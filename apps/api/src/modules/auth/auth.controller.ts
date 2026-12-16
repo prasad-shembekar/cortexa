@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Patch,
   Param,
   Post,
@@ -22,6 +23,7 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthService } from './auth.service';
+import { AccountErasureService } from './account-erasure.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -30,6 +32,7 @@ import type { JwtPayload } from './interfaces/jwt-payload.interface';
 import { assertAuthOrigin } from './auth-origin';
 import {
   ChangePasswordDto,
+  ConfirmPasswordDto,
   UpdateAccountProfileDto,
 } from './dto/account-profile.dto';
 
@@ -47,6 +50,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
+    private readonly erasure: AccountErasureService,
   ) {}
 
   @Post('register')
@@ -135,6 +139,23 @@ export class AuthController {
     await this.authService.changePassword(user.sub, dto);
     this.clearRefreshCookie(response);
     return { changed: true };
+  }
+
+  @Post('account/deletion')
+  @HttpCode(202)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  async deleteAccount(
+    @CurrentUser() user: JwtPayload,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() dto: ConfirmPasswordDto,
+  ) {
+    this.assertSameOrigin(request);
+    await this.erasure.request(user.sub, dto.currentPassword);
+    this.clearRefreshCookie(response);
+    return { accepted: true };
   }
 
   @Get('sessions')

@@ -28,6 +28,8 @@ Attachment deletion removes database access and queues search and managed R2 cle
 
 Uploads reserve a cleanup job before writing bytes to R2. A successful attachment transaction consumes the reservation. If an upload fails or a process stops before committing, the worker may collect the object after the 15-minute reservation expires. Account for this normal reservation window when setting the queue age alert.
 
+Account deletion revokes sign-in access immediately and queues deletion of personal workspace data. Shared records retain a pseudonymous author. Monitor the age of pending `AccountErasure.requestedAt` rows, the R2 deletion queue, and search outbox dead letters. Include deletion of a populated personal workspace and preservation of shared work in staging acceptance. Retain backup copies according to the environment's retention policy.
+
 ```sh
 for component in api worker web migrate; do
   docker build --file docker/Dockerfile --target "$component" --tag "cortexa:$component" .

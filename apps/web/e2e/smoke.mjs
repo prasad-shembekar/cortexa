@@ -50,9 +50,11 @@ try {
     throw new Error('Invitation was lost during the login redirect.');
   }
 
+  let accountDeleted = false;
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
+    let status = 200;
     if (path === '/v1/auth/refresh') data = { accessToken: 'browser-fixture' };
     if (path === '/v1/auth/me') data = {
       sub: 'member', email: 'member@example.test', displayName: 'Member',
@@ -60,6 +62,14 @@ try {
     };
     if (path === '/v1/auth/profile' && route.request().method() === 'PATCH') {
       data = { email: 'member@example.test', ...route.request().postDataJSON() };
+    }
+    if (path === '/v1/auth/account/deletion' && route.request().method() === 'POST') {
+      accountDeleted = true;
+      status = 202;
+      data = { accepted: true };
+    }
+    if (accountDeleted && path === '/v1/auth/refresh' && route.request().method() === 'POST') {
+      status = 401;
     }
     if (path === '/v1/auth/password/forgot') data = { accepted: true };
     if (path === '/v1/auth/password/reset') data = { reset: true };
@@ -81,6 +91,7 @@ try {
       }];
     }
     await route.fulfill({
+      status,
       json: { success: true, data, meta: { total: 0, page: 1, limit: 20, totalPages: 0 } },
       headers: {
         'access-control-allow-origin': baseUrl,
@@ -168,7 +179,26 @@ try {
     page.getByRole('button', { name: 'Accept invitation' }).click(),
   ]);
   await page.getByText('You have joined Test organization as member.').waitFor();
-  console.log('Browser smoke journeys passed, including recovery, workspace switching, session revocation, and notification preferences.');
+
+  await page.goto(`${baseUrl}/settings/account`);
+  await page.getByRole('heading', { name: 'Account settings' }).waitFor();
+  await page.getByText('Delete account', { exact: true }).click();
+  await page.getByLabel('Password to confirm deletion').fill('browser fixture password');
+  const deleteButton = page.getByRole('button', { name: 'Permanently delete my account' });
+  await deleteButton.click();
+  if (accountDeleted) throw new Error('Account deletion was submitted without confirmation.');
+  await page.getByRole('checkbox', { name: 'I understand that this action is permanent.' }).check();
+  await Promise.all([
+    page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/v1/auth/account/deletion'
+        && request.method() === 'POST'
+        && request.postDataJSON()?.currentPassword === 'browser fixture password',
+    ),
+    deleteButton.click(),
+  ]);
+  await page.waitForURL('**/login?deleted=1');
+  await page.getByRole('status').filter({ hasText: 'Account deletion was requested' }).waitFor();
+  console.log('Browser smoke journeys passed, including recovery, workspace switching, session revocation, notification preferences, and account deletion.');
 } finally {
   await browser.close();
 }

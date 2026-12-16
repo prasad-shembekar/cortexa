@@ -11,6 +11,7 @@ import { OrganizationRole, Prisma } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { lockActiveAccount } from '../auth/active-account-lock';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
@@ -83,6 +84,7 @@ export class OrganizationService {
     const slug = `${baseSlug}-${organizationId.slice(0, 8)}`;
 
     return this.prisma.$transaction(async (tx) => {
+      await lockActiveAccount(tx, userId);
       const organization = await tx.organization.create({
         data: {
           id: organizationId,
@@ -335,6 +337,7 @@ export class OrganizationService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      await lockActiveAccount(tx, userId);
       const existingMembership = await tx.organizationMember.findUnique({
         where: {
           organizationId_userId: {

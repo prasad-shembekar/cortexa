@@ -42,11 +42,13 @@ export class UpdateAccountProfileDto {
   theme?: string;
 }
 
-export class ChangePasswordDto {
+export class ConfirmPasswordDto {
   @IsString()
   @MaxLength(100)
   currentPassword!: string;
+}
 
+export class ChangePasswordDto extends ConfirmPasswordDto {
   @IsString()
   @MinLength(8)
   @MaxLength(72)

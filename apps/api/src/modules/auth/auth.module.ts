@@ -8,6 +8,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { AccountLifecycleController } from './account-lifecycle.controller';
 import { AccountLifecycleService } from './account-lifecycle.service';
 import { PersonalExportService } from './personal-export.service';
+import { AccountErasureService } from './account-erasure.service';
 
 @Module({
   controllers: [AuthController, AccountLifecycleController],
@@ -18,6 +19,7 @@ import { PersonalExportService } from './personal-export.service';
     JwtStrategy,
     AccountLifecycleService,
     PersonalExportService,
+    AccountErasureService,
   ],
 
   exports: [AuthService],

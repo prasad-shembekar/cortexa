@@ -14,6 +14,7 @@ import { AccountMailWorker } from './modules/auth/account-mail.worker';
 import { NotificationEmailWorker } from './modules/notification/notification-email.worker';
 import { ManagedObjectDeletionWorker } from './modules/attachment/managed-object-deletion.worker';
 import { StorageModule } from './common/storage/storage.module';
+import { AccountErasureWorker } from './modules/auth/account-erasure.worker';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { StorageModule } from './common/storage/storage.module';
     AccountMailWorker,
     NotificationEmailWorker,
     ManagedObjectDeletionWorker,
+    AccountErasureWorker,
   ],
 })
 export class WorkerModule {}

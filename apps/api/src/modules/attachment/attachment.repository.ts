@@ -13,6 +13,7 @@ import {
 import { BaseRepository } from '../../common/database/base.repository';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { appendSearchOutboxEvent } from '../search-outbox/search-outbox.writer';
+import { lockActiveAccount } from '../auth/active-account-lock';
 
 import { CreateAttachmentDto } from './dto/create-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
@@ -47,6 +48,7 @@ export class AttachmentRepository extends BaseRepository {
     dto: CreateAttachmentDto,
   ): Promise<Attachment> {
     return this.prisma.$transaction(async (transaction) => {
+      await lockActiveAccount(transaction, userId);
       const content = await transaction.content.findFirst({
         where: {
           id: dto.contentId,

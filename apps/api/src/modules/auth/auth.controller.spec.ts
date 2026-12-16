@@ -3,7 +3,9 @@ import type { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 
 import { AuthController } from './auth.controller';
+import type { AccountErasureService } from './account-erasure.service';
 import type { AuthService } from './auth.service';
+import type { JwtPayload } from './interfaces/jwt-payload.interface';
 
 describe('AuthController secure refresh cookie', () => {
   const authService = {
@@ -11,6 +13,7 @@ describe('AuthController secure refresh cookie', () => {
     refresh: jest.fn(),
     logout: jest.fn(),
   };
+  const erasure = { request: jest.fn() };
 
   const configService = {
     get: jest.fn((key: string) => {
@@ -32,6 +35,7 @@ describe('AuthController secure refresh cookie', () => {
     controller = new AuthController(
       authService as unknown as AuthService,
       configService as unknown as ConfigService,
+      erasure as unknown as AccountErasureService,
     );
   });
 
@@ -39,6 +43,33 @@ describe('AuthController secure refresh cookie', () => {
     ({ headers }) as unknown as Request;
 
   const responseObject = () => response as unknown as Response;
+
+  it('accepts deletion only from the configured origin and clears refresh cookies', async () => {
+    const user = { sub: 'account-a' } as JwtPayload;
+    const dto = { currentPassword: 'password' };
+    await expect(
+      controller.deleteAccount(
+        user,
+        request({ origin: 'https://attacker.example' }),
+        responseObject(),
+        dto,
+      ),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(erasure.request).not.toHaveBeenCalled();
+    await expect(
+      controller.deleteAccount(
+        user,
+        request({ origin: 'https://app.example.com' }),
+        responseObject(),
+        dto,
+      ),
+    ).resolves.toEqual({ accepted: true });
+    expect(erasure.request).toHaveBeenCalledWith('account-a', 'password');
+    expect(response.clearCookie).toHaveBeenCalledWith(
+      'cortexa_refresh',
+      expect.objectContaining({ path: '/v1/auth' }),
+    );
+  });
 
   it('sets the refresh token as an HttpOnly, secure, same-site cookie and omits it from JSON', async () => {
     authService.login.mockResolvedValue({

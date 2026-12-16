@@ -13,7 +13,7 @@ const button = "rounded-md bg-[var(--foreground)] px-4 py-2 text-sm font-medium 
 
 function AccountSettings({ user }: { user: AuthUser }) {
   const { applyProfile, logout } = useAuth();
-  const [pending, setPending] = useState<"profile" | "password" | "export" | null>(null);
+  const [pending, setPending] = useState<"profile" | "password" | "export" | "delete" | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -64,6 +64,28 @@ function AccountSettings({ user }: { user: AuthUser }) {
       setMessage("Personal workspace export started.");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Unable to export your personal workspace.");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function deleteAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    setPending("delete");
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest("/auth/account/deletion", {
+        method: "POST",
+        body: JSON.stringify({ currentPassword: form.get("currentPassword") }),
+        requiresAuth: true,
+      });
+      await logout().catch(() => undefined);
+      window.location.assign("/login?deleted=1");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Account deletion could not be requested.");
     } finally {
       setPending(null);
     }
@@ -130,6 +152,25 @@ function AccountSettings({ user }: { user: AuthUser }) {
           {pending === "export" ? "Preparing export…" : "Download personal workspace"}
         </button>
       </section>
+      <details className="mt-6 rounded-lg border border-[var(--border)] p-5">
+        <summary className="cursor-pointer font-medium text-[var(--danger)]">Delete account</summary>
+        <form className="mt-4 grid gap-4" onSubmit={(event) => void deleteAccount(event)}>
+          <p className="text-sm text-[var(--text-secondary)]">
+            You will be signed out everywhere and your personal workspace will be permanently deleted.
+            Shared work stays with its organization. Transfer ownership first if you are an organization&apos;s sole owner.
+          </p>
+          <label className="text-sm">Password to confirm deletion
+            <input className={input} name="currentPassword" type="password" autoComplete="current-password" required maxLength={100} />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" required />
+            I understand that this action is permanent.
+          </label>
+          <button type="submit" disabled={pending !== null} className="w-fit rounded-md border border-[var(--danger)] px-4 py-2 text-sm font-medium text-[var(--danger)] disabled:opacity-50">
+            {pending === "delete" ? "Submitting…" : "Permanently delete my account"}
+          </button>
+        </form>
+      </details>
       {message && <p className="mt-4 text-sm" role="status">{message}</p>}
       {error && <p className="mt-4 text-sm text-[var(--danger)]" role="alert">{error}</p>}
     </section>

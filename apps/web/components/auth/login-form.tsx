@@ -68,6 +68,11 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {searchParams.get("deleted") === "1" && (
+        <p className="text-sm text-[var(--text-secondary)]" role="status">
+          Account deletion was requested. You have been signed out.
+        </p>
+      )}
       <div>
         <label
           htmlFor="email"

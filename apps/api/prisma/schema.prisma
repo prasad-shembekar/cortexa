@@ -44,6 +44,14 @@ model User {
   @@index([deletedAt])
 }
 
+model AccountErasure {
+  userId      String   @id
+  requestedAt DateTime @default(now())
+  availableAt DateTime @default(now())
+
+  @@index([availableAt, userId])
+}
+
 model Folder {
   id String @id
 
