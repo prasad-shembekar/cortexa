@@ -25,6 +25,16 @@ export interface ContentItem {
   folderId?: string | null;
 }
 
+export type BulkContentAction = "ARCHIVE" | "UNARCHIVE" | "TRASH" | "RESTORE" | "MOVE";
+
+export async function applyBulkContent(ids: string[], action: BulkContentAction, folderId?: string | null) {
+  const response = await apiRequest<{ data: { changedIds: string[] } }>("/content/bulk", {
+    method: "POST", requiresAuth: true,
+    body: JSON.stringify({ ids, action, folderId }),
+  });
+  return response.data.changedIds;
+}
+
 export interface CreateContentInput {
   title: string;
   description?: string;

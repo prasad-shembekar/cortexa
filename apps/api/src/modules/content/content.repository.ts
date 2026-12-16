@@ -276,7 +276,7 @@ export class ContentRepository extends BaseRepository {
     folderId: string | null,
   ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
-      const existing = await this.findOwnedContent(transaction, userId, id);
+      const existing = await lockVersionedContent(transaction, userId, id);
       if (folderId) {
         const folder = await transaction.folder.findFirst({
           where: {
@@ -290,6 +290,8 @@ export class ContentRepository extends BaseRepository {
         this.throwIfNotFound(folder, `Folder '${folderId}' not found`);
       }
 
+      if (existing.folderId === folderId) return existing;
+      await captureContentVersion(transaction, existing, userId);
       const content = await transaction.content.update({
         where: { id },
         data: { folderId },

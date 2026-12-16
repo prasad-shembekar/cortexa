@@ -31,6 +31,7 @@ import { SearchIndexService } from '../src/modules/search/search-index.service';
 import { workspaceContext } from '../src/common/workspace/workspace-context';
 import { ContentHistoryService } from '../src/modules/content/content-history.service';
 import { WorkspaceActivityService } from '../src/modules/content/workspace-activity';
+import { BulkContentService } from '../src/modules/content/bulk-content';
 import { TagRepository } from '../src/modules/tag/tag.repository';
 import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
@@ -947,6 +948,84 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       blockRepository.findByIdForUser(owner, 'version-child'),
     ).resolves.toMatchObject({ data: { text: 'First draft' } });
+  });
+
+  it('applies bulk content changes atomically and preserves authorized scope on retries', async () => {
+    const owner = 'integration-user-a';
+    const other = 'integration-user-b';
+    const dto = {
+      title: 'Bulk fixture',
+      type: ContentType.NOTE,
+      visibility: Visibility.PRIVATE,
+    };
+    const first = await contentRepository.create('bulk-first', owner, dto);
+    const second = await contentRepository.create('bulk-second', owner, dto);
+    const foreign = await contentRepository.create('bulk-foreign', other, dto);
+    const ids = [first.id, second.id];
+    const service = new BulkContentService(prisma);
+    await expect(
+      service.apply(owner, { ids: [first.id, foreign.id], action: 'TRASH' }),
+    ).rejects.toThrow(NotFoundException);
+    expect(
+      await prisma.content.count({
+        where: { id: { in: [first.id, foreign.id] }, deletedAt: null },
+      }),
+    ).toBe(2);
+    const foreignFolder = await folderRepository.create(
+      other,
+      'bulk-foreign-folder',
+      { name: 'Other folder' },
+    );
+    await expect(
+      service.apply(owner, { ids, action: 'MOVE', folderId: foreignFolder.id }),
+    ).rejects.toThrow(NotFoundException);
+    const folder = await folderRepository.create(owner, 'bulk-folder', {
+      name: 'Destination',
+    });
+    const moved = await service.apply(owner, {
+      ids,
+      action: 'MOVE',
+      folderId: folder.id,
+    });
+    expect([...moved.changedIds].sort()).toEqual([...ids].sort());
+    await expect(
+      service.apply(owner, { ids, action: 'MOVE', folderId: folder.id }),
+    ).resolves.toEqual({ changedIds: [] });
+    expect(
+      await prisma.contentVersion.count({ where: { contentId: { in: ids } } }),
+    ).toBe(2);
+    await service.apply(owner, { ids, action: 'ARCHIVE' });
+    expect(
+      await prisma.content.count({
+        where: { id: { in: ids }, archivedAt: { not: null } },
+      }),
+    ).toBe(2);
+    await service.apply(owner, { ids, action: 'UNARCHIVE' });
+    await service.apply(owner, { ids, action: 'TRASH' });
+    await expect(
+      service.apply(owner, { ids, action: 'TRASH' }),
+    ).resolves.toEqual({ changedIds: [] });
+    expect(
+      await prisma.searchOutboxEvent.count({
+        where: { entityId: { in: ids }, operation: 'DELETE' },
+      }),
+    ).toBe(2);
+    await service.apply(owner, { ids, action: 'RESTORE' });
+    expect(
+      await prisma.content.count({
+        where: {
+          id: { in: ids },
+          deletedAt: null,
+          archivedAt: null,
+          folderId: folder.id,
+        },
+      }),
+    ).toBe(2);
+    expect(
+      await prisma.workspaceActivity.count({
+        where: { contentId: { in: ids }, kind: 'CONTENT_RESTORED' },
+      }),
+    ).toBe(2);
   });
 
   it('supports owner-scoped trash, restore, and search re-indexing for content and folders', async () => {

@@ -15,6 +15,7 @@ import { CreateContentDialog } from "./create-content-dialog";
 import { ContentEmptyState } from "./content-empty-state";
 import { ContentList } from "./content-list";
 import { ContentSkeleton } from "./content-skeleton";
+import { BulkContentBar, toggleBulkSelection } from "./bulk-content-bar";
 
 import { getContent, type ContentItem, type ContentType } from "@/lib/api/content";
 import { getFolders, type FolderItem } from "@/lib/api/folders";
@@ -70,6 +71,10 @@ export function InformationLibrary() {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const visibleIds = items.map(({ id }) => id);
+  const selected = visibleIds.filter((id) => selectedIds.includes(id));
 
   useEffect(() => {
     const nextSearch = searchParams.get("search") ?? "";
@@ -151,6 +156,7 @@ export function InformationLibrary() {
         }
 
         setItems(response.data);
+        setSelectedIds([]);
         setTotal(response.meta.total);
         setTotalPages(Math.max(1, response.meta.totalPages));
       } catch (loadError) {
@@ -389,15 +395,30 @@ export function InformationLibrary() {
               {isLoading ? "Loading..." : `${total} ${total === 1 ? "item" : "items"}`}
             </h2>
           </div>
-          {!isLoading && total > 0 && <p className="text-[10px] text-[var(--text-muted)]">{pageStart}–{pageEnd}</p>}
+          {!isLoading && total > 0 && (
+            <div className="flex items-center gap-3">
+              <p className="text-[10px] text-[var(--text-muted)]">{pageStart}–{pageEnd}</p>
+              <button type="button" aria-pressed={selecting} className="rounded-md border border-[var(--border)] px-2 py-1 text-xs"
+                onClick={() => { setSelecting(!selecting); setSelectedIds([]); }}>
+                {selecting ? "Exit selection" : "Select items"}
+              </button>
+            </div>
+          )}
         </div>
 
+        {selecting && !isLoading && items.length > 0 && (
+          <BulkContentBar ids={visibleIds} selected={selected} folders={folders}
+            actions={[viewMode === "archive" ? "UNARCHIVE" : "ARCHIVE", "MOVE", "TRASH"]}
+            onSelect={setSelectedIds}
+            onChanged={() => { setPage(1); handleChanged(); }} />
+        )}
         {isLoading ? (
           <ContentSkeleton />
         ) : items.length === 0 ? (
           <ContentEmptyState filtered={filtered} onCreate={() => setIsCreateOpen(true)} />
         ) : (
-          <ContentList items={items} onChanged={handleChanged} />
+          <ContentList items={items} onChanged={handleChanged} selected={selected}
+            onToggle={selecting ? (id) => setSelectedIds((current) => toggleBulkSelection(current.filter((item) => visibleIds.includes(item)), id)) : undefined} />
         )}
       </section>
 

@@ -23,6 +23,7 @@ This is the working release record. [The implementation checklist](./implementat
 | B-06 Activity feed | Implemented; external verification pending | Workspace and organization scope, source links, keyset pagination and revoked-member redaction are covered. |
 | B-07 Audit and administrative controls | Implemented; external verification pending | Scoped audit, invitations, roles, ownership, deletion and name settings use existing organization pages. Database regressions cover role and foreign-workspace checks. |
 | B-08/B-09 Rich history, comparison and restoration | Implemented; external verification pending | Database tests cover nested blocks, legacy metadata versions, same-workspace authorization, retained file reprocessing and erasure. Restored files remain pending until digest and malware checks succeed. |
+| B-10 Bulk content operations | Implemented; external verification pending | Library and trash use atomic workspace-scoped mutations. Regression tests cover failed mixed-tenant batches, retries and search and activity events. |
 | C-01 Configurable upload maximum | Implemented and verified | Unit coverage rejects uploads above the operator limit before writing to R2. |
 | C-02 ClamAV integration | Implemented; external verification pending | TCP protocol contract verified with a simulated daemon. A real daemon and its active signature database remain prerequisites. |
 | C-03 Quarantine transitions | Implemented; external verification pending | Worker tests exercise simulated detection and verify extraction and embedding are skipped. |

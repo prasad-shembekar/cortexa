@@ -75,10 +75,14 @@ try {
   let pushEnabled = false;
   let disposableWorkspaceName = 'Disposable workspace';
   let versionRestored = false;
+  let showBulkFixtures = false;
+  let bulkArchived = false;
+  let bulkRestored = false;
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
     let status = 200;
+    let total = 0;
     if (path === '/v1/auth/refresh') data = { accessToken: 'browser-fixture' };
     if (path === '/v1/auth/me') data = {
       sub: 'member', email: 'member@example.test', displayName: 'Member',
@@ -127,6 +131,23 @@ try {
     }
     if (path === '/v1/content/version-fixture/versions/browser-revision/restore' && route.request().method() === 'POST') {
       versionRestored = true;
+    }
+    if (showBulkFixtures && (path === '/v1/content' || path === '/v1/content/trash')) {
+      const trashed = path.endsWith('/trash');
+      const ids = trashed ? (bulkRestored ? [] : ['trash-one', 'trash-two'])
+        : (bulkArchived ? [] : ['bulk-one', 'bulk-two']);
+      data = ids.map((id) => ({
+        id, title: id, description: '', type: 'NOTE', visibility: 'PRIVATE', favorite: false,
+        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        deletedAt: trashed ? new Date().toISOString() : null,
+      }));
+      total = data.length;
+    }
+    if (path === '/v1/content/bulk' && route.request().method() === 'POST') {
+      const { ids, action } = route.request().postDataJSON();
+      if (action === 'ARCHIVE') bulkArchived = true;
+      if (action === 'RESTORE') bulkRestored = true;
+      data = { changedIds: ids };
     }
     if (path === '/v1/auth/export/archive') {
       if (route.request().method() === 'POST') {
@@ -196,7 +217,7 @@ try {
     }
     await route.fulfill({
       status,
-      json: { success: true, data, meta: { total: 0, page: 1, limit: 20, totalPages: 0 } },
+      json: { success: true, data, meta: { total, page: 1, limit: 20, totalPages: total ? 1 : 0 } },
       headers: {
         'access-control-allow-origin': baseUrl,
         'access-control-allow-credentials': 'true',
@@ -269,6 +290,23 @@ try {
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await page.getByRole('heading', { name: 'Restored version fixture' }).waitFor();
+
+  showBulkFixtures = true;
+  await page.goto(`${baseUrl}/information`);
+  await page.getByRole('button', { name: 'Select items' }).click();
+  await page.getByRole('checkbox', { name: 'Select all on this page' }).check();
+  const waitForBulk = (action, first, second) => page.waitForRequest((request) => {
+    if (new URL(request.url()).pathname !== '/v1/content/bulk' || request.method() !== 'POST') return false;
+    const payload = request.postDataJSON();
+    return payload.action === action && payload.ids.length === 2 && payload.ids.includes(first) && payload.ids.includes(second);
+  });
+  await Promise.all([waitForBulk('ARCHIVE', 'bulk-one', 'bulk-two'), page.getByRole('button', { name: 'Apply to selected' }).click()]);
+  await page.getByRole('checkbox', { name: 'Select bulk-one' }).waitFor({ state: 'hidden' });
+  await page.goto(`${baseUrl}/trash`);
+  await page.getByRole('checkbox', { name: 'Select all on this page' }).check();
+  await Promise.all([waitForBulk('RESTORE', 'trash-one', 'trash-two'), page.getByRole('button', { name: 'Apply to selected' }).click()]);
+  await page.getByRole('heading', { name: 'Trash is empty' }).waitFor();
+  showBulkFixtures = false;
 
   await page.goto(`${baseUrl}/settings/security`);
   await page.getByRole('heading', { name: 'Session security' }).waitFor();
