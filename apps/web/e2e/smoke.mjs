@@ -133,6 +133,12 @@ try {
         createdAt: new Date().toISOString(),
       }];
     }
+    if (path === '/v1/attachments/quota') {
+      data = {
+        usedBytes: 1048576, maxBytes: 5368709120, jobsUsed: 2, jobsPerDay: 250,
+        resetsAt: '2026-12-17T00:00:00.000Z',
+      };
+    }
     if (path === '/v1/content/version-fixture/attachment-batches') {
       if (route.request().method() === 'POST') {
         batchFiles = route.request().postDataJSON().files.map(({ name, size }, position) =>
@@ -386,6 +392,7 @@ try {
   await page.getByRole('button', { name: 'Remove link to Related fixture' }).click();
   await page.getByRole('link', { name: 'Related fixture' }).waitFor({ state: 'hidden' });
   await page.getByText('Import files', { exact: true }).click();
+  await page.getByText('2 of 250 processing requests today.', { exact: false }).waitFor();
   const secondFile = { name: 'second.txt', mimeType: 'text/plain', buffer: Buffer.from('second') };
   await page.getByLabel('Select files to import').setInputFiles([
     { name: 'first.txt', mimeType: 'text/plain', buffer: Buffer.from('first') }, secondFile,

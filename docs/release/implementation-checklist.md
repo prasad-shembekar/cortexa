@@ -67,7 +67,7 @@ Default dependency for this group: B resource access.
 | C-09 | Bulk ingestion | Attachment batch migration | Multi-file import and retry in attachment panel | Creator- and workspace-scoped manifest; existing upload validation and scan flow | Database and browser regression | Implemented; external verification pending |
 | C-10 | Batch processing status | Same as C-09 | Durable recent imports with live attachment scan and extraction state | Batch progress uses the current attachment state | Database and browser regression | Implemented; external verification pending |
 | C-11 | Automatic document classification | Classification migration | Worker labels scan-approved attachments; historical backfill uses extracted text | Digest scoped; clear on quarantine | Classifier, database and browser regression | Implemented; external verification pending |
-| C-12 | Processing and storage quotas | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-12 | Processing and storage quotas | Workspace quota migration | Shared upload, retry and restore budget; attachment panel usage | Concurrent reservations serialize per workspace | Database and browser regression | Implemented; external verification pending |
 | C-13 | Retry and failure recovery | Existing outbox and queue | Dispatcher backoff, BullMQ bounded retries, and workspace-scoped retry for failed processing | Quarantined attachments cannot be retried | Dispatcher, processor and batch regression | Implemented; external verification pending |
 | C-14 | Dead-letter inspection and replay | Existing outbox and replay audit | Operator CLI lists bounded event metadata and replays one eligible event | Reject quarantine, deleted content and duplicate replay | Database replay and audit regression | Implemented; external verification pending |
 | C-15 | Storage lifecycle management | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
@@ -152,7 +152,7 @@ Default dependency for this group: A organization roles.
 | E-14 | Usage metering | — | — | Verify where applicable | — | Incomplete implementation |
 | E-15 | Storage usage tracking | — | — | Verify where applicable | — | Incomplete implementation |
 | E-16 | AI token and cost tracking | — | — | Verify where applicable | — | Incomplete implementation |
-| E-17 | Document processing quotas | — | — | Verify where applicable | — | Incomplete implementation |
+| E-17 | Document processing quotas | See C-12 | Shared workspace quota enforcement | See C-12 | Plan-specific limits remain part of billing | Implemented; external verification pending |
 | E-18 | Organization-level consumption limits | — | — | Verify where applicable | — | Incomplete implementation |
 | E-19 | Billing history | — | — | Verify where applicable | — | Incomplete implementation |
 | E-20 | Subscription management UI | — | — | Verify where applicable | — | Incomplete implementation |
@@ -455,7 +455,7 @@ Default dependency for this group: Matching main workstream.
 | M-44 | Document thumbnail and preview generation | — | — | Verify where applicable | — | Incomplete implementation |
 | M-45 | Asynchronous processing and status tracking | — | — | Verify where applicable | — | Incomplete implementation |
 | M-46 | Text chunking and embedding generation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-47 | Processing quotas | — | — | Verify where applicable | — | Incomplete implementation |
+| M-47 | Processing quotas | See C-12 | Shared workspace quota enforcement | See C-12 | See C-12 | Implemented; external verification pending |
 | M-48 | Failed processing retries | — | — | Verify where applicable | — | Incomplete implementation |
 | M-49 | Dispatcher dead-letter inspection and recovery | See C-13 and C-14 | Shared retry and replay evidence | See C-14 | See C-14 | Implemented; external verification pending |
 | M-50 | Secure authenticated downloads | — | — | Verify where applicable | — | Incomplete implementation |

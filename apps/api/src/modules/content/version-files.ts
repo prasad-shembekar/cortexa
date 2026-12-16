@@ -6,6 +6,10 @@ import {
   StorageProvider,
 } from '@prisma/client';
 import { isManagedObject } from '../attachment/managed-object';
+import {
+  reserveDocumentQuota,
+  type AttachmentQuota,
+} from '../attachment/attachment-quota';
 import { appendSearchOutboxEvent } from '../search-outbox/search-outbox.writer';
 
 export async function retainVersionFiles(
@@ -92,6 +96,7 @@ export async function restoreVersionFiles(
   content: Content,
   versionId: string,
   desired: Map<string, string>,
+  limit: AttachmentQuota,
 ) {
   const current = await tx.attachment.findMany({
     where: { contentId: content.id },
@@ -129,9 +134,20 @@ export async function restoreVersionFiles(
       version: { contentId: content.id },
     },
   });
-  for (const file of retained) {
-    if (!desired.has(file.attachmentId) || existingIds.has(file.attachmentId))
-      continue;
+  const toRestore = retained.filter(
+    (file) =>
+      desired.has(file.attachmentId) && !existingIds.has(file.attachmentId),
+  );
+  if (toRestore.length) {
+    await reserveDocumentQuota(
+      tx,
+      content.workspaceId,
+      limit,
+      0,
+      toRestore.length,
+    );
+  }
+  for (const file of toRestore) {
     const attachment = {
       id: file.attachmentId,
       contentId: content.id,

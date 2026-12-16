@@ -23,6 +23,22 @@ interface Batch {
   items: BatchFile[];
 }
 
+interface AttachmentQuota {
+  usedBytes: number;
+  maxBytes: number;
+  jobsUsed: number;
+  jobsPerDay: number;
+  resetsAt: string;
+}
+
+function storageSize(bytes: number) {
+  return new Intl.NumberFormat(undefined, {
+    style: "unit",
+    unit: bytes >= 1024 ** 3 ? "gigabyte" : "megabyte",
+    maximumFractionDigits: 1,
+  }).format(bytes / (bytes >= 1024 ** 3 ? 1024 ** 3 : 1024 ** 2));
+}
+
 function status(item: BatchFile) {
   if (item.attachment?.scanState === "QUARANTINED") return "Quarantined";
   switch (item.attachment?.processingStatus) {
@@ -59,6 +75,7 @@ export function AttachmentBatches({
   const path = `/content/${encodeURIComponent(contentId)}/attachment-batches`;
   const [open, setOpen] = useState(false);
   const [batches, setBatches] = useState<Batch[] | null>(null);
+  const [quota, setQuota] = useState<AttachmentQuota | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
@@ -88,6 +105,22 @@ export function AttachmentBatches({
     };
   }, [open, path, refresh]);
 
+  useEffect(() => {
+    if (!open) return;
+    const abort = new AbortController();
+    void apiRequest<{ data: AttachmentQuota }>("/attachments/quota", {
+      requiresAuth: true,
+      signal: abort.signal,
+    })
+      .then(({ data }) => {
+        if (!abort.signal.aborted) setQuota(data);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setQuota(null);
+      });
+    return () => abort.abort();
+  }, [open, refresh, path]);
+
   async function send(batchId: string, position: number, file: File) {
     const body = new FormData();
     body.append("file", file);
@@ -113,6 +146,7 @@ export function AttachmentBatches({
     }
     setBusy(true);
     let failed = 0;
+    let lastError = "";
     try {
       const { data } = await apiRequest<{ data: { id: string } }>(path, {
         method: "POST",
@@ -125,15 +159,16 @@ export function AttachmentBatches({
         setProgress(`Uploading file ${position + 1} of ${files.length}`);
         try {
           await send(data.id, position, file);
-        } catch {
+        } catch (failure) {
           failed++;
+          lastError = message(failure);
         } finally {
           setRefresh((value) => value + 1);
         }
       }
       if (failed) {
         setError(
-          `${failed} uploads did not finish. Choose each original file to retry.`,
+          `${failed} uploads did not finish. ${lastError} Choose each original file to retry.`,
         );
       }
       if (failed < files.length) onUploaded();
@@ -175,6 +210,19 @@ export function AttachmentBatches({
       <summary className="cursor-pointer font-medium">Import files</summary>
       {open && (
         <div className="mt-3 space-y-3">
+          {quota && (
+            <p className="text-xs text-[var(--text-secondary)]">
+              {storageSize(quota.usedBytes)} of {storageSize(quota.maxBytes)}{" "}
+              used · {quota.jobsUsed} of {quota.jobsPerDay} processing requests
+              today. Resets at{" "}
+              {new Date(quota.resetsAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZoneName: "short",
+              })}
+              .
+            </p>
+          )}
           <input
             aria-label="Select files to import"
             type="file"

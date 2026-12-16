@@ -343,6 +343,12 @@ describe('AttachmentService', () => {
 
       expect(attachmentRepository.reserveUploadCleanup).toHaveBeenCalledWith(
         storageKey,
+        {
+          userId,
+          contentId,
+          size: file.size,
+          limit: { maxBytes: 5 * 1024 ** 3, jobsPerDay: 250 },
+        },
       );
       expect(
         attachmentRepository.reserveUploadCleanup.mock.invocationCallOrder[0],

@@ -2,7 +2,8 @@ import {
   workspaceScope,
   workspaceSelection,
 } from '../../common/workspace/workspace-context';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   Content,
   Prisma,
@@ -20,13 +21,17 @@ import {
   lockVersionedContent,
 } from './content-snapshot';
 import { restoreVersionFiles } from './version-files';
+import { attachmentQuota } from '../attachment/attachment-quota';
 
 import { CreateContentDto } from './dto/create-content.dto';
 import { UpdateContentDto } from './dto/update-content.dto';
 
 @Injectable()
 export class ContentRepository extends BaseRepository {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly config?: ConfigService,
+  ) {
     super();
   }
 
@@ -201,6 +206,7 @@ export class ContentRepository extends BaseRepository {
             existing,
             version.id,
             version.files,
+            attachmentQuota(this.config),
           );
         }
         const content = await transaction.content.update({

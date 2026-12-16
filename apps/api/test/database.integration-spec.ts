@@ -1190,6 +1190,75 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
+  it('enforces workspace quotas across concurrent uploads, retained files and processing retries', async () => {
+    const user = 'integration-user-a';
+    const outsider = 'integration-user-b';
+    for (const id of ['quota-first', 'quota-second']) {
+      await contentRepository.create(id, user, {
+        title: id,
+        type: ContentType.NOTE,
+        visibility: Visibility.PRIVATE,
+      });
+    }
+    const buffer = Buffer.from('quota upload');
+    const file = {
+      originalname: 'quota.txt',
+      mimetype: 'text/plain',
+      buffer,
+      size: buffer.length,
+    } as Express.Multer.File;
+    const upload = jest.fn().mockResolvedValue(undefined);
+    const service = new AttachmentService(
+      attachmentRepository,
+      new IdService(),
+      { upload } as unknown as CloudflareR2Service,
+      logger,
+      new ConfigService({
+        WORKSPACE_ATTACHMENT_MAX_BYTES: buffer.length,
+        WORKSPACE_DOCUMENT_JOBS_PER_DAY: 2,
+      }),
+    );
+    const attempts = await Promise.allSettled([
+      service.upload(user, file, { contentId: 'quota-first' }),
+      service.upload(user, file, { contentId: 'quota-second' }),
+    ]);
+    const [accepted] = attempts.flatMap((attempt) =>
+      attempt.status === 'fulfilled' ? [attempt.value] : [],
+    );
+    expect(attempts.map((attempt) => attempt.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    expect(upload).toHaveBeenCalledTimes(1);
+    const digest = createHash('sha256').update(buffer).digest('hex');
+    await prisma.attachment.update({
+      where: { id: accepted.id },
+      data: {
+        scanState: 'CLEAN',
+        scanDigest: digest,
+        processingStatus: 'FAILED',
+      },
+    });
+    await service.retryProcessing(user, accepted.id);
+    await prisma.attachment.update({
+      where: { id: accepted.id },
+      data: { processingStatus: 'FAILED' },
+    });
+    await expect(service.retryProcessing(user, accepted.id)).rejects.toThrow(
+      'processing limit',
+    );
+    await attachmentRepository.delete(user, accepted.id);
+    await expect(service.quotaUsage(user)).resolves.toMatchObject({
+      usedBytes: buffer.length,
+      jobsUsed: 2,
+      jobsPerDay: 2,
+    });
+    await expect(service.quotaUsage(outsider)).resolves.toMatchObject({
+      usedBytes: 0,
+      jobsUsed: 0,
+    });
+  });
+
   it('resumes a partial attachment batch without duplicating uploads or exposing progress across tenants', async () => {
     const user = 'integration-user-a';
     const outsider = 'integration-user-b';

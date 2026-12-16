@@ -152,6 +152,11 @@ export class AttachmentController {
     );
   }
 
+  @Get('quota')
+  quota(@CurrentUser() user: JwtPayload) {
+    return this.attachmentService.quotaUsage(user.sub);
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Retrieve attachment by id',

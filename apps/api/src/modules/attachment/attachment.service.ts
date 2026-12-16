@@ -21,6 +21,7 @@ import { QueryAttachmentDto } from './dto/query-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
 import { UploadAttachmentDto } from './dto/upload-attachment.dto';
 import { isManagedObject } from './managed-object';
+import { attachmentQuota } from './attachment-quota';
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 
@@ -155,7 +156,12 @@ export class AttachmentService {
       `${attachmentId}${safeExtension}`,
     ].join('/');
 
-    await this.attachmentRepository.reserveUploadCleanup(storageKey);
+    await this.attachmentRepository.reserveUploadCleanup(storageKey, {
+      userId,
+      contentId: dto.contentId,
+      size: file.size,
+      limit: attachmentQuota(this.config),
+    });
     try {
       await this.cloudflareR2Service.upload(
         storageKey,
@@ -255,7 +261,18 @@ export class AttachmentService {
     ) {
       throw new BadRequestException('Only uploaded files can be processed.');
     }
-    return this.attachmentRepository.retryProcessing(userId, id);
+    return this.attachmentRepository.retryProcessing(
+      userId,
+      id,
+      attachmentQuota(this.config),
+    );
+  }
+
+  quotaUsage(userId: string) {
+    return this.attachmentRepository.quotaUsage(
+      userId,
+      attachmentQuota(this.config),
+    );
   }
 
   async findChunks(userId: string, id: string) {

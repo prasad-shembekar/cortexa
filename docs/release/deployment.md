@@ -30,6 +30,8 @@ Attachment deletion removes database access and queues search and managed R2 cle
 
 Uploads reserve a cleanup job before writing bytes to R2. A successful attachment transaction consumes the reservation. If an upload fails or a process stops before committing, the worker may collect the object after the 15-minute reservation expires. Account for this normal reservation window when setting the queue age alert.
 
+Set `WORKSPACE_ATTACHMENT_MAX_BYTES` and `WORKSPACE_DOCUMENT_JOBS_PER_DAY` to size workspace budgets. Defaults are 5 GiB and 250 requests per UTC day. Storage includes current attachments, retained versions and uploads awaiting completion or object cleanup. User-initiated uploads, retries and file restoration consume processing requests.
+
 Account deletion revokes sign-in access immediately and queues deletion of personal workspace data. Shared records retain a pseudonymous author. Monitor the age of pending `AccountErasure.requestedAt` rows, the R2 deletion queue, and search outbox dead letters. Include deletion of a populated personal workspace and preservation of shared work in staging acceptance. Retain backup copies according to the environment's retention policy.
 
 The archive worker uses its temporary filesystem for the metadata snapshot and compressed archive, with a 4 GiB limit on each. Size worker scratch space accordingly and keep it private. Archives expire after 24 hours and reuse the R2 cleanup queue. Staging acceptance should exercise a library above the interactive snapshot limit, a clean attachment, a quarantined attachment, and deletion while an archive is ready.

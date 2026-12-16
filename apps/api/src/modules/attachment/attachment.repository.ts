@@ -1,4 +1,7 @@
-import { workspaceScope } from '../../common/workspace/workspace-context';
+import {
+  workspaceScope,
+  workspaceSelection,
+} from '../../common/workspace/workspace-context';
 import { ConflictException, Injectable } from '@nestjs/common';
 import {
   Attachment,
@@ -19,6 +22,11 @@ import { CreateAttachmentDto } from './dto/create-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
 import { recordWorkspaceActivity } from '../content/workspace-activity';
 import { scheduleUnreferencedObject } from '../content/version-files';
+import {
+  attachmentUsage,
+  reserveDocumentQuota,
+  type AttachmentQuota,
+} from './attachment-quota';
 import {
   captureContentVersion,
   lockVersionedContent,
@@ -175,7 +183,7 @@ export class AttachmentRepository extends BaseRepository {
     });
   }
 
-  async retryProcessing(userId: string, id: string) {
+  async retryProcessing(userId: string, id: string, limit?: AttachmentQuota) {
     return this.prisma.$transaction(async (transaction) => {
       const scope = {
         id,
@@ -184,10 +192,18 @@ export class AttachmentRepository extends BaseRepository {
       const attachment = this.throwIfNotFound(
         await transaction.attachment.findFirst({
           where: scope,
-          select: { content: { select: { userId: true } } },
+          select: { content: { select: { userId: true, workspaceId: true } } },
         }),
         'Attachment not found',
       );
+      if (limit) {
+        await reserveDocumentQuota(
+          transaction,
+          attachment.content.workspaceId,
+          limit,
+          0,
+        );
+      }
       const updated = await transaction.attachment.updateMany({
         where: {
           ...scope,
@@ -480,11 +496,53 @@ export class AttachmentRepository extends BaseRepository {
     await this.findContentByIdForUser(userId, contentId);
   }
 
-  async reserveUploadCleanup(key: string): Promise<void> {
+  async reserveUploadCleanup(
+    key: string,
+    upload?: {
+      userId: string;
+      contentId: string;
+      size: number;
+      limit: AttachmentQuota;
+    },
+  ): Promise<void> {
     // Leave a grace period after the object storage request's deadline.
-    await this.prisma.managedObjectDeletion.create({
-      data: { key, availableAt: new Date(Date.now() + 15 * 60_000) },
+    await this.prisma.$transaction(async (tx) => {
+      const data = { key, availableAt: new Date(Date.now() + 15 * 60_000) };
+      if (!upload) {
+        await tx.managedObjectDeletion.create({ data });
+        return;
+      }
+      const content = await lockVersionedContent(
+        tx,
+        upload.userId,
+        upload.contentId,
+      );
+      await reserveDocumentQuota(
+        tx,
+        content.workspaceId,
+        upload.limit,
+        upload.size,
+      );
+      await tx.managedObjectDeletion.create({
+        data: {
+          ...data,
+          quotaWorkspaceId: content.workspaceId,
+          reservedBytes: upload.size,
+        },
+      });
     });
+  }
+
+  async quotaUsage(userId: string, limit: AttachmentQuota) {
+    const workspace = await this.prisma.workspace.findFirst({
+      where: workspaceSelection(userId),
+      select: { id: true },
+    });
+    const usage = await attachmentUsage(
+      this.prisma,
+      this.throwIfNotFound(workspace, 'Workspace not found').id,
+    );
+    return { ...limit, ...usage };
   }
 
   private async enqueue(

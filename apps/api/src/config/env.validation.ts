@@ -54,6 +54,16 @@ export const envValidationSchema = Joi.object({
     .min(1024)
     .max(104857600)
     .default(104857600),
+  WORKSPACE_ATTACHMENT_MAX_BYTES: Joi.number()
+    .integer()
+    .min(1024)
+    .max(10 * 1024 ** 4)
+    .default(5 * 1024 ** 3),
+  WORKSPACE_DOCUMENT_JOBS_PER_DAY: Joi.number()
+    .integer()
+    .min(1)
+    .max(100_000)
+    .default(250),
 
   DOCUMENT_OCR_ENGINE: Joi.string().valid('http', 'tesseract').default('http'),
   DOCUMENT_OCR_LANGUAGE: Joi.string()

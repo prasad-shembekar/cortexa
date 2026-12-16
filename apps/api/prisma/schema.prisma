@@ -298,8 +298,20 @@ model ManagedObjectDeletion {
   createdAt   DateTime @default(now())
   availableAt DateTime @default(now())
   attempts    Int      @default(0)
+  quotaWorkspaceId String?
+  reservedBytes Int?
 
   @@index([availableAt, key])
+  @@index([quotaWorkspaceId])
+}
+
+model WorkspaceDocumentUsage {
+  workspaceId String
+  day         DateTime @db.Date
+  jobs        Int
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, day])
 }
 
 model DocumentProcessingOutboxEvent {
@@ -709,6 +721,7 @@ model Workspace {
   tags           Tag[]
   notifications  Notification[]
   activity       WorkspaceActivity[]
+  documentUsage  WorkspaceDocumentUsage[]
 
   @@unique([organizationId, slug])
   @@unique([ownerUserId, slug])
