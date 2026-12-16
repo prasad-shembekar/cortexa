@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthGuard } from "@/components/auth/auth-guard";
+import { PersonalArchive } from "@/components/auth/personal-archive";
 import { AppShell } from "@/components/layout/app-shell";
 import { apiFetch, apiRequest } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -147,9 +148,10 @@ function AccountSettings({ user }: { user: AuthUser }) {
       </form>
       <section className="mt-6 rounded-lg border border-[var(--border)] p-5">
         <h2 className="font-medium">Personal workspace export</h2>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">Download your personal library and account preferences as JSON. Download original attachments from their content pages.</p>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">The full archive contains your personal library, account preferences, and scan-approved attachment files.</p>
+        <PersonalArchive disabled={pending !== null} />
         <button type="button" disabled={pending !== null} className={button + " mt-4"} onClick={() => void downloadExport()}>
-          {pending === "export" ? "Preparing export…" : "Download personal workspace"}
+          {pending === "export" ? "Preparing export…" : "Download JSON snapshot"}
         </button>
       </section>
       <details className="mt-6 rounded-lg border border-[var(--border)] p-5">

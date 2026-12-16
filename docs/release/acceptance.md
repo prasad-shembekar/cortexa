@@ -11,8 +11,8 @@ This is the working release record. [The implementation checklist](./implementat
 | A-05 Secure password reset | Implemented and verified | PGLite rejected unusable links and checked the new password hash. |
 | A-06 Session revocation | Implemented and verified | PGLite verified password-reset session revocation and rejection of a later sign-in using the old password hash. |
 | A-07 Account settings | Implemented; external verification pending | Account screen, profile allowlist, theme, locale, time zone and password change. Authenticated real-service acceptance pending. |
-| A-08 Account deletion | Implemented and verified | Local database and browser regressions cover request protection, shared attribution and durable private workspace cleanup. Verify the deletion queues against real R2 and OpenSearch in staging. |
-| A-09 Personal data export | Incomplete implementation | PGLite verified a bounded personal JSON export, with team data and password hashes excluded. File archive and large exports remain open. |
+| A-08 Account deletion | Implemented; external verification pending | Database and browser regressions cover request protection, shared attribution, private workspace purge and immediate removal of archive access. Check R2 object deletion against the staging bucket. |
+| A-09 Personal data export | Implemented; external verification pending | Database integration covers a 5,001-record library, digest-verified files, excluded foreign data, expiring archives and single-use session-bound downloads. Browser smoke covers the native download with a simulated API. Verify the archive round trip on live R2. |
 | A-10 Organization deletion and ownership transfer | Incomplete implementation | Verified transfer and audit in PGLite. Organization deletion remains open. |
 | B-01 Mention autocomplete | Implemented; external verification pending | Workspace-scoped suggestions and membership validation passed in PGLite. Real-service browser acceptance pending. |
 | B-02 Deduplicated in-app delivery | Implemented and verified | PGLite verified one delivery when a reply also mentions its parent author. Other channels remain separate open tasks. |
@@ -27,7 +27,7 @@ This is the working release record. [The implementation checklist](./implementat
 
 | Requirement area | Status | Implementation and evidence | Remaining gate |
 | --- | --- | --- | --- |
-| Identity and session management | Incomplete implementation | Account recovery and verification, profile preferences and session management are implemented. | Account erasure, full export, and live staging verification remain open. |
+| Identity and session management | Implemented; external verification pending | Recovery, verification, profile preferences, session management, account erasure and personal archive export are implemented. | Complete live staging acceptance for email delivery, authenticated account workflows and R2 export and cleanup. Organization lifecycle is tracked separately under A-10. |
 | Organizations, knowledge and collaboration | Incomplete implementation | Team workspaces, administrator audit, invitation mail, author controls, metadata version comparison and workspace-aware in-app mentions. | Organization deletion, delivery preferences, activity, richer snapshots, bulk operations and full export. |
 | Document intelligence | Incomplete implementation | ClamAV and quarantine now gate downloads, extraction, previews and retrieval. | Verify the live daemon. Thumbnails, file previews, batches, classification, quotas, lifecycle and recovery remain open. |
 | AI knowledge workflows | Incomplete or failing | Workspace-aware RAG and excerpt-based summaries from #46. | Persistent summaries and memory, entity and relationship graph, research execution and approval, and reproducible retrieval evaluation. |

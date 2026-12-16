@@ -51,6 +51,7 @@ try {
   }
 
   let accountDeleted = false;
+  let archiveRequested = false;
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data = [];
@@ -62,6 +63,28 @@ try {
     };
     if (path === '/v1/auth/profile' && route.request().method() === 'PATCH') {
       data = { email: 'member@example.test', ...route.request().postDataJSON() };
+    }
+    if (path === '/v1/auth/export/archive') {
+      if (route.request().method() === 'POST') {
+        archiveRequested = true;
+        status = 202;
+        data = { status: 'QUEUED' };
+      } else if (archiveRequested) {
+        data = { status: 'READY', expiresAt: new Date(Date.now() + 60_000).toISOString() };
+      } else {
+        data = { status: 'NONE' };
+      }
+    }
+    if (path === '/v1/auth/export/archive/ticket') data = { ticket: 'a'.repeat(64) };
+    if (path === '/v1/auth/export/archive/download') {
+      if (route.request().postData() !== `ticket=${'a'.repeat(64)}`) {
+        throw new Error('The archive ticket must be sent only in the download form.');
+      }
+      await route.fulfill({
+        body: 'archive fixture',
+        headers: { 'content-disposition': 'attachment; filename="cortexa-personal-workspace.tar.gz"' },
+      });
+      return;
     }
     if (path === '/v1/auth/account/deletion' && route.request().method() === 'POST') {
       accountDeleted = true;
@@ -169,6 +192,15 @@ try {
     page.getByRole('button', { name: 'Save preferences' }).click(),
   ]);
   await page.getByText('Account preferences saved.').waitFor();
+  await page.getByRole('button', { name: 'Prepare full archive' }).click();
+  await page.getByRole('status').filter({ hasText: 'Preparing your archive' }).waitFor();
+  const [archiveDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download full archive' }).click(),
+  ]);
+  if (archiveDownload.suggestedFilename() !== 'cortexa-personal-workspace.tar.gz') {
+    throw new Error('The browser did not receive the native archive download.');
+  }
 
   await page.goto(`${baseUrl}/invitations/accept`);
   await Promise.all([
@@ -198,7 +230,7 @@ try {
   ]);
   await page.waitForURL('**/login?deleted=1');
   await page.getByRole('status').filter({ hasText: 'Account deletion was requested' }).waitFor();
-  console.log('Browser smoke journeys passed, including recovery, workspace switching, session revocation, notification preferences, and account deletion.');
+  console.log('Browser smoke journeys passed, including recovery, workspace switching, session revocation, notification preferences, archive download, and account deletion.');
 } finally {
   await browser.close();
 }

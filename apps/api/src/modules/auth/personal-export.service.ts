@@ -16,30 +16,7 @@ export class PersonalExportService {
   async export(userId: string) {
     const data = await this.prisma.$transaction(
       async (tx) => {
-        const account = await tx.user.findFirst({
-          where: { id: userId, deletedAt: null },
-          select: {
-            id: true,
-            email: true,
-            emailVerifiedAt: true,
-            notificationEmailEnabled: true,
-            displayName: true,
-            bio: true,
-            locale: true,
-            timezone: true,
-            theme: true,
-            createdAt: true,
-          },
-        });
-        if (!account) throw new NotFoundException('Account not found');
-        const workspace = await tx.workspace.findUnique({
-          where: {
-            ownerUserId_slug: { ownerUserId: userId, slug: 'personal' },
-          },
-          select: { id: true, name: true, createdAt: true },
-        });
-        if (!workspace)
-          throw new NotFoundException('Personal workspace not found');
+        const { account, workspace } = await personalExportScope(tx, userId);
 
         const scope = { workspaceId: workspace.id, userId };
         const related = { content: scope };
@@ -73,6 +50,7 @@ export class PersonalExportService {
       `;
         if (sizes.bytes > BigInt(MAX_BYTES)) this.tooLarge();
 
+        const collections = personalExportCollections(tx, scope);
         const [
           folders,
           tags,
@@ -83,84 +61,14 @@ export class PersonalExportService {
           comments,
           assignments,
         ] = await Promise.all([
-          tx.folder.findMany({
-            where: scope,
-            select: {
-              id: true,
-              name: true,
-              description: true,
-              parentFolderId: true,
-              createdAt: true,
-              deletedAt: true,
-            },
-          }),
-          tx.tag.findMany({
-            where: scope,
-            select: { id: true, name: true, color: true },
-          }),
-          tx.content.findMany({
-            where: scope,
-            select: {
-              id: true,
-              title: true,
-              description: true,
-              folderId: true,
-              type: true,
-              visibility: true,
-              favorite: true,
-              archivedAt: true,
-              deletedAt: true,
-              createdAt: true,
-              updatedAt: true,
-            },
-          }),
-          tx.contentBlock.findMany({
-            where: related,
-            select: {
-              id: true,
-              contentId: true,
-              parentBlockId: true,
-              type: true,
-              sortOrder: true,
-              data: true,
-              collapsed: true,
-            },
-          }),
-          tx.attachment.findMany({
-            where: related,
-            select: {
-              id: true,
-              contentId: true,
-              originalFileName: true,
-              mimeType: true,
-              size: true,
-              createdAt: true,
-            },
-          }),
-          tx.contentVersion.findMany({
-            where: related,
-            select: {
-              contentId: true,
-              versionNumber: true,
-              snapshot: true,
-              createdAt: true,
-            },
-          }),
-          tx.contentComment.findMany({
-            where: { ...related, authorId: userId, deletedAt: null },
-            select: {
-              id: true,
-              contentId: true,
-              parentCommentId: true,
-              body: true,
-              createdAt: true,
-              editedAt: true,
-            },
-          }),
-          tx.contentTag.findMany({
-            where: { ...related, tag: scope },
-            select: { contentId: true, tagId: true },
-          }),
+          collections.folders(),
+          collections.tags(),
+          collections.contents(),
+          collections.blocks(),
+          collections.attachments(),
+          collections.versions(),
+          collections.comments(),
+          collections.assignments(),
         ]);
         return {
           format: 'cortexa.personal-workspace.v1',
@@ -192,4 +100,146 @@ export class PersonalExportService {
       'This personal workspace exceeds the interactive export limit.',
     );
   }
+}
+
+export async function personalExportScope(
+  tx: Prisma.TransactionClient,
+  userId: string,
+) {
+  const account = await tx.user.findFirst({
+    where: { id: userId, deletedAt: null },
+    select: {
+      id: true,
+      email: true,
+      emailVerifiedAt: true,
+      notificationEmailEnabled: true,
+      displayName: true,
+      bio: true,
+      locale: true,
+      timezone: true,
+      theme: true,
+      createdAt: true,
+    },
+  });
+  if (!account) throw new NotFoundException('Account not found');
+  const workspace = await tx.workspace.findUnique({
+    where: {
+      ownerUserId_slug: { ownerUserId: userId, slug: 'personal' },
+      organizationId: null,
+    },
+    select: { id: true, name: true, createdAt: true },
+  });
+  if (!workspace) throw new NotFoundException('Personal workspace not found');
+  return { account, workspace };
+}
+
+export function personalExportCollections(
+  tx: Prisma.TransactionClient,
+  scope: { userId: string; workspaceId: string },
+) {
+  const related = { content: scope };
+  return {
+    folders: (page?: { skip: number; take: number }) =>
+      tx.folder.findMany({
+        where: scope,
+        orderBy: { id: 'asc' },
+        ...page,
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          parentFolderId: true,
+          createdAt: true,
+          deletedAt: true,
+        },
+      }),
+    tags: (page?: { skip: number; take: number }) =>
+      tx.tag.findMany({
+        where: scope,
+        orderBy: { id: 'asc' },
+        ...page,
+        select: { id: true, name: true, color: true },
+      }),
+    contents: (page?: { skip: number; take: number }) =>
+      tx.content.findMany({
+        where: scope,
+        orderBy: { id: 'asc' },
+        ...page,
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          folderId: true,
+          type: true,
+          visibility: true,
+          favorite: true,
+          archivedAt: true,
+          deletedAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+    blocks: (page?: { skip: number; take: number }) =>
+      tx.contentBlock.findMany({
+        where: related,
+        orderBy: { id: 'asc' },
+        ...page,
+        select: {
+          id: true,
+          contentId: true,
+          parentBlockId: true,
+          type: true,
+          sortOrder: true,
+          data: true,
+          collapsed: true,
+        },
+      }),
+    attachments: (page?: { skip: number; take: number }) =>
+      tx.attachment.findMany({
+        where: related,
+        orderBy: { id: 'asc' },
+        ...page,
+        select: {
+          id: true,
+          contentId: true,
+          originalFileName: true,
+          mimeType: true,
+          size: true,
+          createdAt: true,
+        },
+      }),
+    versions: (page?: { skip: number; take: number }) =>
+      tx.contentVersion.findMany({
+        where: related,
+        orderBy: { id: 'asc' },
+        ...page,
+        select: {
+          contentId: true,
+          versionNumber: true,
+          snapshot: true,
+          createdAt: true,
+        },
+      }),
+    comments: (page?: { skip: number; take: number }) =>
+      tx.contentComment.findMany({
+        where: { ...related, authorId: scope.userId, deletedAt: null },
+        orderBy: { id: 'asc' },
+        ...page,
+        select: {
+          id: true,
+          contentId: true,
+          parentCommentId: true,
+          body: true,
+          createdAt: true,
+          editedAt: true,
+        },
+      }),
+    assignments: (page?: { skip: number; take: number }) =>
+      tx.contentTag.findMany({
+        where: { ...related, tag: scope },
+        orderBy: [{ contentId: 'asc' }, { tagId: 'asc' }],
+        ...page,
+        select: { contentId: true, tagId: true },
+      }),
+  };
 }

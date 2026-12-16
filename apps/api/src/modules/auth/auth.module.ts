@@ -9,9 +9,17 @@ import { AccountLifecycleController } from './account-lifecycle.controller';
 import { AccountLifecycleService } from './account-lifecycle.service';
 import { PersonalExportService } from './personal-export.service';
 import { AccountErasureService } from './account-erasure.service';
+import { StorageModule } from '../../common/storage/storage.module';
+import { PersonalArchiveController } from './personal-archive.controller';
+import { PersonalArchiveService } from './personal-archive.service';
 
 @Module({
-  controllers: [AuthController, AccountLifecycleController],
+  imports: [StorageModule],
+  controllers: [
+    AuthController,
+    AccountLifecycleController,
+    PersonalArchiveController,
+  ],
 
   providers: [
     AuthService,
@@ -20,6 +28,7 @@ import { AccountErasureService } from './account-erasure.service';
     AccountLifecycleService,
     PersonalExportService,
     AccountErasureService,
+    PersonalArchiveService,
   ],
 
   exports: [AuthService],

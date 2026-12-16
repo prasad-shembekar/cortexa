@@ -44,6 +44,22 @@ model User {
   @@index([deletedAt])
 }
 
+model PersonalArchive {
+  userId          String   @id
+  requestedAt     DateTime @default(now())
+  availableAt     DateTime @default(now())
+  attempts        Int      @default(0)
+  lease           String?
+  failedAt        DateTime?
+  objectKey       String?
+  expiresAt       DateTime?
+  ticketHash      String?  @unique
+  ticketSessionId String?
+  ticketExpiresAt DateTime?
+
+  @@index([availableAt, userId])
+}
+
 model AccountErasure {
   userId      String   @id
   requestedAt DateTime @default(now())

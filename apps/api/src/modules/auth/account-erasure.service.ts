@@ -64,6 +64,18 @@ export class AccountErasureService {
           }
 
           await tx.authSession.deleteMany({ where: { userId } });
+          const archive = await tx.personalArchive.findUnique({
+            where: { userId },
+            select: { objectKey: true },
+          });
+          if (archive?.objectKey) {
+            await tx.managedObjectDeletion.upsert({
+              where: { key: archive.objectKey },
+              create: { key: archive.objectKey },
+              update: { availableAt: new Date() },
+            });
+          }
+          await tx.personalArchive.deleteMany({ where: { userId } });
           await tx.refreshToken.deleteMany({ where: { userId } });
           await tx.accountAction.deleteMany({ where: { userId } });
           await tx.organizationMember.deleteMany({ where: { userId } });

@@ -30,6 +30,8 @@ Uploads reserve a cleanup job before writing bytes to R2. A successful attachmen
 
 Account deletion revokes sign-in access immediately and queues deletion of personal workspace data. Shared records retain a pseudonymous author. Monitor the age of pending `AccountErasure.requestedAt` rows, the R2 deletion queue, and search outbox dead letters. Include deletion of a populated personal workspace and preservation of shared work in staging acceptance. Retain backup copies according to the environment's retention policy.
 
+The archive worker uses its temporary filesystem for the metadata snapshot and compressed archive, with a 4 GiB limit on each. Size worker scratch space accordingly and keep it private. Archives expire after 24 hours and reuse the R2 cleanup queue. Staging acceptance should exercise a library above the interactive snapshot limit, a clean attachment, a quarantined attachment, and deletion while an archive is ready.
+
 ```sh
 for component in api worker web migrate; do
   docker build --file docker/Dockerfile --target "$component" --tag "cortexa:$component" .

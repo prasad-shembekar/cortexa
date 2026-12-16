@@ -6,7 +6,7 @@ Statuses are **Implemented and verified**, **Implemented; external verification 
 
 ## Continuation checkpoint
 
-See [the current checkpoint](./checkpoint.md). A-09 full personal export, B-04 push preferences, and C-07 thumbnails are next. Supplemental rows track source requirements and aliases, so their raw row count is not a unique count of outstanding engineering work.
+See [the current checkpoint](./checkpoint.md). A-10 organization deletion, B-04 push preferences, and C-07 thumbnails are next. Supplemental rows map overlapping requirements to primary implementation and evidence. Mixed rows remain open for their outstanding parts.
 
 ## A — Identity and account lifecycle
 
@@ -22,7 +22,7 @@ Default dependency for this group: Existing session model.
 | A-06 | Session revocation after password changes. Revoke every previous session and reject a sign-in racing with the password update. | `20261215130000_account_lifecycle` | Account lifecycle API and mail worker; verify/recovery routes | Origin and endpoint limits; user/purpose checks, only hashes persisted, transactional consume | Targeted tests authored; hosted verification and configured Resend remain pending | Implemented; external verification pending |
 | A-07 | Edit account profile and preferences; change password with reauthentication and session revocation. | Existing User and AuthSession models | Auth profile and password routes; Account settings page and theme tokens | JWT subject scope, strict DTOs and origin check | Local build and typecheck; authenticated real-service browser verification pending | Implemented; external verification pending |
 | A-08 | Account deletion | — | Account settings, auth erasure service, account erasure and managed object deletion workers | Password confirmation, sole-owner protection, immediate session invalidation, pseudonymous shared attribution and durable purge batches for private workspaces | Database and browser regressions cover request authorization, erasure, and deletion intents. Stage verification with live R2 and OpenSearch remains open. | Implemented and verified |
-| A-09 | Export personal data, including large libraries and original file contents. | Existing User and Workspace models | PersonalExportService and Account settings export | Restricted to the authenticated user's personal workspace even with a selected team; rejects oversized exports | PGLite verifies no team content or password hashes. Bounded JSON and file metadata export complete; streamed archive with originals pending | Incomplete implementation |
+| A-09 | Export personal data, including large libraries and original file contents. | PersonalArchive migration and managed object cleanup | Account settings, durable archive worker and native download | Personal scope, scan digest verification, private objects, single-use session-bound download tickets and 24-hour retention | Database regression covers 5,001 records, foreign-data exclusion, object verification, ticket replay and revoked sessions. Browser smoke covers download. Live R2 is pending. | Implemented; external verification pending |
 | A-10 | Delete organizations safely and transfer ownership without orphaning a team. | Existing OrganizationMember and AuditLog models | OrganizationService transfer and organization membership UI | Owner reauthentication; verified recipient in production; serializable role swap and audit event | PGLite verifies role transition and rejection of a non-owner, foreign seat, and unverified recipient. Organization deletion pending | Incomplete implementation |
 | A-11 | Secure session cookies and CSRF protection | `20261215110000_auth_sessions` | Auth controller/repository and session security page | Cookie and origin checks; session owner validation and replay coverage | Verified at `8baa5aba`; staging browser/device acceptance pending | Implemented; external verification pending |
 | A-12 | Existing refresh-token family and replay protections | `20261215110000_auth_sessions` | Auth controller/repository and session security page | Cookie and origin checks; session owner validation and replay coverage | Verified at `8baa5aba`; staging browser/device acceptance pending | Implemented; external verification pending |
@@ -247,7 +247,7 @@ Default dependency for this group: Matching service and threat model.
 | H-21 | Sensitive log redaction | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
 | H-22 | PII handling | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
 | H-23 | Retention and deletion | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-24 | Account and organization data export | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-24 | Account and organization data export | A-09 for personal data | Personal archive uses job and download authorization from A-09 | Personal scope and single-use tickets | Reuse A-09 tests. Organization export remains open. | Incomplete implementation |
 | H-25 | AI memory privacy | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
 | H-26 | Prompt-injection and untrusted-document handling | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
 | H-27 | Security incident response | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
@@ -373,7 +373,7 @@ Default dependency for this group: Matching product workflows and test services.
 | U-16 | Usage metering and quota enforcement | — | — | Verify where applicable | — | Incomplete implementation |
 | U-17 | Webhook and integration management | — | — | Verify where applicable | — | Incomplete implementation |
 | U-18 | Membership and session revocation | — | — | Verify where applicable | — | Incomplete implementation |
-| U-19 | Data export and deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| U-19 | Data export and deletion | A-08, A-09 and A-10 | Reuse the account erasure and archive journeys | See primary authorization evidence | Browser fixtures pass for the personal journeys. Organization deletion and real-service acceptance remain open. | Incomplete implementation |
 | U-20 | Operational failure and recovery | — | — | Verify where applicable | — | Incomplete implementation |
 
 ## R — Deployment handover
@@ -422,7 +422,7 @@ Default dependency for this group: Matching main workstream.
 | M-11 | Member management and role changes | — | — | Verify where applicable | — | Incomplete implementation |
 | M-12 | Last-owner protection | — | — | Verify where applicable | — | Incomplete implementation |
 | M-13 | Account settings and preferences | — | — | Verify where applicable | — | Incomplete implementation |
-| M-14 | Personal data export and account deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| M-14 | Personal data export and account deletion | A-08 and A-09 | Shared account erasure and archive implementations | See A-08 and A-09 | Reuse their database and browser evidence. Live storage acceptance is pending. | Implemented; external verification pending |
 | M-15 | Content creation, editing and deletion | — | — | Verify where applicable | — | Incomplete implementation |
 | M-16 | Existing block-based editor | — | — | Verify where applicable | — | Incomplete implementation |
 | M-17 | Folder hierarchy and organization | — | — | Verify where applicable | — | Incomplete implementation |
@@ -575,8 +575,8 @@ Default dependency for this group: Matching main workstream.
 | M-164 | Secure integration credential encryption | — | — | Verify where applicable | — | Incomplete implementation |
 | M-165 | Content Security Policy appropriate to the frontend | — | — | Verify where applicable | — | Incomplete implementation |
 | M-166 | Data retention | — | — | Verify where applicable | — | Incomplete implementation |
-| M-167 | Data export | — | — | Verify where applicable | — | Incomplete implementation |
-| M-168 | Account and organization deletion | — | — | Verify where applicable | — | Incomplete implementation |
+| M-167 | Data export | H-24 | Personal export uses A-09 | See A-09 | Reuse A-09 evidence. Organization export remains open. | Incomplete implementation |
+| M-168 | Account and organization deletion | A-08 and A-10 | Account deletion uses A-08 | See A-08 | Reuse account erasure regression coverage. Organization deletion remains open. | Incomplete implementation |
 | M-169 | Security audit events | — | — | Verify where applicable | — | Incomplete implementation |
 | M-170 | Security incident response runbook | — | — | Verify where applicable | — | Incomplete implementation |
 | M-171 | Access-review runbook | — | — | Verify where applicable | — | Incomplete implementation |
@@ -736,7 +736,7 @@ Default dependency for this group: Matching roadmap workstream.
 | P-07 | Thumbnail and preview generation workers | — | — | Verify where applicable | — | Incomplete implementation |
 | P-08 | Bulk ingestion and batch status | — | — | Verify where applicable | — | Incomplete implementation |
 | P-09 | Document classification and operational recovery for dispatcher dead letters | — | — | Verify where applicable | — | Incomplete implementation |
-| P-10 | Import/export workflows | — | — | Verify where applicable | — | Incomplete implementation |
+| P-10 | Import/export workflows | H-24 for data export | Personal archive uses A-09 | See A-09 | Reuse personal archive evidence. Knowledge import and broader export remain open. | Incomplete implementation |
 | P-11 | Configurable and persistent summaries | — | — | Verify where applicable | — | Incomplete implementation |
 | P-12 | Automatic tagging and categorization | — | — | Verify where applicable | — | Incomplete implementation |
 | P-13 | Entity extraction and knowledge graph | — | — | Verify where applicable | — | Incomplete implementation |
@@ -773,7 +773,7 @@ Default dependency for this group: Matching roadmap workstream.
 | P-44 | Upload content validation, malware scanning and safe download headers | — | — | Verify where applicable | — | Incomplete implementation |
 | P-45 | Rate limits by user, organization and expensive AI operation | — | — | Verify where applicable | — | Incomplete implementation |
 | P-46 | API key hashing, scopes, rotation and revocation | — | — | Verify where applicable | — | Incomplete implementation |
-| P-47 | PII handling, retention, deletion and export workflows | — | — | Verify where applicable | — | Incomplete implementation |
+| P-47 | PII handling, retention, deletion and export workflows | A-08, A-09 and H-24 | Account erasure and archive use shared cleanup | See A-08 and A-09 | Reuse their account data regression evidence. Organization workflows and broader retention remain open. | Incomplete implementation |
 | P-48 | Security incident response and access-review runbooks | — | — | Verify where applicable | — | Incomplete implementation |
 | P-49 | Review CodeQL findings and publish code scanning results where enabled | — | — | Verify where applicable | — | Incomplete implementation |
 | P-50 | Worker concurrency, graceful shutdown and backpressure | — | — | Verify where applicable | — | Incomplete implementation |

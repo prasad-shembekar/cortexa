@@ -6,6 +6,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Readable } from 'node:stream';
 
 import { StorageService } from './storage.interface';
 
@@ -47,6 +48,36 @@ export class CloudflareR2Service implements StorageService {
     );
 
     return key;
+  }
+
+  async uploadStream(
+    key: string,
+    body: Readable,
+    length: number,
+    contentType: string,
+    abortSignal: AbortSignal,
+  ): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentLength: length,
+        ContentType: contentType,
+      }),
+      { abortSignal },
+    );
+  }
+
+  async downloadStream(key: string, abortSignal?: AbortSignal) {
+    const response = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      { abortSignal },
+    );
+    if (!(response.Body instanceof Readable)) {
+      throw new Error('Object storage did not return a readable stream.');
+    }
+    return { body: response.Body, length: response.ContentLength };
   }
 
   async download(key: string): Promise<Buffer> {
