@@ -15,6 +15,10 @@ import {
   LibraryTransferController,
   LibraryTransferService,
 } from './library-transfer';
+import {
+  ContentCaptureController,
+  ContentCaptureService,
+} from './content-capture';
 
 @Module({
   controllers: [
@@ -24,6 +28,7 @@ import {
     BulkContentController,
     ContentLinksController,
     LibraryTransferController,
+    ContentCaptureController,
   ],
   providers: [
     ContentService,
@@ -33,6 +38,7 @@ import {
     BulkContentService,
     ContentLinksService,
     LibraryTransferService,
+    ContentCaptureService,
   ],
   exports: [ContentService, ContentRepository, ContentHistoryService],
 })

@@ -34,6 +34,7 @@ import { WorkspaceActivityService } from '../src/modules/content/workspace-activ
 import { BulkContentService } from '../src/modules/content/bulk-content';
 import { ContentLinksService } from '../src/modules/content/content-links';
 import { LibraryTransferService } from '../src/modules/content/library-transfer';
+import { ContentCaptureService } from '../src/modules/content/content-capture';
 import { TagRepository } from '../src/modules/tag/tag.repository';
 import { SearchRepository } from '../src/modules/search/search.repository';
 import { OpenSearchService } from '../src/common/opensearch/opensearch.service';
@@ -1151,6 +1152,35 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     );
     expect(copyLinks.items[0].content.title).toBe('Portable target');
     expect(copyLinks.items[0].content.id).not.toBe(target.id);
+  });
+
+  it('atomically captures a reviewed link and selection without accessing the source URL', async () => {
+    const user = 'integration-user-a';
+    const capture = new ContentCaptureService(contentRepository);
+    await expect(
+      capture.capture(user, { title: 'Unsafe', url: 'javascript:alert(1)' }),
+    ).rejects.toThrow('HTTP');
+    expect(await prisma.content.count({ where: { userId: user } })).toBe(0);
+    const saved = await capture.capture(user, {
+      title: 'Reference',
+      url: 'https://capture.example.test/article#private',
+      text: 'Selected excerpt',
+    });
+    expect(saved.type).toBe(ContentType.BOOKMARK);
+    const blocks = await blockRepository.findByContentForUser(user, saved.id);
+    expect(blocks.map(({ type, data }) => ({ type, data }))).toEqual([
+      {
+        type: BlockType.BOOKMARK,
+        data: {
+          text: 'Reference',
+          url: 'https://capture.example.test/article',
+        },
+      },
+      { type: BlockType.PARAGRAPH, data: { text: 'Selected excerpt' } },
+    ]);
+    await expect(
+      blockRepository.findByContentForUser('integration-user-b', saved.id),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('supports owner-scoped trash, restore, and search re-indexing for content and folders', async () => {

@@ -245,6 +245,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <SidebarItem icon={<Bot size={17} strokeWidth={1.7} />} label="Knowledge assistant" active={pathname === "/assistant"} onClick={() => navigate("/assistant")} />
               <SidebarItem icon={<Bell size={17} strokeWidth={1.7} />} label="Notifications" active={pathname === "/notifications"} onClick={() => navigate("/notifications")} />
               <SidebarItem icon={<Activity size={17} strokeWidth={1.7} />} label="Workspace activity" active={pathname === "/activity"} onClick={() => navigate("/activity")} />
+              <SidebarItem icon={<Plus size={17} strokeWidth={1.7} />} label="Quick capture" active={pathname === "/capture"} onClick={() => navigate("/capture")} />
               <SidebarItem icon={<ShieldCheck size={17} strokeWidth={1.7} />} label="Session security" active={pathname === "/settings/security"} onClick={() => navigate("/settings/security")} />
               <SidebarItem icon={<UserRound size={17} strokeWidth={1.7} />} label="Account settings" active={pathname === "/settings/account"} onClick={() => navigate("/settings/account")} />
             </div>

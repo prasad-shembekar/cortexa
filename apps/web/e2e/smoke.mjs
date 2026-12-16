@@ -68,6 +68,11 @@ try {
   if ((await page.evaluate(() => sessionStorage.getItem('cortexa.pending-invitation'))) !== invitationToken) {
     throw new Error('Invitation was lost during the login redirect.');
   }
+  const captureFragment = new URLSearchParams({
+    title: 'Reviewed capture', url: 'https://capture.example.test/article', text: 'Captured before login.',
+  });
+  await page.goto(`${baseUrl}/capture#${captureFragment}`);
+  await page.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('redirect') === '/capture');
 
   let accountDeleted = false;
   let archiveRequested = false;
@@ -117,6 +122,7 @@ try {
         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       };
     }
+    if (path === '/v1/content/capture') data = { id: 'version-fixture' };
     if (path === '/v1/content/version-fixture/versions') {
       data = [{
         id: 'browser-revision', versionNumber: 1, createdAt: new Date().toISOString(),
@@ -252,6 +258,16 @@ try {
     });
   });
 
+  await page.goto(`${baseUrl}/capture`);
+  await page.getByRole('heading', { name: 'Quick capture' }).waitFor();
+  if (await page.getByLabel('Captured text').inputValue() !== 'Captured before login.') throw new Error('Capture draft was lost during sign-in.');
+  await Promise.all([
+    page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/v1/content/capture'
+        && request.postDataJSON()?.title === 'Reviewed capture'),
+    page.getByRole('button', { name: 'Save capture' }).click(),
+  ]);
+  await page.waitForURL('**/information/version-fixture');
   await page.goto(`${baseUrl}/login`);
   await page.getByRole('link', { name: 'Forgot password?' }).click();
   await page.waitForURL('**/forgot-password');

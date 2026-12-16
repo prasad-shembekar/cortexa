@@ -34,6 +34,7 @@ export class ContentRepository extends BaseRepository {
     id: string,
     userId: string,
     dto: CreateContentDto,
+    blocks?: Omit<Prisma.ContentBlockCreateManyInput, 'contentId'>[],
   ): Promise<Content> {
     return this.prisma.$transaction(async (transaction) => {
       const workspace = await transaction.workspace.findFirst({
@@ -71,6 +72,11 @@ export class ContentRepository extends BaseRepository {
         },
       });
 
+      if (blocks?.length) {
+        await transaction.contentBlock.createMany({
+          data: blocks.map((block) => ({ ...block, contentId: content.id })),
+        });
+      }
       await this.enqueue(transaction, content.id, userId);
       await recordWorkspaceActivity(
         transaction,
