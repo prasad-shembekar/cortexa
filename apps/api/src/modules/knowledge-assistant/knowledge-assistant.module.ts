@@ -9,9 +9,10 @@ import { AssistantMemoryController } from './assistant-memory.controller';
 import { AssistantMemoryService } from './assistant-memory.service';
 import { ResearchWorkflowController } from './research-workflow.controller';
 import { ResearchWorkflowService } from './research-workflow.service';
+import { BillingModule } from '../billing/billing.module';
 
 @Module({
-  imports: [SearchModule],
+  imports: [SearchModule, BillingModule],
   controllers: [
     KnowledgeAssistantController,
     AssistantMemoryController,

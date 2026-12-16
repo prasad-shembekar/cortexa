@@ -12,6 +12,11 @@ import { createHash } from 'node:crypto';
 import { workspaceSelection } from '../../common/workspace/workspace-context';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { lockActiveAccount } from '../auth/active-account-lock';
+import {
+  billingPrices,
+  organizationPlan,
+  PLAN_LIMITS,
+} from '../billing/billing-entitlements';
 
 export const RESEARCH_TIMEOUT_MS = 90_000;
 export const RESEARCH_ATTEMPTS = 2;
@@ -171,19 +176,32 @@ export class ResearchWorkflowService {
       await lockActiveAccount(tx, userId);
       const run = await tx.researchRun.findFirst({
         where: { ...this.scope(userId), id, status: 'AWAITING_APPROVAL' },
-        select: { workspaceId: true },
+        select: {
+          workspaceId: true,
+          workspace: { select: { organizationId: true } },
+        },
       });
       if (!run)
         throw new NotFoundException(
           'Research run awaiting approval not found.',
         );
-      await tx.$queryRaw`SELECT "id" FROM "Workspace" WHERE "id" = ${run.workspaceId} FOR UPDATE`;
+      const { organizationId } = run.workspace;
+      if (organizationId) {
+        await tx.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
+      } else {
+        await tx.$queryRaw`SELECT "id" FROM "Workspace" WHERE "id" = ${run.workspaceId} FOR UPDATE`;
+      }
       const now = new Date();
       const utcDay = new Date(
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
       );
       const usage = await tx.researchRun.aggregate({
-        where: { workspaceId: run.workspaceId, approvedAt: { gte: utcDay } },
+        where: {
+          ...(organizationId
+            ? { workspace: { organizationId } }
+            : { workspaceId: run.workspaceId }),
+          approvedAt: { gte: utcDay },
+        },
         _count: { _all: true },
         _sum: { reservedMicroUsd: true },
       });
@@ -198,8 +216,17 @@ export class ResearchWorkflowService {
             4 * 7_000 * rate('RESEARCH_EMBEDDING_RATE_MICRO_USD', 100_000))) /
           1_000_000,
       );
+      const plan = await organizationPlan(
+        tx,
+        organizationId,
+        billingPrices(this.config),
+      );
+      const runLimit =
+        plan === 'FREE'
+          ? MAX_DAILY_WORKSPACE_RUNS
+          : PLAN_LIMITS[plan].researchRunsPerDay;
       if (
-        usage._count._all >= MAX_DAILY_WORKSPACE_RUNS ||
+        usage._count._all >= runLimit ||
         (usage._sum.reservedMicroUsd ?? 0) + reservedMicroUsd >
           rate('RESEARCH_DAILY_MAX_MICRO_USD', 2_000_000)
       ) {

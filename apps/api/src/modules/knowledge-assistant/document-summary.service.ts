@@ -56,7 +56,11 @@ export class DocumentSummaryService {
       throw new ConflictException(
         'Process a scan-approved document before summarizing it.',
       );
-    const summary = await this.assistant.summarize(initial.sources, style);
+    const summary = await this.assistant.summarize(
+      initial.sources,
+      style,
+      userId,
+    );
     return this.prisma.$transaction(async (tx) => {
       const current = await documentSourceSnapshot(
         tx,

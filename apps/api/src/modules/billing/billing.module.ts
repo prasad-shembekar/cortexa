@@ -5,10 +5,11 @@ import {
 } from './billing.controller';
 import { BillingService } from './billing.service';
 import { StripeGateway } from './stripe-gateway';
+import { AiUsageService } from './ai-usage.service';
 
 @Module({
   controllers: [BillingController, BillingWebhookController],
-  providers: [BillingService, StripeGateway],
-  exports: [StripeGateway],
+  providers: [BillingService, StripeGateway, AiUsageService],
+  exports: [StripeGateway, AiUsageService],
 })
 export class BillingModule {}

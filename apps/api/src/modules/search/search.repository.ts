@@ -128,7 +128,9 @@ export class SearchRepository {
       (!type || type === SearchEntityType.CONTENT)
     ) {
       try {
-        const [vector] = await this.embeddingProvider.embed([query]);
+        const [vector] = await this.embeddingProvider.embed([query], {
+          userId,
+        });
         if (vector) {
           semantic = await this.searchSemantic(userId, vector, candidateLimit);
         }
@@ -215,7 +217,7 @@ export class SearchRepository {
       );
     }
 
-    const [vector] = await this.embeddingProvider.embed([query]);
+    const [vector] = await this.embeddingProvider.embed([query], { userId });
     if (!vector) return [];
 
     const vectorLiteral = '[' + vector.join(',') + ']';

@@ -11,6 +11,7 @@ import { SearchRepository } from '../search/search.repository';
 import type { RetrievedChunk } from '../search/search.repository';
 import { parseGraphEvidence } from './graph-extraction';
 import { AssistantMemoryService } from './assistant-memory.service';
+import { AiUsageService, providerUsage } from '../billing/ai-usage.service';
 import {
   RESEARCH_MAX_INPUT_BYTES,
   RESEARCH_MAX_OUTPUT_TOKENS,
@@ -54,6 +55,7 @@ export class KnowledgeAssistantService {
     private readonly searchRepository: SearchRepository,
     private readonly config: ConfigService,
     @Optional() private readonly memory?: AssistantMemoryService,
+    @Optional() private readonly meter?: AiUsageService,
   ) {}
 
   async ask(
@@ -72,19 +74,26 @@ export class KnowledgeAssistantService {
           MAX_SOURCES,
         ),
       {
+        userId,
         loadMemory: () =>
           this.memory?.relevant(userId, question) ?? Promise.resolve([]),
       },
     );
   }
 
-  summarize(sources: AssistantSource[], style: DocumentSummaryStyle) {
-    return this.generate(SUMMARY_PROMPTS[style], () =>
-      Promise.resolve(sources),
+  summarize(
+    sources: AssistantSource[],
+    style: DocumentSummaryStyle,
+    userId: string,
+  ) {
+    return this.generate(
+      SUMMARY_PROMPTS[style],
+      () => Promise.resolve(sources),
+      { userId },
     );
   }
 
-  async extractGraph(sources: AssistantSource[]) {
+  async extractGraph(sources: AssistantSource[], userId: string) {
     const question =
       'Extract named people, organizations, projects, concepts or locations and explicit relationships. ' +
       'Return a JSON object with observations. Each observation contains source (an S reference), quote (an exact substring), ' +
@@ -94,7 +103,7 @@ export class KnowledgeAssistantService {
     const { answer } = await this.generate(
       question,
       () => Promise.resolve(sources),
-      { output: 'GRAPH' },
+      { output: 'GRAPH', userId },
     );
     return parseGraphEvidence(
       answer,
@@ -105,10 +114,16 @@ export class KnowledgeAssistantService {
     );
   }
 
-  research(question: string, sources: AssistantSource[], signal: AbortSignal) {
+  research(
+    question: string,
+    sources: AssistantSource[],
+    signal: AbortSignal,
+    userId: string,
+  ) {
     return this.generate(question, () => Promise.resolve(sources), {
       output: 'RESEARCH',
       signal,
+      userId,
     });
   }
 
@@ -119,9 +134,10 @@ export class KnowledgeAssistantService {
       output?: 'ANSWER' | 'GRAPH' | 'RESEARCH';
       loadMemory?: () => Promise<string[]>;
       signal?: AbortSignal;
+      userId?: string;
     } = {},
   ) {
-    const { output = 'ANSWER', loadMemory, signal } = options;
+    const { output = 'ANSWER', loadMemory, signal, userId } = options;
     const apiKey = this.config.get<string>('AI_CHAT_API_KEY');
     if (!apiKey) {
       throw new ServiceUnavailableException(
@@ -181,10 +197,12 @@ export class KnowledgeAssistantService {
       'Be concise, distinguish direct evidence from inference, and do not claim that a source says something it does not say.',
     ].join(' ');
 
+    const outputTokens =
+      output === 'GRAPH' ? 2_500 : RESEARCH_MAX_OUTPUT_TOKENS;
     const payloadBody = JSON.stringify({
       model,
       temperature: 0.1,
-      max_tokens: output === 'GRAPH' ? 2_500 : RESEARCH_MAX_OUTPUT_TOKENS,
+      max_tokens: outputTokens,
       messages: [
         { role: 'system', content: systemPrompt },
         {
@@ -203,6 +221,12 @@ export class KnowledgeAssistantService {
     ) {
       throw new PayloadTooLargeException('Research exceeded its input budget.');
     }
+    const reservation = userId
+      ? await this.meter?.reserve({ userId }, 'CHAT', {
+          input: Buffer.byteLength(payloadBody),
+          output: outputTokens,
+        })
+      : undefined;
     let response: Response;
     try {
       response = await fetch(endpoint, {
@@ -242,6 +266,7 @@ export class KnowledgeAssistantService {
 
     const content = (payload as ChatCompletionResponse)?.choices?.[0]?.message
       ?.content;
+    await this.meter?.settle(reservation, providerUsage(payload, 'CHAT'));
     if (typeof content !== 'string' || !content.trim()) {
       throw new ServiceUnavailableException(
         'The knowledge assistant provider returned an empty answer.',

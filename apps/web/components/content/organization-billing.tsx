@@ -15,6 +15,14 @@ interface Billing {
   cancelAtPeriodEnd: boolean;
   canOpenPortal: boolean;
   canStartCheckout: boolean;
+  ai?: {
+    inputTokens: number;
+    outputTokens: number;
+    tokenLimit: number;
+    costMicroUsd: number;
+    requests: number;
+    estimatedRequests: number;
+  };
   usage: {
     maxBytes: number;
     usedBytes: number;
@@ -164,6 +172,28 @@ export function OrganizationBilling({
                   Document processing · {billing.usage.jobsUsed} of{" "}
                   {billing.usage.jobsPerDay} today
                 </p>
+                {billing.ai && (
+                  <>
+                    <p>
+                      AI tokens ·{" "}
+                      {(
+                        billing.ai.inputTokens + billing.ai.outputTokens
+                      ).toLocaleString()}{" "}
+                      of {billing.ai.tokenLimit.toLocaleString()} today
+                    </p>
+                    <p>
+                      Estimated AI cost ·{" "}
+                      {amount(billing.ai.costMicroUsd / 10_000, "usd")} for{" "}
+                      {billing.ai.requests} requests
+                    </p>
+                    {billing.ai.estimatedRequests > 0 && (
+                      <p>
+                        {billing.ai.estimatedRequests} requests include
+                        estimated token counts.
+                      </p>
+                    )}
+                  </>
+                )}
               </div>
               <div className="flex flex-wrap gap-3">
                 {billing.canStartCheckout &&

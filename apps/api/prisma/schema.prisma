@@ -456,6 +456,26 @@ model WorkspaceDocumentUsage {
   @@id([workspaceId, day])
 }
 
+enum AiUsageKind {
+  CHAT
+  EMBEDDING
+}
+
+model AiUsageEvent {
+  id           String @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind         AiUsageKind
+  inputTokens  Int
+  outputTokens Int
+  costMicroUsd BigInt
+  estimated    Boolean @default(true)
+  createdAt    DateTime @default(now())
+  settledAt    DateTime?
+
+  @@index([workspaceId, createdAt])
+}
+
 model DocumentProcessingOutboxEvent {
   id          String                         @id @default(cuid())
   attachmentId String
@@ -915,6 +935,7 @@ model Workspace {
   notifications  Notification[]
   activity       WorkspaceActivity[]
   documentUsage  WorkspaceDocumentUsage[]
+  aiUsageEvents AiUsageEvent[]
   memoryPreferences AssistantMemoryPreference[]
   researchRuns ResearchRun[]
 

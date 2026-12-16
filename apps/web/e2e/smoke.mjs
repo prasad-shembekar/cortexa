@@ -382,6 +382,7 @@ try {
         configured: true, availablePlans: ['PRO'], plan: 'PRO', status: 'active', canOpenPortal: true,
         canStartCheckout: false, periodEnd: '2027-01-17T00:00:00.000Z',
         usage: { usedBytes: 50000, maxBytes: 53687091200, jobsUsed: 12, jobsPerDay: 2000 },
+        ai: { inputTokens: 600, outputTokens: 200, tokenLimit: 1000000, costMicroUsd: 23400, requests: 2, estimatedRequests: 1 },
         invoices: [{ id: 'in_browser', number: 'CX-2026-01', status: 'paid', amountDue: 2000,
           amountPaid: 2000, currency: 'usd', issuedAt: '2026-12-17T00:00:00.000Z' }],
       };

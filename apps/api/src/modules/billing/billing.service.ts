@@ -15,6 +15,7 @@ import { lockActiveOrganization } from '../organization/organization-erasure.ser
 import { openStripeSubscription } from './billing-subscription';
 import { StripeGateway, type PaidPlan } from './stripe-gateway';
 import { stripeWebhook } from './stripe-webhook';
+import { AiUsageService } from './ai-usage.service';
 import {
   activeBillingPlan,
   PAID_PLANS,
@@ -31,6 +32,7 @@ export class BillingService {
     private readonly prisma: PrismaService,
     private readonly stripe: StripeGateway,
     @Optional() private readonly config?: ConfigService,
+    @Optional() private readonly aiUsage?: AiUsageService,
   ) {}
 
   async overview(userId: string, organizationId: string) {
@@ -72,6 +74,7 @@ export class BillingService {
       new Date(),
       organizationId,
     );
+    const ai = await this.aiUsage?.overview(organizationId);
     const configured = this.stripe.configured();
     return {
       configured,
@@ -91,6 +94,7 @@ export class BillingService {
       canStartCheckout:
         role === 'OWNER' && configured && !openStripeSubscription(status),
       invoices: account?.invoices ?? [],
+      ai,
       usage: {
         ...usage,
         maxBytes: limits.maxBytes,

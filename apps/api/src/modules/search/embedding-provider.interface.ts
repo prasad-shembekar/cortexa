@@ -5,5 +5,6 @@ export interface EmbeddingProvider {
   readonly model: string;
   readonly dimensions: number;
   isConfigured(): boolean;
-  embed(texts: string[]): Promise<number[][]>;
+  embed(texts: string[], scope?: AiUsageScope): Promise<number[][]>;
 }
+import type { AiUsageScope } from '../billing/ai-usage.service';

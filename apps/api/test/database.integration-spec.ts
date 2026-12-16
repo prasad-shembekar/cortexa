@@ -47,6 +47,11 @@ import { ResearchWorkflowService } from '../src/modules/knowledge-assistant/rese
 import { ResearchWorkflowWorker } from '../src/modules/knowledge-assistant/research-workflow.worker';
 import { evaluateRetrieval } from '../src/modules/search/retrieval-evaluation';
 import { BillingService } from '../src/modules/billing/billing.service';
+import {
+  AiUsageService,
+  providerUsage,
+} from '../src/modules/billing/ai-usage.service';
+import { OpenAICompatibleEmbeddingProvider } from '../src/modules/search/openai-compatible-embedding.provider';
 import { BillingReconcileWorker } from '../src/modules/billing/billing-reconcile.worker';
 import { StripeGateway } from '../src/modules/billing/stripe-gateway';
 import { MemoryRetentionWorker } from '../src/modules/knowledge-assistant/memory-retention.worker';
@@ -1325,6 +1330,79 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(
       blockRepository.findByContentForUser('integration-user-b', saved.id),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('meters provider tokens, preserves estimates for unknown counts and enforces organization-wide AI limits', async () => {
+    const user = 'integration-user-a';
+    const organizationId = 'meter-organization';
+    await prisma.organization.create({
+      data: {
+        id: organizationId,
+        name: 'Meter organization',
+        slug: organizationId,
+        members: { create: { id: 'meter-owner', userId: user, role: 'OWNER' } },
+        workspaces: {
+          create: [
+            { id: 'meter-one', name: 'One', slug: 'one' },
+            { id: 'meter-two', name: 'Two', slug: 'two' },
+          ],
+        },
+      },
+    });
+    const config = new ConfigService({
+      WORKSPACE_AI_MAX_TOKENS_PER_DAY: 1024,
+      EMBEDDING_API_KEY: 'meter-fixture',
+      RESEARCH_EMBEDDING_RATE_MICRO_USD: 200_000,
+    });
+    const meter = new AiUsageService(prisma, config);
+    const provider = new OpenAICompatibleEmbeddingProvider(config, meter);
+    const fetchStub = jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+      Response.json({
+        usage: { prompt_tokens: 12, total_tokens: 12 },
+        data: [{ index: 0, embedding: Array.from({ length: 1536 }, () => 0) }],
+      }),
+    );
+    try {
+      await expect(
+        provider.embed(['Document for billing'], { workspaceId: 'meter-one' }),
+      ).resolves.toHaveLength(1);
+      const chat = await workspaceContext.run(
+        { userId: user, organizationId, id: 'meter-two' },
+        () =>
+          meter.reserve({ userId: user }, 'CHAT', { input: 700, output: 300 }),
+      );
+      await expect(
+        provider.embed(['An additional billing request'], {
+          workspaceId: 'meter-one',
+        }),
+      ).rejects.toThrow('token budget');
+      expect(fetchStub).toHaveBeenCalledTimes(1);
+      await expect(meter.overview(organizationId)).resolves.toMatchObject({
+        inputTokens: 712,
+        outputTokens: 300,
+        requests: 2,
+        estimatedRequests: 1,
+        tokenLimit: 1024,
+      });
+      const usage = providerUsage(
+        { usage: { prompt_tokens: 80, completion_tokens: 20 } },
+        'CHAT',
+      );
+      await meter.settle(chat, usage);
+      await meter.settle(chat, { input: 900, output: 0 });
+      await expect(meter.overview(organizationId)).resolves.toMatchObject({
+        inputTokens: 92,
+        outputTokens: 20,
+        requests: 2,
+        estimatedRequests: 0,
+        costMicroUsd: 163,
+      });
+      await expect(
+        meter.overview('foreign-organization'),
+      ).resolves.toMatchObject({ requests: 0 });
+    } finally {
+      fetchStub.mockRestore();
+    }
   });
 
   it('exposes billing only to authorized roles and reconciles signed callbacks idempotently from canonical state', async () => {

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   Inject,
+  HttpException,
   Injectable,
   OnModuleDestroy,
   OnModuleInit,
@@ -100,7 +101,11 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
           attachment: { scanState: 'CLEAN' },
           content: { userId: event.userId, deletedAt: null },
         },
-        select: { id: true, text: true },
+        select: {
+          id: true,
+          text: true,
+          content: { select: { workspaceId: true } },
+        },
       });
 
       if (!chunk) {
@@ -116,7 +121,9 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      const [vector] = await this.embeddingProvider.embed([chunk.text]);
+      const [vector] = await this.embeddingProvider.embed([chunk.text], {
+        workspaceId: chunk.content.workspaceId,
+      });
       if (!vector || vector.length !== this.embeddingProvider.dimensions) {
         throw new Error('Embedding provider returned an incompatible vector.');
       }
@@ -143,6 +150,31 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
         },
       });
     } catch (error) {
+      if (error instanceof HttpException && error.getStatus() === 429) {
+        const now = new Date();
+        const nextDay = new Date(
+          Date.UTC(
+            now.getUTCFullYear(),
+            now.getUTCMonth(),
+            now.getUTCDate() + 1,
+          ),
+        );
+        await this.prisma.embeddingOutboxEvent.updateMany({
+          where: {
+            id: event.id,
+            status: EmbeddingOutboxStatus.PROCESSING,
+            attempts: event.attempts,
+          },
+          data: {
+            status: EmbeddingOutboxStatus.PENDING,
+            attempts: { decrement: 1 },
+            availableAt: nextDay,
+            lockedAt: null,
+            lastError: 'Workspace AI budget reached',
+          },
+        });
+        return;
+      }
       const message =
         error instanceof Error ? error.message : 'Unknown embedding error';
       const terminal = event.attempts >= MAX_ATTEMPTS;

@@ -1,7 +1,16 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import type { EmbeddingProvider } from './embedding-provider.interface';
+import {
+  AiUsageService,
+  providerUsage,
+  type AiUsageScope,
+} from '../billing/ai-usage.service';
 
 const MAX_BATCH_SIZE = 64;
 const MAX_INPUT_CHARACTERS = 8_000;
@@ -47,7 +56,10 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
   readonly dimensions = EXPECTED_DIMENSIONS;
   readonly model: string;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    @Optional() private readonly meter?: AiUsageService,
+  ) {
     this.model = this.config.get<string>(
       'EMBEDDING_MODEL',
       'text-embedding-3-small',
@@ -58,7 +70,7 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
     return Boolean(this.config.get<string>('EMBEDDING_API_KEY'));
   }
 
-  async embed(texts: string[]): Promise<number[][]> {
+  async embed(texts: string[], scope?: AiUsageScope): Promise<number[][]> {
     if (!this.isConfigured()) {
       throw new ServiceUnavailableException(
         'Embedding provider is not configured.',
@@ -84,6 +96,15 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
     );
     const apiKey = this.config.get<string>('EMBEDDING_API_KEY');
     const timeout = this.config.get<number>('EMBEDDING_TIMEOUT_MS', 15000);
+    const reservation = scope
+      ? await this.meter?.reserve(scope, 'EMBEDDING', {
+          input: texts.reduce(
+            (size, text) => size + Buffer.byteLength(text),
+            0,
+          ),
+          output: 0,
+        })
+      : undefined;
 
     let response: Response;
     try {
@@ -99,6 +120,7 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
           dimensions: this.dimensions,
         }),
         signal: AbortSignal.timeout(timeout),
+        redirect: 'error',
       });
     } catch {
       throw new ServiceUnavailableException(
@@ -120,6 +142,7 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
         'Embedding provider returned invalid JSON.',
       );
     }
+    await this.meter?.settle(reservation, providerUsage(payload, 'EMBEDDING'));
 
     if (!isEmbeddingResponse(payload) || payload.data.length !== texts.length) {
       throw new ServiceUnavailableException(

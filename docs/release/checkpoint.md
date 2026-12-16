@@ -1,8 +1,8 @@
 # PR #47 continuation checkpoint
 
-- Branch: `codex/cortexa-v1-production-release`. Added organization billing with Stripe Checkout and portal, signed durable callbacks, invoice history and organization-wide document limits. Research is on the PR at `bfb49fa`.
-- Latest migration: `20261217060000_organization_billing`.
-- Next unfinished task: E-14/E-16 AI consumption metering, token enforcement and expanded usage reporting. Then F scoped keys, webhooks and integrations. Remaining collaboration, operations and B-12/H-24 organization archive and file import work still follow.
+- Branch: `codex/cortexa-v1-production-release`. Added chat and embedding metering, organization-wide AI token budgets and usage reporting. Stripe billing is on the PR at `15480f1`.
+- Latest migration: `20261217070000_workspace_ai_usage`.
+- Next unfinished task: F-01 through F-10 scoped developer keys and API, then signed outgoing webhooks and integration management. Remaining collaboration, operations and B-12/H-24 organization archive and file import work follow.
 - External acceptance still needs live AI, OCR, scanner, R2 and queues.
 
 See the [implementation checklist](./implementation-checklist.md) and [acceptance matrix](./acceptance.md). Keep PR #47 in draft.

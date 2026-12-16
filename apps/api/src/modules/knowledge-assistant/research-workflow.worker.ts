@@ -240,7 +240,12 @@ export class ResearchWorkflowWorker implements OnModuleInit, OnModuleDestroy {
       });
     });
     signal.throwIfAborted();
-    const result = await this.assistant.research(run.question, sources, signal);
+    const result = await this.assistant.research(
+      run.question,
+      sources,
+      signal,
+      run.userId,
+    );
     signal.throwIfAborted();
     await this.prisma.$transaction(async (tx) => {
       if (!(await this.workspace(tx, run, lease)))

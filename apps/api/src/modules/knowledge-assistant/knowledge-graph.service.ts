@@ -63,7 +63,10 @@ export class KnowledgeGraphService {
       );
     }
     if (initial.saved) return { refreshed: false };
-    const observations = await this.assistant.extractGraph(initial.sources);
+    const observations = await this.assistant.extractGraph(
+      initial.sources,
+      userId,
+    );
     const sourceDigests = new Map(
       initial.sources.map((source) => [source.chunkId, source.scanDigest]),
     );
