@@ -80,6 +80,7 @@ describe('EmbeddingOutboxWorker', () => {
     expect(findChunk).toHaveBeenCalledWith({
       where: {
         id: 'chunk-1',
+        attachment: { scanState: 'CLEAN' },
         content: { userId: 'user-a', deletedAt: null },
       },
       select: { id: true, text: true },

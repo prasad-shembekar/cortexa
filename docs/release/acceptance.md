@@ -17,12 +17,17 @@ This is the working release record. [The implementation checklist](./implementat
 | B-01 Mention autocomplete | Implemented; external verification pending | Workspace-scoped suggestions and membership validation passed in PGLite. Real-service browser acceptance pending. |
 | B-02 Deduplicated in-app delivery | Implemented and verified | PGLite verified one delivery when a reply also mentions its parent author. Other channels remain separate open tasks. |
 | B-03 Workspace-aware notification links | Implemented; external verification pending | PGLite verified target scope and revoked-member inbox filtering. Real-service browser acceptance pending. |
+| C-01 Configurable upload maximum | Implemented and verified | Unit coverage rejects uploads above the operator limit before writing to R2. |
+| C-02 ClamAV integration | Implemented; external verification pending | TCP protocol contract verified with a simulated daemon. A real daemon and its active signature database remain prerequisites. |
+| C-03 Quarantine transitions | Implemented; external verification pending | Worker tests exercise simulated detection and verify extraction and embedding are skipped. |
+| C-04 Exact-byte release | Implemented and verified | Download tests reject quarantined files and objects differing from the scan-approved digest. |
+| C-05 Fail-closed file access | Implemented and verified | PGLite confirms pending files cannot supply summary sources or vector results. |
 
 | Requirement area | Status | Implementation and evidence | Remaining gate |
 | --- | --- | --- | --- |
 | Identity and session management | Incomplete implementation | Account recovery and verification, profile preferences and session management are implemented. | Account erasure, full export, and live staging verification remain open. |
 | Organizations, knowledge and collaboration | Incomplete implementation | Team workspaces, administrator audit, invitation mail, author controls, metadata version comparison and workspace-aware in-app mentions. | Organization deletion, delivery preferences, activity, richer snapshots, bulk operations and full export. |
-| Document intelligence | Incomplete or failing | Existing secure upload, processing outbox, provider-configured OCR and extracted text workflows remain in use. | Production provider verification, quarantine and malware scanning, previews, batch and classification workflows, quotas, lifecycle and recovery. |
+| Document intelligence | Incomplete implementation | ClamAV and quarantine now gate downloads, extraction, previews and retrieval. | Verify the live daemon. Thumbnails, file previews, batches, classification, quotas, lifecycle and recovery remain open. |
 | AI knowledge workflows | Incomplete or failing | Workspace-aware RAG and excerpt-based summaries from #46. | Persistent summaries and memory, entity and relationship graph, research execution and approval, and reproducible retrieval evaluation. |
 | Monetization and developer platform | Incomplete or failing | No new production billing or developer platform claims. | Billing lifecycle, metering, entitlements, quotas, scoped keys, signed webhooks, integration lifecycle and administrative experiences. |
 | Public and application UX | Incomplete or failing | Existing library and team journeys remain available. Session security and audit screens extend the application. | Remaining product, settings, onboarding, commercial and public journeys. |

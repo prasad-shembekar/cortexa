@@ -40,6 +40,20 @@ export const envValidationSchema = Joi.object({
   R2_SECRET_ACCESS_KEY: Joi.string().required(),
   R2_BUCKET_NAME: Joi.string().required(),
   R2_ACCOUNT_ID: Joi.string().optional(),
+  CLAMAV_HOST: Joi.alternatives()
+    .try(Joi.string().hostname(), Joi.string().ip())
+    .optional(),
+  CLAMAV_PORT: Joi.number().integer().port().default(3310),
+  CLAMAV_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(1000)
+    .max(120000)
+    .default(30000),
+  UPLOAD_MAX_BYTES: Joi.number()
+    .integer()
+    .min(1024)
+    .max(104857600)
+    .default(104857600),
 
   DOCUMENT_OCR_ENDPOINT: Joi.string()
     .uri({ scheme: ['http', 'https'] })

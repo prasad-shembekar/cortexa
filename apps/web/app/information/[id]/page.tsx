@@ -417,9 +417,11 @@ export default function ContentDetailPage() {
                       <p className="truncate text-[11px] font-medium text-[var(--text-primary)]">{attachment.originalFileName}</p>
                       <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">{formatFileSize(attachment.size)} · {attachment.mimeType}</p>
                       <p className="mt-1 text-[9px] text-[var(--text-muted)]" role="status">{attachment.processingStatus === 'COMPLETED' ? 'Text extracted' : attachment.processingStatus === 'FAILED' ? `Processing failed: ${attachment.processingError ?? 'Unknown error'}` : attachment.processingStatus === 'PROCESSING' ? 'Extracting text…' : 'Queued for extraction'}</p>
-                      <DocumentExtractionPreview attachmentId={attachment.id} processingStatus={attachment.processingStatus} />
+                      {attachment.scanState === "QUARANTINED" && <p role="status" className="mt-1 text-xs text-[var(--danger)]">Quarantined. Download and extraction are blocked.</p>}
+                      {attachment.scanState === "PENDING" && attachment.processingStatus !== "FAILED" && <p role="status" className="mt-1 text-xs text-[var(--text-secondary)]">Waiting for malware scan clearance.</p>}
+                      {attachment.scanState === "CLEAN" && <DocumentExtractionPreview attachmentId={attachment.id} processingStatus={attachment.processingStatus} />}
                       <div className="mt-2 flex flex-wrap gap-3 text-xs">
-                        {attachment.storageProvider === "CLOUDFLARE_R2" && (
+                        {attachment.storageProvider === "CLOUDFLARE_R2" && attachment.scanState === "CLEAN" && (
                           <button type="button" className="underline" onClick={() => {
                             setAttachmentError("");
                             void downloadAttachment(attachment).catch((failure: unknown) => {
@@ -427,7 +429,7 @@ export default function ContentDetailPage() {
                             });
                           }}>Download</button>
                         )}
-                        {attachment.processingStatus === "FAILED" && (
+                        {attachment.processingStatus === "FAILED" && attachment.scanState !== "QUARANTINED" && (
                           <button type="button" className="underline" onClick={() => {
                             setAttachmentError("");
                             void retryAttachment(attachment.id).then(() => {

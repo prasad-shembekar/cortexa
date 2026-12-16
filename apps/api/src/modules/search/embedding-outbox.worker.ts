@@ -97,6 +97,7 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
       const chunk = await this.prisma.documentChunk.findFirst({
         where: {
           id: event.chunkId,
+          attachment: { scanState: 'CLEAN' },
           content: { userId: event.userId, deletedAt: null },
         },
         select: { id: true, text: true },

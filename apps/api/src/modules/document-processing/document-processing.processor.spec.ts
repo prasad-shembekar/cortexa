@@ -7,6 +7,7 @@ import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service'
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { DocumentChunker } from './document-chunker';
 import { DocumentProcessingProcessor } from './document-processing.processor';
+import { ClamAvScanner } from './clamav-scanner';
 
 jest.mock('@nestjs/bullmq', () => ({
   Processor: () => () => undefined,
@@ -59,6 +60,8 @@ describe('DocumentProcessingProcessor', () => {
   const chunkCreateMany = jest.fn();
   const embeddingOutboxCreateMany = jest.fn();
   const transactionAttachmentUpdate = jest.fn();
+  const transactionAttachmentUpdateMany = jest.fn();
+  const scan = jest.fn();
   const prisma = {
     attachment: {
       findFirst: attachmentFindFirst,
@@ -78,6 +81,7 @@ describe('DocumentProcessingProcessor', () => {
   const logger = {
     info: jest.fn(),
     error: jest.fn(),
+    warn: jest.fn(),
   } as unknown as LoggerService;
 
   let processor: DocumentProcessingProcessor;
@@ -91,6 +95,22 @@ describe('DocumentProcessingProcessor', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    scan.mockResolvedValue('CLEAN');
+    transactionAttachmentUpdateMany.mockResolvedValue({ count: 1 });
+    transactionMock.mockImplementation(
+      (callback: (tx: unknown) => Promise<unknown>) =>
+        callback({
+          documentChunk: {
+            deleteMany: chunkDeleteMany,
+            createMany: chunkCreateMany,
+          },
+          embeddingOutboxEvent: { createMany: embeddingOutboxCreateMany },
+          attachment: {
+            update: transactionAttachmentUpdate,
+            updateMany: transactionAttachmentUpdateMany,
+          },
+        }),
+    );
     processor = new DocumentProcessingProcessor(
       prisma as unknown as PrismaService,
       storage as unknown as CloudflareR2Service,
@@ -98,6 +118,7 @@ describe('DocumentProcessingProcessor', () => {
       new DocumentChunker(),
       logger,
       embeddingProvider,
+      { scan } as unknown as ClamAvScanner,
     );
   });
 
@@ -107,7 +128,8 @@ describe('DocumentProcessingProcessor', () => {
       id: 'attachment-1',
       contentId: 'content-1',
       storageProvider: StorageProvider.CLOUDFLARE_R2,
-      path: 'attachments/source.pdf',
+      path: 'attachments/user-1/content-1/attachment-1.pdf',
+      extension: 'pdf',
       mimeType: 'application/pdf',
       size: bytes.length,
       checksum: 'incorrect-checksum',
@@ -135,16 +157,6 @@ describe('DocumentProcessingProcessor', () => {
 
   it('persists chunk offsets and completes extraction atomically', async () => {
     const bytes = Buffer.from('source document');
-    const transaction = {
-      documentChunk: {
-        deleteMany: chunkDeleteMany,
-        createMany: chunkCreateMany,
-      },
-      embeddingOutboxEvent: { createMany: embeddingOutboxCreateMany },
-      attachment: {
-        update: transactionAttachmentUpdate,
-      },
-    };
     chunkDeleteMany.mockResolvedValue({ count: 0 });
     chunkCreateMany.mockResolvedValue({ count: 2 });
     transactionAttachmentUpdate.mockResolvedValue({});
@@ -153,7 +165,8 @@ describe('DocumentProcessingProcessor', () => {
       id: 'attachment-1',
       contentId: 'content-1',
       storageProvider: StorageProvider.CLOUDFLARE_R2,
-      path: 'attachments/source.txt',
+      path: 'attachments/user-1/content-1/attachment-1.txt',
+      extension: 'txt',
       mimeType: 'text/plain',
       size: bytes.length,
       checksum: null,
@@ -161,10 +174,6 @@ describe('DocumentProcessingProcessor', () => {
       processingStatus: DocumentProcessingStatus.PENDING,
     });
     attachmentUpdate.mockResolvedValue({});
-    transactionMock.mockImplementation(
-      (callback: (tx: typeof transaction) => Promise<unknown>) =>
-        callback(transaction),
-    );
     storageDownload.mockResolvedValue(bytes);
     extractorExtract.mockResolvedValue({
       text: 'First sentence. Second sentence.',
@@ -208,5 +217,36 @@ describe('DocumentProcessingProcessor', () => {
     );
     expect(updateArguments.data.processedAt).toBeInstanceOf(Date);
     expect(updateArguments.data.metadata?.uploadedBy).toBe('user-1');
+  });
+
+  it('quarantines a detected file without extracting or embedding text', async () => {
+    const bytes = Buffer.from('scanner fixture');
+    attachmentFindFirst.mockResolvedValue({
+      id: 'attachment-1',
+      contentId: 'content-1',
+      storageProvider: StorageProvider.CLOUDFLARE_R2,
+      path: 'attachments/user-1/content-1/attachment-1.txt',
+      extension: 'txt',
+      mimeType: 'text/plain',
+      size: bytes.length,
+      checksum: null,
+      processingStatus: DocumentProcessingStatus.PENDING,
+    });
+    storageDownload.mockResolvedValue(bytes);
+    scan.mockResolvedValue('QUARANTINED');
+    await expect(processor.process(createJob())).resolves.toBeUndefined();
+    expect(extractorExtract).not.toHaveBeenCalled();
+    expect(embeddingOutboxCreateMany).not.toHaveBeenCalled();
+    expect(transactionAttachmentUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'attachment-1', scanState: { not: 'QUARANTINED' } },
+      data: {
+        scanState: 'QUARANTINED',
+        scanDigest: null,
+        processingStatus: DocumentProcessingStatus.FAILED,
+        processingError:
+          'The attachment was quarantined by the malware scanner.',
+        processedAt: null,
+      },
+    });
   });
 });

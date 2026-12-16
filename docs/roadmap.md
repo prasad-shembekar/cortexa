@@ -102,7 +102,8 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Chunking and embedding pipeline foundation.
 - [ ] Production OCR provider integration and operational quotas.
 - [x] Upload file signature validation (already on main).
-- [ ] Malware scanning and quarantine.
+- [x] ClamAV scan integration, persistent quarantine state, and access gating for downloads, extraction and AI.
+- [ ] Verify real-daemon scanning, signature updates and quarantine recovery in staging.
 - [ ] Thumbnail and preview generation workers.
 - [ ] Bulk ingestion and batch status.
 - [x] Extraction method, chunk counts and text preview (already on main).

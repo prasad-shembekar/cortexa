@@ -142,7 +142,11 @@ export class AttachmentRepository extends BaseRepository {
         'Attachment not found',
       );
       const updated = await transaction.attachment.updateMany({
-        where: { ...scope, processingStatus: DocumentProcessingStatus.FAILED },
+        where: {
+          ...scope,
+          scanState: { not: 'QUARANTINED' },
+          processingStatus: DocumentProcessingStatus.FAILED,
+        },
         data: {
           processingStatus: DocumentProcessingStatus.PENDING,
           processingError: null,
@@ -163,7 +167,10 @@ export class AttachmentRepository extends BaseRepository {
     return this.prisma.documentChunk.findMany({
       where: {
         attachmentId,
-        attachment: { content: { ...workspaceScope(userId), deletedAt: null } },
+        attachment: {
+          scanState: 'CLEAN',
+          content: { ...workspaceScope(userId), deletedAt: null },
+        },
       },
       orderBy: { chunkIndex: 'asc' },
       take: 100,

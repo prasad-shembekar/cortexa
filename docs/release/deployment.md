@@ -16,6 +16,14 @@ For invitation email, configure Resend with a verified sending domain and set al
 
 The same configuration delivers account verification and password recovery mail. Production requires email verification for registrations. If mail is unavailable, new registrations return an explicit service-unavailable response. Accounts present before the account-lifecycle migration retain their existing sign-in access. Verification links expire after one hour, recovery links after 30 minutes, and the originating browser never sends the email-link fragment in its page request. Rotate the token key during a maintenance window and request fresh links for messages still queued under the old key.
 
+### Malware scanner
+
+Provide a private ClamAV daemon reachable only by application workers. Set `CLAMAV_HOST` and `CLAMAV_PORT`. Keep signatures current and restrict daemon access with network controls. Configure `StreamMaxLength` and `MaxFileSize` at or above `UPLOAD_MAX_BYTES`; set appropriate archive recursion and expanded-size limits and enable `AlertExceedsMax` and `AlertEncrypted` so uninspectable data does not silently pass. [ClamAV daemon configuration reference](https://github.com/Cisco-Talos/clamav/blob/main/docs/man/clamd.conf.5.in)
+
+To run ClamAV on the application host, pin `CORTEXA_CLAMAV_IMAGE` to an approved ClamAV image digest and append `-f docker/compose.scanner.yml` wherever you invoke the release Compose manifest. Only the worker joins the private scanner bridge. The scanner publishes no host port and keeps signatures in a persistent volume. Allow its signature updater to reach its upstream mirrors, and confirm the first signature refresh and readiness before testing uploads. [ClamAV Docker reference](https://docs.clamav.net/manual/Installing/Docker.html)
+
+While verification is pending or the scanner is unavailable, users cannot download attachments or use them in text previews or AI retrieval. A positive verdict quarantines the object. Retain quarantined bytes in private storage until reviewed and deleted under the environment's retention policy. The migration requeues previously completed R2 uploads for scanning, so deploy the scanner and worker before reopening attachment downloads. Verify clean and detected fixture behavior in staging and monitor processing failures.
+
 ```sh
 for component in api worker web migrate; do
   docker build --file docker/Dockerfile --target "$component" --tag "cortexa:$component" .

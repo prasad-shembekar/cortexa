@@ -202,6 +202,8 @@ model Attachment {
   metadata Json?
 
   processingStatus DocumentProcessingStatus @default(PENDING)
+  scanState AttachmentScanState @default(PENDING)
+  scanDigest String?
   processingError String?
   processedAt DateTime?
 
@@ -478,6 +480,12 @@ enum DocumentProcessingStatus {
   PROCESSING
   COMPLETED
   FAILED
+}
+
+enum AttachmentScanState {
+  PENDING
+  CLEAN
+  QUARANTINED
 }
 
 

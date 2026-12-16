@@ -56,11 +56,11 @@ Default dependency for this group: B resource access.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-01 | Upload validation and configurable file limits | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-02 | Malware scanning integration | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-03 | Quarantine state machine | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-04 | Safe release of successfully scanned files | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
-| C-05 | Blocking of unscanned and quarantined files from downloads, previews and AI processing | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
+| C-01 | Enforce configurable limits before object storage | — | AttachmentService and environment validation | Signature validation and a hard multipart ceiling | Oversize upload regression | Implemented and verified |
+| C-02 | Scan managed uploads through ClamAV | `20261216100000_attachment_quarantine` | ClamAvScanner and private Compose overlay | Configured server-side daemon; fail-closed framing and timeout | Simulated TCP daemon contract passes; live signatures and daemon acceptance pending | Implemented; external verification pending |
+| C-03 | Persist scan states and quarantine detected uploads | Same migration | DocumentProcessingProcessor and attachment UI | Quarantine blocks releases and user-triggered retries | Worker regression with simulated detection; live acceptance pending | Implemented; external verification pending |
+| C-04 | Release only the exact scan-approved bytes | Same migration | Download service verifies the approved digest | Scoped lookup and digest validation | Unit tests reject quarantined and changed bytes | Implemented and verified |
+| C-05 | Block unscanned downloads, previews, summaries, chunks and vectors | Same migration | Attachment, assistant, search and embedding code | Scan-state and tenant predicates | PGLite verifies pending sources are excluded from vector and summary retrieval | Implemented and verified |
 | C-06 | Production OCR provider integration | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
 | C-07 | Document thumbnail generation | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |
 | C-08 | Document preview generation | — | Attachment and processing worker modules | Verify where applicable | — | Incomplete implementation |

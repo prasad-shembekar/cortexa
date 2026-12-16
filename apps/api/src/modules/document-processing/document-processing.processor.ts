@@ -3,12 +3,14 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { UnrecoverableError, type Job } from 'bullmq';
-import { DocumentProcessingStatus, StorageProvider } from '@prisma/client';
+import { DocumentProcessingStatus } from '@prisma/client';
 
 import { LoggerService } from '../../common/logger/logger.service';
 import { QUEUE } from '../../common/queue/queue.constants';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { isManagedObject } from '../attachment/managed-object';
+import { ClamAvScanner } from './clamav-scanner';
 
 import { DocumentChunker } from './document-chunker';
 import { DocumentTextExtractor } from './document-text-extractor';
@@ -35,6 +37,7 @@ export class DocumentProcessingProcessor extends WorkerHost {
     private readonly logger: LoggerService,
     @Inject(EMBEDDING_PROVIDER)
     private readonly embeddingProvider: EmbeddingProvider,
+    private readonly scanner: ClamAvScanner,
   ) {
     super();
   }
@@ -47,7 +50,9 @@ export class DocumentProcessingProcessor extends WorkerHost {
 
     if (
       !attachment ||
-      attachment.processingStatus === DocumentProcessingStatus.COMPLETED
+      attachment.scanState === 'QUARANTINED' ||
+      (attachment.scanState === 'CLEAN' &&
+        attachment.processingStatus === DocumentProcessingStatus.COMPLETED)
     ) {
       return;
     }
@@ -61,9 +66,9 @@ export class DocumentProcessingProcessor extends WorkerHost {
     });
 
     try {
-      if (attachment.storageProvider !== StorageProvider.CLOUDFLARE_R2) {
+      if (!isManagedObject(attachment)) {
         throw new BadRequestException(
-          `Unsupported document storage provider: ${attachment.storageProvider}`,
+          'Document processing requires a managed upload.',
         );
       }
 
@@ -73,13 +78,38 @@ export class DocumentProcessingProcessor extends WorkerHost {
           'Stored object size does not match the uploaded attachment metadata.',
         );
       }
-      if (attachment.checksum) {
-        const checksum = createHash('sha256').update(file).digest('hex');
-        if (checksum !== attachment.checksum) {
-          throw new BadRequestException(
-            'Stored object checksum does not match the uploaded attachment metadata.',
-          );
-        }
+      const checksum = createHash('sha256').update(file).digest('hex');
+      if (attachment.checksum && checksum !== attachment.checksum) {
+        throw new BadRequestException(
+          'Stored object checksum does not match the uploaded attachment metadata.',
+        );
+      }
+      const scanState = await this.scanner.scan(file);
+      await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.attachment.updateMany({
+          where: { id: attachmentId, scanState: { not: 'QUARANTINED' } },
+          data: {
+            scanState,
+            scanDigest: scanState === 'CLEAN' ? checksum : null,
+            ...(scanState === 'QUARANTINED'
+              ? {
+                  processingStatus: DocumentProcessingStatus.FAILED,
+                  processingError:
+                    'The attachment was quarantined by the malware scanner.',
+                  processedAt: null,
+                }
+              : {}),
+          },
+        });
+        if (updated.count !== 1)
+          throw new BadRequestException('The attachment is quarantined.');
+        await tx.documentChunk.deleteMany({ where: { attachmentId } });
+      });
+      if (scanState === 'QUARANTINED') {
+        this.logger.warn('Attachment quarantined by malware scanner', {
+          attachmentId,
+        });
+        return;
       }
       const extracted = await this.extractor.extract(file, attachment.mimeType);
       if (extracted.text.length > MAX_EXTRACTED_CHARACTERS) {
@@ -97,6 +127,16 @@ export class DocumentProcessingProcessor extends WorkerHost {
           : {};
 
       await this.prisma.$transaction(async (transaction) => {
+        // Lock the scanner decision before publishing derived data.
+        const releasable = await transaction.attachment.updateMany({
+          where: { id: attachmentId, scanState: 'CLEAN', scanDigest: checksum },
+          data: { processingStatus: DocumentProcessingStatus.PROCESSING },
+        });
+        if (releasable.count !== 1) {
+          throw new BadRequestException(
+            'The attachment is no longer scan-approved.',
+          );
+        }
         await transaction.documentChunk.deleteMany({ where: { attachmentId } });
 
         if (chunks.length > 0) {

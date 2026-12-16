@@ -87,6 +87,8 @@ try {
 
   await page.goto(`${baseUrl}/login`);
   await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await page.waitForURL('**/forgot-password');
+  await page.getByRole('heading', { name: 'Forgot password' }).waitFor();
   await page.getByRole('textbox', { name: 'Email' }).fill('member@example.test');
   const [forgotResponse] = await Promise.all([
     page.waitForResponse((response) =>

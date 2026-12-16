@@ -563,6 +563,16 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     });
     await expect(
       inTeam(member, () => search.retrieveRelevantChunks(member, 'notes')),
+    ).resolves.toEqual([]);
+    await expect(
+      inTeam(member, () => search.loadSummarySources(member, shared.id, 10)),
+    ).resolves.toEqual([]);
+    await prisma.attachment.update({
+      where: { id: attachment.id },
+      data: { scanState: 'CLEAN', scanDigest: 'a'.repeat(64) },
+    });
+    await expect(
+      inTeam(member, () => search.retrieveRelevantChunks(member, 'notes')),
     ).resolves.toMatchObject([{ chunkId: chunk.id }]);
     await expect(
       search.retrieveRelevantChunks(owner, 'notes'),

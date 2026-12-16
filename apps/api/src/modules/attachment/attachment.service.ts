@@ -2,9 +2,12 @@ import { createHash } from 'node:crypto';
 
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 import { Attachment, StorageProvider } from '@prisma/client';
 
@@ -17,6 +20,7 @@ import { CreateAttachmentDto } from './dto/create-attachment.dto';
 import { QueryAttachmentDto } from './dto/query-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
 import { UploadAttachmentDto } from './dto/upload-attachment.dto';
+import { isManagedObject } from './managed-object';
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 
@@ -58,6 +62,7 @@ export class AttachmentService {
     private readonly cloudflareR2Service: CloudflareR2Service,
 
     private readonly logger: LoggerService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   /**
@@ -210,12 +215,25 @@ export class AttachmentService {
       userId,
       id,
     );
-    if (!this.isManagedObject(attachment)) {
+    if (!isManagedObject(attachment)) {
       throw new NotFoundException(
         'Download is unavailable for this attachment.',
       );
     }
-    return this.cloudflareR2Service.download(attachment.path);
+    if (attachment.scanState !== 'CLEAN') {
+      throw new ConflictException(
+        'The attachment has not been released by the malware scanner.',
+      );
+    }
+    const bytes = await this.cloudflareR2Service.download(attachment.path);
+    if (
+      createHash('sha256').update(bytes).digest('hex') !== attachment.scanDigest
+    ) {
+      throw new ConflictException(
+        'The stored file no longer matches the approved scan.',
+      );
+    }
+    return bytes;
   }
 
   async retryProcessing(userId: string, id: string) {
@@ -223,7 +241,10 @@ export class AttachmentService {
       userId,
       id,
     );
-    if (!this.isManagedObject(attachment)) {
+    if (
+      !isManagedObject(attachment) ||
+      attachment.scanState === 'QUARANTINED'
+    ) {
       throw new BadRequestException('Only uploaded files can be processed.');
     }
     return this.attachmentRepository.retryProcessing(userId, id);
@@ -305,7 +326,7 @@ export class AttachmentService {
       id,
     );
 
-    if (this.isManagedObject(attachment)) {
+    if (isManagedObject(attachment)) {
       await this.cloudflareR2Service.delete(attachment.path);
     }
 
@@ -317,19 +338,6 @@ export class AttachmentService {
     return deletedAttachment;
   }
 
-  private isManagedObject(attachment: Attachment): boolean {
-    const [prefix, uploader, content, file, extra] = attachment.path.split('/');
-    const extension = attachment.extension ? `.${attachment.extension}` : '';
-    return (
-      attachment.storageProvider === StorageProvider.CLOUDFLARE_R2 &&
-      prefix === 'attachments' &&
-      Boolean(uploader) &&
-      content === attachment.contentId &&
-      file === attachment.id + extension &&
-      extra === undefined
-    );
-  }
-
   /**
    * Validate uploaded file before
    * sending anything to object storage.
@@ -339,8 +347,13 @@ export class AttachmentService {
       throw new BadRequestException(`Unsupported file type: ${file.mimetype}`);
     }
 
-    if (file.size > MAX_FILE_SIZE) {
-      throw new BadRequestException('File must be smaller than 100 MB.');
+    const maximum =
+      this.config?.get<number>('UPLOAD_MAX_BYTES', MAX_FILE_SIZE) ??
+      MAX_FILE_SIZE;
+    if (file.size > maximum) {
+      throw new BadRequestException(
+        `File exceeds the upload limit of ${maximum} bytes.`,
+      );
     }
 
     if (!Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
