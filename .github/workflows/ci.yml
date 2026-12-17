@@ -71,8 +71,8 @@ jobs:
 
   postgres-integration:
     name: PostgreSQL migrations and repository integration
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -100,9 +100,22 @@ jobs:
           --health-interval 15s
           --health-timeout 10s
           --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: [6379:6379]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      s3:
+        image: adobe/s3mock:5.1.0
+        ports: [9090:9090]
     env:
       DATABASE_URL: postgresql://information_os:integration_password@localhost:5432/information_os_test
       OPENSEARCH_NODE: http://localhost:9200
+      TEST_REDIS_URL: redis://localhost:6379
+      TEST_S3_ENDPOINT: http://127.0.0.1:9090
       NODE_ENV: test
     steps:
       - name: Checkout repository
@@ -123,7 +136,18 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install --yes postgresql-client
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client-common age ca-certificates curl
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/cortexa-pgdg.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
 
       - name: Apply checked-in migrations in order
         shell: bash
@@ -138,7 +162,50 @@ jobs:
         run: pnpm --filter api prisma:generate
 
       - name: Run repository integration tests
-        run: pnpm --filter api test:integration
+        run: |
+          curl --silent --show-error --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:9090/ >/dev/null
+          pnpm --filter api test:integration
+
+      - name: Exercise encrypted backup and isolated restore
+        env:
+          CORTEXA_RECOVERY_TEST: '1'
+          PGHOST: '127.0.0.1'
+          PGUSER: 'information_os'
+          PGPASSWORD: 'integration_password'
+        run: bash docker/operations/test-recovery.sh
+
+      - name: Verify two-user browser isolation against the real API
+        env:
+          WEB_BASE_URL: http://localhost:3000
+          API_BASE_URL: http://localhost:3001/v1
+          CORS_ORIGINS: http://localhost:3000
+          REDIS_URL: redis://localhost:6379
+          R2_ENDPOINT: http://127.0.0.1:9090
+          R2_ACCESS_KEY_ID: fixture
+          R2_SECRET_ACCESS_KEY: fixture-secret
+          R2_BUCKET_NAME: cortexa-browser-fixture
+          JWT_ACCESS_SECRET: cortexa-ci-test-access-secret-with-32-characters
+          JWT_REFRESH_SECRET: cortexa-ci-test-refresh-secret-with-32-characters
+          EMBEDDED_WORKERS: 'false'
+          REQUIRE_EMAIL_VERIFICATION: 'false'
+          CORTEXA_CREATE_FIXTURES: '1'
+          PLAYWRIGHT_MODULE_PATH: /tmp/cortexa-live-browser/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          pnpm --filter api build
+          npm install --prefix /tmp/cortexa-live-browser --no-save --package-lock=false playwright@1.56.1
+          /tmp/cortexa-live-browser/node_modules/.bin/playwright install --with-deps chromium
+          (cd apps/api && exec node dist/main.js) >/tmp/cortexa-live-api.log 2>&1 &
+          api_pid=$!
+          pnpm --filter web exec next dev --turbopack --hostname localhost >/tmp/cortexa-live-web.log 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry 25 --retry-all-errors --retry-delay 2 http://localhost:3001/health/ready >/dev/null; then
+            tail -35 /tmp/cortexa-live-api.log
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 25 --retry-all-errors --retry-delay 2 http://localhost:3000/login >/dev/null
+          node apps/web/e2e/authenticated-isolation.mjs
 
   browser-smoke:
     name: Web browser smoke journeys
@@ -188,6 +255,12 @@ jobs:
           PLAYWRIGHT_MODULE_PATH: /tmp/information-os-browser/node_modules/playwright/index.mjs
           WEB_BASE_URL: http://127.0.0.1:3000
         run: node apps/web/e2e/smoke.mjs
+
+      - name: Run the bounded public route load regression
+        env:
+          WEB_BASE_URL: http://127.0.0.1:3000
+          CORTEXA_P95_MILLISECONDS: '3000'
+        run: node apps/web/e2e/performance.mjs load
 
       - name: Upload web server logs on failure
         if: failure()

@@ -1,6 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+
+function bookmarkHref(value: unknown) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 import { Plus, Trash2, ArrowUp, ArrowDown, LoaderCircle } from "lucide-react";
 import {
   createContentBlock, deleteContentBlock, getContentBlocks,
@@ -144,6 +154,10 @@ export function BlockEditor({ contentId }: BlockEditorProps) {
               </div>
               <div className="min-w-0 flex-1">
                 <label className="mb-2 block text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">{block.type.toLowerCase().replace("_", " ")}</label>
+                {block.type === "BOOKMARK" && bookmarkHref(block.data.url) && (
+                  <a href={bookmarkHref(block.data.url) ?? undefined} target="_blank" rel="noopener noreferrer"
+                    className="mb-2 inline-block break-all text-xs underline">Open source link</a>
+                )}
                 {block.type === "DIVIDER" ? (
                   <div className="border-t border-[var(--border)] py-3" aria-label="Divider block" />
                 ) : (

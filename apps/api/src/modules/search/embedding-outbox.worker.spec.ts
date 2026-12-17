@@ -1,4 +1,5 @@
 import { EmbeddingOutboxStatus } from '@prisma/client';
+import { HttpException } from '@nestjs/common';
 
 import { LoggerService } from '../../common/logger/logger.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
@@ -18,12 +19,13 @@ interface UpdateEventArguments {
 describe('EmbeddingOutboxWorker', () => {
   const findChunk = jest.fn();
   const updateEvent = jest.fn();
+  const updateEvents = jest.fn();
   const executeRaw = jest.fn();
   const embedMock = jest.fn();
   const prisma = {
     documentChunk: { findFirst: findChunk },
-    embeddingOutboxEvent: { update: updateEvent },
-    $executeRawUnsafe: executeRaw,
+    embeddingOutboxEvent: { update: updateEvent, updateMany: updateEvents },
+    $executeRaw: executeRaw,
   };
   const provider: EmbeddingProvider = {
     providerName: 'test-provider',
@@ -65,7 +67,11 @@ describe('EmbeddingOutboxWorker', () => {
   });
 
   it('creates a tenant-scoped embedding and marks the event processed', async () => {
-    findChunk.mockResolvedValue({ id: 'chunk-1', text: 'A source paragraph.' });
+    findChunk.mockResolvedValue({
+      id: 'chunk-1',
+      text: 'A source paragraph.',
+      content: { workspaceId: 'team-a' },
+    });
     embedMock.mockResolvedValue([[0.1, 0.2, 0.3]]);
     executeRaw.mockResolvedValue(1);
     updateEvent.mockResolvedValue({});
@@ -80,12 +86,31 @@ describe('EmbeddingOutboxWorker', () => {
     expect(findChunk).toHaveBeenCalledWith({
       where: {
         id: 'chunk-1',
-        content: { userId: 'user-a', deletedAt: null },
+        attachment: { scanState: 'CLEAN' },
+        content: {
+          userId: 'user-a',
+          deletedAt: null,
+          workspace: {
+            OR: [
+              { organization: { deletionRequestedAt: null } },
+              { ownerUser: { deletedAt: null } },
+            ],
+          },
+        },
       },
-      select: { id: true, text: true },
+      select: {
+        id: true,
+        text: true,
+        content: { select: { workspaceId: true } },
+      },
+    });
+    expect(embedMock).toHaveBeenCalledWith(['A source paragraph.'], {
+      workspaceId: 'team-a',
     });
     expect(executeRaw).toHaveBeenCalledWith(
-      expect.stringContaining('ON CONFLICT ("chunkId", "provider", "model")'),
+      expect.arrayContaining([
+        expect.stringContaining('ON CONFLICT ("chunkId", "provider", "model")'),
+      ]),
       expect.any(String),
       'chunk-1',
       'user-a',
@@ -129,7 +154,11 @@ describe('EmbeddingOutboxWorker', () => {
   });
 
   it('moves repeatedly failing events to the dead-letter state', async () => {
-    findChunk.mockResolvedValue({ id: 'chunk-1', text: 'A source paragraph.' });
+    findChunk.mockResolvedValue({
+      id: 'chunk-1',
+      text: 'A source paragraph.',
+      content: { workspaceId: 'team-a' },
+    });
     embedMock.mockRejectedValue(new Error('provider unavailable'));
     updateEvent.mockResolvedValue({});
 
@@ -148,5 +177,33 @@ describe('EmbeddingOutboxWorker', () => {
         lastError: 'provider unavailable',
       },
     });
+  });
+
+  it('defers quota-limited indexing without consuming its retry budget', async () => {
+    findChunk.mockResolvedValue({
+      id: 'chunk-1',
+      text: 'A source paragraph.',
+      content: { workspaceId: 'team-a' },
+    });
+    embedMock.mockRejectedValue(new HttpException('Token limit', 429));
+    await processEvent({
+      id: 'event-4',
+      chunkId: 'chunk-1',
+      userId: 'user-a',
+      attempts: 12,
+    });
+    const [update] = (updateEvents.mock.calls[0] ?? []) as unknown[];
+    expect(update).toMatchObject({
+      where: {
+        id: 'event-4',
+        status: EmbeddingOutboxStatus.PROCESSING,
+        attempts: 12,
+      },
+      data: {
+        status: EmbeddingOutboxStatus.PENDING,
+        attempts: { decrement: 1 },
+      },
+    });
+    expect(updateEvent).not.toHaveBeenCalled();
   });
 });

@@ -18,8 +18,13 @@ import { ConfirmationDialog } from "@/components/content/confirmation-dialog";
 import { ContentEditDialog } from "@/components/content/content-edit-dialog";
 import { BlockEditor } from "@/components/content/block-editor";
 import { ContentTagManager } from "@/components/content/content-tag-manager";
+import { ContentLinks } from "@/components/content/content-links";
 import { DocumentExtractionPreview } from "@/components/content/document-extraction-preview";
+import { DocumentVisualPreview } from "@/components/content/document-visual-preview";
+import { AttachmentBatches } from "@/components/content/attachment-batches";
 import { DocumentSummary } from "@/components/content/document-summary";
+import { DocumentCategory } from "@/components/content/document-category";
+import { KnowledgeGraph } from "@/components/content/knowledge-graph";
 import { ContentHistoryPanel } from "@/components/content/content-history-panel";
 import { AppShell } from "@/components/layout/app-shell";
 import {
@@ -125,6 +130,7 @@ export default function ContentDetailPage() {
   const [deletingAttachmentId, setDeletingAttachmentId] = useState<string | null>(null);
   const [attachmentToDelete, setAttachmentToDelete] = useState<AttachmentItem | null>(null);
   const [attachmentReloadVersion, setAttachmentReloadVersion] = useState(0);
+  const [editorRevision, setEditorRevision] = useState(0);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 
@@ -349,14 +355,19 @@ export default function ContentDetailPage() {
             </div>
           </section>
 
-          <BlockEditor contentId={content.id} />
+          <BlockEditor key={editorRevision} contentId={content.id} />
           <ContentTagManager contentId={content.id} />
-          {attachments.some((attachment) => attachment.processingStatus === "COMPLETED") && (
-            <DocumentSummary key={contentId} contentId={contentId} />
+          <ContentLinks key={content.id} contentId={content.id} />
+          {attachments.length > 0 && (
+            <DocumentSummary key={`summary-${contentId}-${content.updatedAt}-${attachmentReloadVersion}`} contentId={contentId} />
           )}
+          {attachments.length > 0 && <KnowledgeGraph key={`graph-${contentId}-${attachmentReloadVersion}`} contentId={contentId} />}
           <ContentHistoryPanel
             contentId={content.id}
+            currentSnapshot={content}
             onRestored={() => {
+              setEditorRevision((current) => current + 1);
+              setAttachmentReloadVersion((current) => current + 1);
               void getContentById(content.id).then(setContent).catch((loadError) => {
                 console.error("Failed to reload restored content", loadError);
               });
@@ -388,6 +399,12 @@ export default function ContentDetailPage() {
               </div>
             </div>
 
+            <AttachmentBatches
+              key={contentId}
+              contentId={contentId}
+              onUploaded={() => setAttachmentReloadVersion((value) => value + 1)}
+            />
+
             {attachmentError && (
               <div role="alert" className="mt-4 flex items-center justify-between gap-4 rounded-[7px] border border-[var(--danger)]/20 bg-[var(--danger)]/5 px-3 py-2.5 text-[10px] text-[var(--danger)]">
                 <span>{attachmentError}</span>
@@ -408,17 +425,39 @@ export default function ContentDetailPage() {
             ) : (
               <div className="divide-y divide-[var(--border)]">
                 {attachments.map((attachment) => (
-                  <div key={attachment.id} className="flex min-h-[70px] items-center gap-3 py-3">
+                  <div key={attachment.id} id={`attachment-${attachment.id}`} className="flex min-h-[70px] items-center gap-3 py-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]">
                       <AttachmentIcon mimeType={attachment.mimeType} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[11px] font-medium text-[var(--text-primary)]">{attachment.originalFileName}</p>
                       <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">{formatFileSize(attachment.size)} · {attachment.mimeType}</p>
+                      {attachment.scanState === "CLEAN" && attachment.classification && (
+                        <DocumentCategory attachmentId={attachment.id} automatic={attachment.classification} override={attachment.classificationOverride} />
+                      )}
                       <p className="mt-1 text-[9px] text-[var(--text-muted)]" role="status">{attachment.processingStatus === 'COMPLETED' ? 'Text extracted' : attachment.processingStatus === 'FAILED' ? `Processing failed: ${attachment.processingError ?? 'Unknown error'}` : attachment.processingStatus === 'PROCESSING' ? 'Extracting text…' : 'Queued for extraction'}</p>
-                      <DocumentExtractionPreview attachmentId={attachment.id} processingStatus={attachment.processingStatus} />
+                      {attachment.scanState === "QUARANTINED" && (
+                        <p role="status" className="mt-1 text-xs text-[var(--danger)]">
+                          {attachment.quarantineCleanupAt
+                            ? "Quarantined. Storage cleanup scheduled."
+                            : "Quarantined. Download and extraction are blocked."}
+                        </p>
+                      )}
+                      {attachment.scanState === "PENDING" && attachment.processingStatus !== "FAILED" && <p role="status" className="mt-1 text-xs text-[var(--text-secondary)]">Waiting for malware scan clearance.</p>}
+                      {attachment.scanState === "CLEAN" && <DocumentExtractionPreview attachmentId={attachment.id} processingStatus={attachment.processingStatus} />}
+                      {attachment.scanState === "CLEAN" &&
+                        attachment.size <= 20 * 1024 * 1024 &&
+                        [
+                          "application/pdf",
+                          "image/jpeg",
+                          "image/png",
+                          "image/webp",
+                          "image/gif",
+                        ].includes(attachment.mimeType) && (
+                          <DocumentVisualPreview attachmentId={attachment.id} />
+                        )}
                       <div className="mt-2 flex flex-wrap gap-3 text-xs">
-                        {attachment.storageProvider === "CLOUDFLARE_R2" && (
+                        {attachment.storageProvider === "CLOUDFLARE_R2" && attachment.scanState === "CLEAN" && (
                           <button type="button" className="underline" onClick={() => {
                             setAttachmentError("");
                             void downloadAttachment(attachment).catch((failure: unknown) => {
@@ -426,7 +465,7 @@ export default function ContentDetailPage() {
                             });
                           }}>Download</button>
                         )}
-                        {attachment.processingStatus === "FAILED" && (
+                        {attachment.processingStatus === "FAILED" && attachment.scanState !== "QUARANTINED" && (
                           <button type="button" className="underline" onClick={() => {
                             setAttachmentError("");
                             void retryAttachment(attachment.id).then(() => {

@@ -24,6 +24,11 @@
     "outbox:replay": "node dist/modules/search-outbox/search-outbox-operations.js replay",
     "outbox:prune": "node dist/modules/search-outbox/search-outbox-operations.js prune",
     "document-processing:replay": "node dist/modules/document-processing/document-processing-operations.js replay",
+    "document-processing:inspect": "node dist/modules/document-processing/document-processing-operations.js inspect",
+    "retrieval:evaluate": "node dist/modules/search/retrieval-evaluation.cli.js",
+    "recovery:queue": "node dist/modules/search/recovery-queue.cli.js",
+    "integration:rotate": "node dist/modules/developer/integration-rotation.cli.js",
+    "outbox:retain": "node dist/modules/search-outbox/dead-letter-retention.cli.js",
     "document-processing:prune": "node dist/modules/document-processing/document-processing-operations.js prune",
     "embedding-outbox:replay": "node dist/modules/search/embedding-outbox-operations.js replay",
     "embedding-outbox:prune": "node dist/modules/search/embedding-outbox-operations.js prune"
@@ -62,7 +67,8 @@
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.1",
     "ulid": "^3.0.2",
-    "uuid": "^14.0.3"
+    "uuid": "^14.0.3",
+    "web-push": "3.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",

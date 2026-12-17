@@ -1,5 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
 import { StorageProvider } from '@prisma/client';
 
 import { AttachmentService } from './attachment.service';
@@ -24,6 +26,7 @@ describe('AttachmentService', () => {
     findByContentForUser: jest.fn(),
     findChunksForUser: jest.fn(),
     assertContentOwnership: jest.fn(),
+    reserveUploadCleanup: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
   };
@@ -35,6 +38,7 @@ describe('AttachmentService', () => {
   const cloudflareR2Service = {
     upload: jest.fn(),
     delete: jest.fn(),
+    download: jest.fn(),
   };
 
   const logger = {
@@ -50,6 +54,10 @@ describe('AttachmentService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AttachmentService,
+        {
+          provide: ConfigService,
+          useValue: new ConfigService({ UPLOAD_MAX_BYTES: 2048 }),
+        },
         {
           provide: AttachmentRepository,
           useValue: attachmentRepository,
@@ -70,6 +78,50 @@ describe('AttachmentService', () => {
     }).compile();
 
     service = module.get<AttachmentService>(AttachmentService);
+  });
+
+  it('enforces the configured upload limit before writing to object storage', async () => {
+    const file = {
+      originalname: 'oversized.txt',
+      mimetype: 'text/plain',
+      size: 2049,
+      buffer: Buffer.alloc(2049, 'a'),
+    } as Express.Multer.File;
+    await expect(
+      service.upload('user-1', file, { contentId: 'item-1' }),
+    ).rejects.toThrow('upload limit of 2048 bytes');
+    expect(cloudflareR2Service.upload).not.toHaveBeenCalled();
+  });
+
+  it('blocks quarantined bytes and releases only the exact clean object', async () => {
+    const attachment = {
+      id: 'attachment-1',
+      contentId: 'content-1',
+      extension: 'txt',
+      storageProvider: StorageProvider.CLOUDFLARE_R2,
+      path: 'attachments/user-1/content-1/attachment-1.txt',
+      scanState: 'QUARANTINED',
+    };
+    attachmentRepository.findByIdForUser.mockResolvedValue(attachment);
+    await expect(service.download('user-1', attachment.id)).rejects.toThrow(
+      ConflictException,
+    );
+    expect(cloudflareR2Service.download).not.toHaveBeenCalled();
+    const safe = Buffer.from('scan-approved document');
+    attachmentRepository.findByIdForUser.mockResolvedValue({
+      ...attachment,
+      scanState: 'CLEAN',
+      scanDigest: createHash('sha256').update(safe).digest('hex'),
+    });
+    cloudflareR2Service.download
+      .mockResolvedValueOnce(Buffer.from('different bytes'))
+      .mockResolvedValueOnce(safe);
+    await expect(service.download('user-1', attachment.id)).rejects.toThrow(
+      /no longer matches/,
+    );
+    await expect(service.download('user-1', attachment.id)).resolves.toEqual(
+      safe,
+    );
   });
 
   it('should be defined', () => {
@@ -159,6 +211,7 @@ describe('AttachmentService', () => {
         `attachments/${userId}/${contentId}/${attachmentId}.pdf`,
         file.buffer,
         file.mimetype,
+        expect.any(AbortSignal),
       );
 
       expect(attachmentRepository.createUploaded).toHaveBeenCalledWith(
@@ -172,6 +225,7 @@ describe('AttachmentService', () => {
           path: `attachments/${userId}/${contentId}/${attachmentId}.pdf`,
           mimeType: 'application/pdf',
           size: 1234,
+          cleanupReserved: true,
           metadata: {
             uploadedBy: userId,
           },
@@ -259,7 +313,7 @@ describe('AttachmentService', () => {
       expect(attachmentRepository.createUploaded).not.toHaveBeenCalled();
     });
 
-    it('should delete uploaded object when persistence fails', async () => {
+    it('reserves durable cleanup before upload and keeps it on persistence failure', async () => {
       const userId = 'user-1';
       const contentId = 'content-1';
       const attachmentId = 'attachment-1';
@@ -287,7 +341,19 @@ describe('AttachmentService', () => {
         } satisfies UploadAttachmentDto),
       ).rejects.toThrow(error);
 
-      expect(cloudflareR2Service.delete).toHaveBeenCalledWith(storageKey);
+      expect(attachmentRepository.reserveUploadCleanup).toHaveBeenCalledWith(
+        storageKey,
+        {
+          userId,
+          contentId,
+          size: file.size,
+          limit: { maxBytes: 5 * 1024 ** 3, jobsPerDay: 250 },
+        },
+      );
+      expect(
+        attachmentRepository.reserveUploadCleanup.mock.invocationCallOrder[0],
+      ).toBeLessThan(cloudflareR2Service.upload.mock.invocationCallOrder[0]);
+      expect(cloudflareR2Service.delete).not.toHaveBeenCalled();
     });
   });
 
@@ -341,7 +407,7 @@ describe('AttachmentService', () => {
   });
 
   describe('delete', () => {
-    it('should delete R2 object, database record, and search index', async () => {
+    it('delegates deletion without contacting R2 in the request', async () => {
       const userId = 'user-1';
       const attachmentId = 'attachment-1';
 
@@ -357,20 +423,11 @@ describe('AttachmentService', () => {
         ...attachment,
       };
 
-      attachmentRepository.findByIdForUser.mockResolvedValue(attachment);
-
-      cloudflareR2Service.delete.mockResolvedValue(undefined);
-
       attachmentRepository.delete.mockResolvedValue(deletedAttachment);
 
       const result = await service.delete(userId, attachmentId);
 
-      expect(attachmentRepository.findByIdForUser).toHaveBeenCalledWith(
-        userId,
-        attachmentId,
-      );
-
-      expect(cloudflareR2Service.delete).toHaveBeenCalledWith(attachment.path);
+      expect(cloudflareR2Service.delete).not.toHaveBeenCalled();
 
       expect(attachmentRepository.delete).toHaveBeenCalledWith(
         userId,

@@ -24,6 +24,9 @@ describe('ContentHistoryService authorization', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.$transaction.mockImplementation(
+      (callback: (tx: typeof prisma) => Promise<unknown>) => callback(prisma),
+    );
     service = new ContentHistoryService(
       prisma as unknown as PrismaService,
       contentRepository as unknown as ContentRepository,
@@ -67,6 +70,11 @@ describe('ContentHistoryService authorization', () => {
           contentId: 'content-a',
           authorId: 'user-a',
           deletedAt: null,
+          content: {
+            userId: 'user-a',
+            workspace: { ownerUserId: 'user-a', slug: 'personal' },
+            deletedAt: null,
+          },
         },
       }),
     );

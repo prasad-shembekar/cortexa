@@ -1,0 +1,10 @@
+{
+  "cluster_permissions": ["cluster:monitor/main"],
+  "index_permissions": [
+    {
+      "index_patterns": ["information-os"],
+      "allowed_actions": ["crud", "create_index", "indices:admin/exists", "indices:admin/refresh"]
+    }
+  ],
+  "tenant_permissions": []
+}

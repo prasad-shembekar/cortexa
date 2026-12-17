@@ -15,6 +15,9 @@ model User {
   bio          String?
 
   emailVerifiedAt DateTime?
+  notificationEmailEnabled Boolean @default(false)
+  requiresEmailVerification Boolean @default(false)
+  accountActions AccountAction[]
   lastLoginAt     DateTime?
 
   timezone String @default("Asia/Kolkata")
@@ -28,6 +31,7 @@ model User {
   folders       Folder[]
   contents      Content[]
   refreshTokens RefreshToken[]
+  authSessions  AuthSession[]
   tags          Tag[]
   personalWorkspaces Workspace[] @relation("PersonalWorkspaceOwner")
   organizationMemberships OrganizationMember[]
@@ -36,8 +40,43 @@ model User {
   contentVersions ContentVersion[]
   notifications Notification[]
   auditLogs AuditLog[]
+  workspaceActivity WorkspaceActivity[]
+  ingestionBatches AttachmentBatch[]
+  memoryPreferences AssistantMemoryPreference[]
+  researchRuns ResearchRun[]
+  createdWorkspaceApiKeys WorkspaceApiKey[]
+  createdWorkspaceIntegrations WorkspaceIntegration[]
 
   @@index([deletedAt])
+}
+
+model PersonalArchive {
+  id              String   @id
+  userId          String
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestedAt     DateTime @default(now())
+  availableAt     DateTime @default(now())
+  attempts        Int      @default(0)
+  lease           String?
+  failedAt        DateTime?
+  objectKey       String?
+  expiresAt       DateTime?
+  ticketHash      String?  @unique
+  ticketSessionId String?
+  ticketExpiresAt DateTime?
+
+  @@index([availableAt, userId])
+  @@index([userId])
+  @@unique([organizationId, userId])
+}
+
+model AccountErasure {
+  userId      String   @id
+  requestedAt DateTime @default(now())
+  availableAt DateTime @default(now())
+
+  @@index([availableAt, userId])
 }
 
 model Folder {
@@ -122,13 +161,23 @@ model Content {
   blocks ContentBlock[]
 
   attachments Attachment[]
+  attachmentBatches AttachmentBatch[]
+  documentSummary DocumentSummary?
+  knowledgeGraph DocumentGraph?
+  assistantMemories AssistantMemory[]
+  sourceIntegrations WorkspaceIntegration[]
 
   documentChunks DocumentChunk[]
 
   tags ContentTag[]
   comments ContentComment[]
   versions ContentVersion[]
+  notifications Notification[]
+  activity WorkspaceActivity[]
+  outgoingLinks ContentLink[] @relation("LinkSource")
+  incomingLinks ContentLink[] @relation("LinkTarget")
 
+  @@unique([id, workspaceId])
   @@index([userId])
   @@index([workspaceId])
   @@index([folderId])
@@ -197,11 +246,22 @@ model Attachment {
   metadata Json?
 
   processingStatus DocumentProcessingStatus @default(PENDING)
+  scanState AttachmentScanState @default(PENDING)
+  scanDigest String?
+  restoredDigest String?
   processingError String?
   processedAt DateTime?
+  classification DocumentClassification?
+  classificationOverride DocumentClassification?
+  tagSuggestionDigest String?
+  quarantinedAt DateTime?
+  quarantineCleanupAt DateTime?
 
   documentChunks DocumentChunk[]
   processingEvents DocumentProcessingOutboxEvent[]
+  visualPreview AttachmentVisualPreview?
+  batchItem AttachmentBatchItem?
+  tagSuggestions AttachmentTagSuggestion[]
 
   createdAt DateTime @default(now())
 
@@ -209,6 +269,256 @@ model Attachment {
 
   @@index([contentId])
   @@index([processingStatus])
+}
+
+model AttachmentTagSuggestion {
+  id           String @id @default(uuid())
+  attachmentId String
+  attachment   Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  sourceDigest String
+  name         String
+  reviewedAt   DateTime?
+
+  @@unique([attachmentId, name])
+}
+
+enum DocumentSummaryStyle {
+  OVERVIEW
+  BRIEF
+  ACTIONS
+}
+
+model DocumentSummary {
+  contentId   String @id
+  content     Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  answer      String?
+  style       DocumentSummaryStyle
+  fingerprint String
+  generatedAt DateTime @default(now())
+}
+
+enum ResearchRunStatus {
+  AWAITING_APPROVAL
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model ResearchRun {
+  id             String @id @default(uuid())
+  userId         String
+  workspaceId    String
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  question       String
+  focuses        String[]
+  status         ResearchRunStatus @default(AWAITING_APPROVAL)
+  availableAt    DateTime @default(now())
+  lease          String?
+  leaseExpiresAt DateTime?
+  deadlineAt     DateTime?
+  approvedAt     DateTime?
+  reservedMicroUsd Int @default(0)
+  attempts       Int @default(0)
+  traceParent    String?
+  result         Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  events         ResearchRunEvent[]
+
+  @@index([userId, workspaceId, createdAt])
+  @@index([workspaceId])
+  @@index([workspaceId, approvedAt])
+  @@index([status, availableAt])
+  @@index([status, leaseExpiresAt])
+}
+
+model ResearchRunEvent {
+  id        String @id @default(uuid())
+  runId     String
+  run       ResearchRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  stage     String
+  sequence  BigInt @default(autoincrement())
+  createdAt DateTime @default(now())
+
+  @@index([runId, sequence])
+}
+
+model AssistantMemoryPreference {
+  userId        String
+  workspaceId   String
+  enabled       Boolean @default(false)
+  retentionDays Int @default(30)
+  user          User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  memories      AssistantMemory[]
+
+  @@id([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model AssistantMemory {
+  id              String @id @default(uuid())
+  userId          String
+  workspaceId     String
+  sourceContentId String?
+  text            String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  expiresAt       DateTime
+  preference      AssistantMemoryPreference @relation(fields: [userId, workspaceId], references: [userId, workspaceId], onDelete: Cascade)
+  sourceContent   Content? @relation(fields: [sourceContentId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@index([userId, workspaceId, updatedAt])
+  @@index([expiresAt])
+  @@index([sourceContentId])
+}
+
+model DocumentGraph {
+  contentId   String @id
+  content     Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  fingerprint String
+  generatedAt DateTime
+  observations DocumentGraphObservation[]
+}
+
+model DocumentGraphObservation {
+  id           String @id @default(uuid())
+  contentId    String
+  graph        DocumentGraph @relation(fields: [contentId], references: [contentId], onDelete: Cascade)
+  chunkId      String
+  chunk        DocumentChunk @relation(fields: [chunkId, contentId], references: [id, contentId], onDelete: Cascade)
+  sourceDigest String
+  quote        String
+  subjectKey   String
+  subjectName  String
+  subjectKind  String
+  relation     String?
+  objectKey    String?
+  objectName   String?
+  objectKind   String?
+
+  @@index([contentId])
+  @@index([chunkId, contentId])
+}
+
+model AttachmentBatch {
+  id        String   @id @default(uuid())
+  userId    String
+  contentId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  items     AttachmentBatchItem[]
+
+  @@index([contentId, userId, createdAt])
+  @@index([userId])
+}
+
+model AttachmentBatchItem {
+  batchId      String
+  position     Int
+  name         String
+  size         Int
+  lease        String?
+  expiresAt    DateTime?
+  uploadedAt   DateTime?
+  failedAt     DateTime?
+  attachmentId String? @unique
+  batch        AttachmentBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  attachment   Attachment? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+
+  @@id([batchId, position])
+}
+
+model AttachmentVisualPreview {
+  attachmentId String @id
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  sourceDigest String
+  availableAt DateTime @default(now())
+  attempts Int @default(0)
+  completedAt DateTime?
+  thumbnail Bytes?
+  preview Bytes?
+}
+
+model ManagedObjectDeletion {
+  key         String   @id
+  createdAt   DateTime @default(now())
+  availableAt DateTime @default(now())
+  attempts    Int      @default(0)
+  quotaWorkspaceId String?
+  reservedBytes Int?
+
+  @@index([availableAt, key])
+  @@index([quotaWorkspaceId])
+}
+
+model WorkspaceDocumentUsage {
+  workspaceId String
+  day         DateTime @db.Date
+  jobs        Int
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, day])
+}
+
+enum AiUsageKind {
+  CHAT
+  EMBEDDING
+}
+
+enum WorkspaceApiScope {
+  CONTENT_READ
+  CONTENT_WRITE
+  SEARCH_READ
+}
+
+model WorkspaceApiKey {
+  id           String @id
+  workspaceId  String
+  createdById  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy    User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  label        String
+  digest       String
+  scopes       WorkspaceApiScope[]
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  lastUsedAt   DateTime?
+  requests     BigInt @default(0)
+  dailyUsage   WorkspaceApiKeyDailyUsage[]
+
+  @@index([workspaceId, createdAt])
+  @@index([createdById])
+}
+
+model WorkspaceApiKeyDailyUsage {
+  keyId    String
+  day      DateTime @db.Date
+  requests Int
+  key      WorkspaceApiKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+
+  @@id([keyId, day])
+}
+
+model AiUsageEvent {
+  id           String @id @default(uuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind         AiUsageKind
+  inputTokens  Int
+  outputTokens Int
+  costMicroUsd BigInt
+  estimated    Boolean @default(true)
+  createdAt    DateTime @default(now())
+  settledAt    DateTime?
+
+  @@index([workspaceId, createdAt])
+  @@index([createdAt])
 }
 
 model DocumentProcessingOutboxEvent {
@@ -228,6 +538,19 @@ model DocumentProcessingOutboxEvent {
   @@index([status, availableAt, createdAt])
   @@index([status, lockedAt])
   @@index([attachmentId, createdAt])
+}
+
+model OutboxDeadLetterResolution {
+  queue          String
+  eventId        String
+  actor          String
+  reason         String
+  attempts       Int
+  eventCreatedAt DateTime
+  resolvedAt     DateTime @default(now())
+
+  @@id([queue, eventId])
+  @@index([resolvedAt])
 }
 
 model DocumentProcessingOutboxReplayAudit {
@@ -257,8 +580,10 @@ model DocumentChunk {
   createdAt DateTime @default(now())
   embeddings ChunkEmbedding[]
   embeddingEvents EmbeddingOutboxEvent[]
+  graphObservations DocumentGraphObservation[]
 
   @@unique([attachmentId, chunkIndex])
+  @@unique([id, contentId])
   @@index([contentId, chunkIndex])
 }
 
@@ -299,10 +624,37 @@ model ContentTag {
   @@id([contentId, tagId])
 }
 
+enum AccountActionPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model AccountAction {
+  id          String @id
+  userId      String
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email       String
+  purpose     AccountActionPurpose
+  tokenHash   String @unique
+  issuedAt    DateTime @default(now())
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  attempts    Int @default(0)
+  availableAt DateTime?
+  sentAt      DateTime?
+  lastError   String?
+
+  @@unique([userId, purpose])
+  @@index([availableAt, expiresAt])
+}
+
 model RefreshToken {
   id String @id
 
   jti String @unique
+
+  sessionId String
+  session AuthSession @relation(fields: [sessionId, userId], references: [id, userId], onDelete: Cascade)
 
   userId String
 
@@ -327,6 +679,23 @@ model RefreshToken {
   @@index([userId])
 
   @@index([expiresAt])
+  @@index([sessionId])
+}
+
+model AuthSession {
+  id String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  refreshTokens RefreshToken[]
+  pushSubscriptions BrowserPushSubscription[]
+
+  @@unique([id, userId])
+  @@index([userId, revokedAt, expiresAt])
 }
 
 model SearchOutboxReplayAudit {
@@ -425,11 +794,28 @@ enum DocumentProcessingOutboxStatus {
   REPLAYED
 }
 
+enum DocumentClassification {
+  INVOICE
+  AGREEMENT
+  RESEARCH
+  MEETING_NOTES
+  DATASET
+  IMAGE
+  MEDIA
+  GENERAL
+}
+
 enum DocumentProcessingStatus {
   PENDING
   PROCESSING
   COMPLETED
   FAILED
+}
+
+enum AttachmentScanState {
+  PENDING
+  CLEAN
+  QUARANTINED
 }
 
 
@@ -507,14 +893,75 @@ enum OrganizationInvitationStatus {
 model Organization {
   id          String   @id
   name        String
+  description String   @default("")
   slug        String   @unique
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  deletionRequestedAt DateTime?
   members     OrganizationMember[]
   workspaces  Workspace[]
   invitations OrganizationInvitation[]
+  billingAccount BillingAccount?
+  archives PersonalArchive[]
 
   @@index([createdAt])
+}
+
+model BillingAccount {
+  organizationId     String @id
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId         String? @unique
+  subscriptionId     String? @unique
+  priceId            String?
+  subscriptionStatus String?
+  currentPeriodEnd   DateTime?
+  trialEnd           DateTime?
+  cancelAtPeriodEnd  Boolean @default(false)
+  checkoutAttempt    String?
+  checkoutPriceId    String?
+  checkoutSessionId  String?
+  checkoutExpiresAt  DateTime?
+  reconcileLease     String?
+  reconcileUntil     DateTime?
+  updatedAt          DateTime @updatedAt
+  invoices           BillingInvoice[]
+}
+
+model BillingInvoice {
+  id             String @id
+  organizationId String
+  account        BillingAccount @relation(fields: [organizationId], references: [organizationId], onDelete: Cascade)
+  number         String?
+  currency       String
+  amountDue      Int
+  amountPaid     Int
+  status         String
+  issuedAt       DateTime
+
+  @@index([organizationId, issuedAt])
+}
+
+model BillingWebhookEvent {
+  id          String @id
+  customerId  String
+  type        String
+  availableAt DateTime @default(now())
+  attempts    Int @default(0)
+  receivedAt  DateTime @default(now())
+  completedAt DateTime?
+  failedAt    DateTime?
+
+  @@index([availableAt])
+  @@index([customerId])
+}
+
+model OrganizationErasure {
+  organizationId String   @id
+  requestedById  String
+  requestedAt    DateTime @default(now())
+  availableAt    DateTime @default(now())
+
+  @@index([availableAt, organizationId])
 }
 
 model OrganizationMember {
@@ -538,6 +985,7 @@ model Workspace {
   ownerUserId    String?
   ownerUser      User?          @relation("PersonalWorkspaceOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
   name           String
+  description    String         @default("")
   slug           String
   isDefault      Boolean       @default(false)
   createdAt      DateTime      @default(now())
@@ -545,11 +993,159 @@ model Workspace {
   contents       Content[]
   folders        Folder[]
   tags           Tag[]
+  notifications  Notification[]
+  activity       WorkspaceActivity[]
+  documentUsage  WorkspaceDocumentUsage[]
+  aiUsageEvents AiUsageEvent[]
+  apiKeys WorkspaceApiKey[]
+  webhookEndpoints WebhookEndpoint[]
+  sourceIntegrations WorkspaceIntegration[]
+  memoryPreferences AssistantMemoryPreference[]
+  researchRuns ResearchRun[]
 
   @@unique([organizationId, slug])
   @@unique([ownerUserId, slug])
   @@index([organizationId, isDefault])
   @@index([ownerUserId, isDefault])
+}
+
+enum WorkspaceActivityKind {
+  CONTENT_LINKED
+  CONTENT_UNLINKED
+  CONTENT_CREATED
+  CONTENT_EDITED
+  CONTENT_MOVED
+  CONTENT_ARCHIVED
+  CONTENT_UNARCHIVED
+  CONTENT_TRASHED
+  CONTENT_RESTORED
+  COMMENT_ADDED
+  COMMENT_EDITED
+  COMMENT_REMOVED
+  ATTACHMENT_ADDED
+  ATTACHMENT_REMOVED
+}
+
+model ContentLink {
+  id          String @id
+  workspaceId String
+  sourceId    String
+  targetId    String
+  source      Content @relation("LinkSource", fields: [sourceId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  target      Content @relation("LinkTarget", fields: [targetId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([sourceId, targetId])
+  @@index([sourceId, workspaceId, createdAt, id])
+  @@index([targetId, workspaceId, createdAt, id])
+}
+
+model WorkspaceActivity {
+  id          String @id
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contentId   String
+  content     Content @relation(fields: [contentId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  actorId     String
+  actor       User @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  kind        WorkspaceActivityKind
+  createdAt   DateTime @default(now())
+  webhookDeliveries WebhookDelivery[]
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId, createdAt, id])
+  @@index([contentId, workspaceId])
+  @@index([actorId])
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  SENDING
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum WorkspaceIntegrationProvider {
+  GITHUB
+  NOTION
+}
+
+enum WorkspaceIntegrationStatus {
+  QUEUED
+  RUNNING
+  HEALTHY
+  DEGRADED
+  DISCONNECTED
+}
+
+model WorkspaceIntegration {
+  id               String @id @default(uuid())
+  workspaceId      String
+  createdById      String
+  contentId        String?
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy        User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  content          Content? @relation(fields: [contentId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  provider         WorkspaceIntegrationProvider
+  target           String
+  label            String
+  encryptedToken   String?
+  status           WorkspaceIntegrationStatus @default(QUEUED)
+  lease            String?
+  leaseExpiresAt   DateTime?
+  availableAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+  lastSyncAt       DateTime?
+  lastFailureAt    DateTime?
+  lastError        String?
+  revision         String?
+  successfulSyncs  Int @default(0)
+  failedSyncs      Int @default(0)
+  consecutiveFailures Int @default(0)
+
+  @@unique([workspaceId, provider, target])
+  @@index([contentId, workspaceId])
+  @@index([createdById])
+  @@index([status, availableAt])
+}
+
+model WebhookEndpoint {
+  id              String @id @default(uuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  label           String
+  host            String
+  encryptedConfig String?
+  eventKinds      WorkspaceActivityKind[]
+  createdAt       DateTime @default(now())
+  revokedAt       DateTime?
+  lastDeliveredAt DateTime?
+  lastFailureAt   DateTime?
+  deliveries      WebhookDelivery[]
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId])
+}
+
+model WebhookDelivery {
+  id          String @id @default(uuid())
+  endpointId  String
+  workspaceId String
+  eventId     String
+  endpoint    WebhookEndpoint @relation(fields: [endpointId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  event       WorkspaceActivity @relation(fields: [eventId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  status      WebhookDeliveryStatus @default(PENDING)
+  attempts    Int @default(0)
+  statusCode  Int?
+  availableAt DateTime @default(now())
+  lockedAt    DateTime?
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+
+  @@unique([endpointId, eventId])
+  @@index([eventId, workspaceId])
+  @@index([status, availableAt])
 }
 
 model OrganizationInvitation {
@@ -568,8 +1164,22 @@ model OrganizationInvitation {
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
 
+  mailStatus      InvitationMailStatus @default(MANUAL)
+  mailAttempts    Int @default(0)
+  mailAvailableAt DateTime?
+  mailError       String?
+
   @@index([organizationId, email, status])
   @@index([expiresAt, status])
+  @@index([mailStatus, mailAvailableAt])
+}
+
+enum InvitationMailStatus {
+  MANUAL
+  QUEUED
+  SENDING
+  SENT
+  FAILED
 }
 
 
@@ -602,9 +1212,26 @@ model ContentVersion {
   createdById   String
   createdBy     User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
   createdAt     DateTime @default(now())
+  files         ContentVersionFile[]
 
   @@unique([contentId, versionNumber])
   @@index([contentId, createdAt])
+}
+
+model ContentVersionFile {
+  versionId    String
+  version      ContentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  attachmentId String
+  storageKey   String
+  fileName     String
+  extension    String
+  mimeType     String
+  size         Int
+  digest       String
+  quarantinedAt DateTime?
+
+  @@id([versionId, attachmentId])
+  @@index([storageKey])
 }
 
 model Notification {
@@ -616,10 +1243,50 @@ model Notification {
   body       String?
   resourceType String?
   resourceId String?
+  workspaceId String?
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contentId String?
+  content Content? @relation(fields: [contentId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  dedupeKey String? @unique
+  emailAvailableAt DateTime?
+  emailSentAt DateTime?
+  emailAttempts Int @default(0)
+  emailLastError String?
   readAt     DateTime?
   createdAt  DateTime @default(now())
+  pushDeliveries BrowserPushDelivery[]
 
   @@index([userId, readAt, createdAt])
+  @@index([workspaceId, contentId])
+  @@index([emailAvailableAt])
+}
+
+model BrowserPushSubscription {
+  id        String   @id
+  userId    String
+  sessionId String
+  session   AuthSession @relation(fields: [sessionId, userId], references: [id, userId], onDelete: Cascade)
+  endpoint  String
+  publicKey String
+  auth      String
+  deliveries BrowserPushDelivery[]
+
+  @@unique([sessionId, endpoint])
+  @@index([userId])
+}
+
+model BrowserPushDelivery {
+  notificationId String
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  subscriptionId String
+  subscription BrowserPushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  availableAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  attempts Int @default(0)
+
+  @@id([notificationId, subscriptionId])
+  @@index([availableAt, notificationId, subscriptionId])
+  @@index([subscriptionId])
 }
 
 model AuditLog {

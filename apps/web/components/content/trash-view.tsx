@@ -2,6 +2,7 @@
 
 import { FileText, Folder, RotateCcw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { BulkContentBar, toggleBulkSelection } from "./bulk-content-bar";
 
 import {
   getTrashContent,
@@ -40,6 +41,9 @@ export function TrashView() {
   const [totalContent, setTotalContent] = useState(0);
   const [totalFolders, setTotalFolders] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const contentIds = entries.filter(({ kind }) => kind === "content").map(({ item }) => item.id);
+  const selected = contentIds.filter((id) => selectedIds.includes(id));
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -59,6 +63,7 @@ export function TrashView() {
         return rightDate - leftDate;
       });
       setEntries(nextEntries);
+      setSelectedIds([]);
       setTotalContent(contentResponse.meta.total);
       setTotalFolders(folderResponse.meta.total);
       setTotal(contentResponse.meta.total + folderResponse.meta.total);
@@ -154,6 +159,10 @@ export function TrashView() {
           </div>
         </div>
 
+        {!isLoading && contentIds.length > 0 && (
+          <BulkContentBar ids={contentIds} selected={selected} actions={["RESTORE"]} onSelect={setSelectedIds}
+            onChanged={() => { setPage(1); setReloadVersion((version) => version + 1); }} />
+        )}
         {isLoading ? (
           <div className="divide-y divide-[var(--border)]" aria-label="Loading trash">
             {[0, 1, 2].map((key) => (
@@ -185,6 +194,10 @@ export function TrashView() {
               const Icon = entry.kind === "content" ? FileText : Folder;
               return (
                 <div key={key} className="flex min-h-[76px] items-center gap-3 py-3 sm:gap-4">
+                  {entry.kind === "content" && (
+                    <input type="checkbox" aria-label={`Select ${title}`} checked={selected.includes(entry.item.id)}
+                      onChange={() => setSelectedIds((current) => toggleBulkSelection(current, entry.item.id))} />
+                  )}
                   <span className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)]">
                     <Icon size={15} strokeWidth={1.6} className="text-[var(--text-secondary)]" />
                   </span>

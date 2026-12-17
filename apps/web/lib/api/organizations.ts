@@ -2,10 +2,40 @@ import { apiRequest } from "@/lib/api/client";
 
 export type OrganizationRole = "OWNER" | "ADMIN" | "MEMBER";
 
+export async function transferOrganizationOwnership(organizationId: string, memberId: string, currentPassword: string) {
+  return apiRequest(`/organizations/${encodeURIComponent(organizationId)}/ownership/${encodeURIComponent(memberId)}`, {
+    method: "POST",
+    body: JSON.stringify({ currentPassword }),
+    requiresAuth: true,
+  });
+}
+
+export function requestOrganizationDeletion(organizationId: string, name: string, currentPassword: string) {
+  return apiRequest(`/organizations/${encodeURIComponent(organizationId)}/deletion`, {
+    method: "POST",
+    body: JSON.stringify({ name, currentPassword }),
+    requiresAuth: true,
+  });
+}
+
+export function saveOrganizationSettings(
+  organizationId: string,
+  settings: { name: string; description: string; makeDefault?: boolean },
+  workspaceId?: string,
+) {
+  const organization = encodeURIComponent(organizationId);
+  const target = workspaceId ? `/workspaces/${encodeURIComponent(workspaceId)}` : "";
+  return apiRequest(`/organizations/${organization}${target}/settings`, {
+    method: "PATCH", body: JSON.stringify(settings), requiresAuth: true,
+  });
+}
+export type InvitationMailStatus = "MANUAL" | "QUEUED" | "SENDING" | "SENT" | "FAILED";
+
 export interface OrganizationWorkspace {
   id: string;
   organizationId: string;
   name: string;
+  description: string;
   slug: string;
   isDefault: boolean;
 }
@@ -25,6 +55,7 @@ export interface OrganizationMember {
 export interface Organization {
   id: string;
   name: string;
+  description: string;
   slug: string;
   members: Array<{ role: OrganizationRole }>;
   workspaces: OrganizationWorkspace[];
@@ -76,6 +107,7 @@ export function inviteOrganizationMember(
   role: OrganizationRole;
   expiresAt: string;
   invitationToken: string;
+  mailStatus: InvitationMailStatus;
 }>> {
   return apiRequest(
     `/organizations/${encodeURIComponent(organizationId)}/invitations`,
@@ -103,6 +135,7 @@ export interface OrganizationInvitation {
   role: OrganizationRole;
   expiresAt: string;
   createdAt: string;
+  mailStatus: InvitationMailStatus;
 }
 
 export function getOrganizationInvitations(

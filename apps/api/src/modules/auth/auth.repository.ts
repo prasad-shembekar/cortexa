@@ -1,8 +1,30 @@
 import { Injectable } from '@nestjs/common';
-import { RefreshToken, User } from '@prisma/client';
+import { Prisma, RefreshToken, User } from '@prisma/client';
 
 import { BaseRepository } from '../../common/database/base.repository';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import type { UpdateAccountProfileDto } from './dto/account-profile.dto';
+
+const accountProfile = {
+  id: true,
+  email: true,
+  displayName: true,
+  emailVerifiedAt: true,
+  notificationEmailEnabled: true,
+  bio: true,
+  locale: true,
+  timezone: true,
+  theme: true,
+} satisfies Prisma.UserSelect;
+
+interface StoredRefreshToken {
+  id: string;
+  jti: string;
+  userId: string;
+  sessionId: string;
+  tokenHash: string;
+  expiresAt: Date;
+}
 
 @Injectable()
 export class AuthRepository extends BaseRepository {
@@ -28,14 +50,76 @@ export class AuthRepository extends BaseRepository {
     return this.throwIfNotFound(user, `User '${id}' not found`);
   }
 
-  async createUser(data: {
-    id: string;
-    email: string;
-    displayName: string;
-    passwordHash: string;
-  }): Promise<User> {
+  async getProfile(id: string) {
+    return this.throwIfNotFound(
+      await this.prisma.user.findFirst({
+        where: { id, deletedAt: null },
+        select: accountProfile,
+      }),
+      'Account not found',
+    );
+  }
+
+  updateProfile(id: string, data: UpdateAccountProfileDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const profile = await tx.user.update({
+        where: { id, deletedAt: null },
+        data,
+        select: accountProfile,
+      });
+      if (data.notificationEmailEnabled === false) {
+        await tx.notification.updateMany({
+          where: {
+            userId: id,
+            emailAvailableAt: { not: null },
+            emailSentAt: null,
+          },
+          data: { emailAvailableAt: null, emailLastError: 'OPTED_OUT' },
+        });
+      }
+      return profile;
+    });
+  }
+
+  async changePassword(id: string, previousHash: string, passwordHash: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const changed = await tx.user.updateMany({
+        where: { id, deletedAt: null, passwordHash: previousHash },
+        data: { passwordHash },
+      });
+      if (changed.count !== 1) return false;
+      const now = new Date();
+      await tx.authSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      await tx.accountAction.updateMany({
+        where: { userId: id, purpose: 'RESET_PASSWORD', consumedAt: null },
+        data: { consumedAt: now, availableAt: null },
+      });
+      return true;
+    });
+  }
+
+  async createUser(
+    data: {
+      id: string;
+      email: string;
+      displayName: string;
+      passwordHash: string;
+    },
+    verification?: Prisma.AccountActionCreateWithoutUserInput,
+  ): Promise<User> {
     return this.prisma.$transaction(async (transaction) => {
-      const user = await transaction.user.create({ data });
+      const user = await transaction.user.create({
+        data: verification
+          ? {
+              ...data,
+              requiresEmailVerification: true,
+              accountActions: { create: verification },
+            }
+          : data,
+      });
       await transaction.workspace.create({
         data: {
           id: `personal-${data.id}`,
@@ -49,54 +133,81 @@ export class AuthRepository extends BaseRepository {
     });
   }
 
-  async createRefreshToken(data: {
-    id: string;
-    jti: string;
-    userId: string;
-    tokenHash: string;
-    expiresAt: Date;
-    device?: string;
-    ipAddress?: string;
-  }): Promise<RefreshToken> {
-    return this.prisma.refreshToken.create({
-      data,
+  async createRefreshToken(
+    data: StoredRefreshToken,
+    userAgent?: string,
+    passwordHash?: string,
+  ) {
+    return this.prisma.$transaction(async (transaction) => {
+      if (passwordHash !== undefined) {
+        const updated = await transaction.user.updateMany({
+          where: { id: data.userId, passwordHash, deletedAt: null },
+          data: { lastLoginAt: new Date() },
+        });
+        if (updated.count !== 1) return null;
+      }
+      await transaction.authSession.create({
+        data: {
+          id: data.sessionId,
+          userId: data.userId,
+          expiresAt: data.expiresAt,
+          userAgent,
+        },
+      });
+      return transaction.refreshToken.create({ data });
     });
   }
 
-  /**
-   * Returns all active refresh tokens for a user.
-   * Since refresh tokens are bcrypt-hashed, we cannot
-   * query by tokenHash directly.
-   */
-  async findActiveRefreshTokensByUser(userId: string): Promise<RefreshToken[]> {
-    return this.prisma.refreshToken.findMany({
-      where: {
-        userId,
-        revokedAt: null,
-        expiresAt: {
-          gt: new Date(),
-        },
+  listSessions(userId: string) {
+    return this.prisma.authSession.findMany({
+      where: this.activeSessionFilter(userId),
+      select: {
+        id: true,
+        userAgent: true,
+        createdAt: true,
+        expiresAt: true,
+        lastSeenAt: true,
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      orderBy: { lastSeenAt: 'desc' },
     });
+  }
+
+  async isActiveSession(userId: string, id: string): Promise<boolean> {
+    return !!(await this.prisma.authSession.findFirst({
+      where: {
+        ...this.activeSessionFilter(userId),
+        id,
+        user: { deletedAt: null },
+      },
+      select: { id: true },
+    }));
+  }
+
+  private activeSessionFilter(userId: string) {
+    return { userId, revokedAt: null, expiresAt: { gt: new Date() } };
   }
 
   async rotateRefreshToken(
     currentTokenId: string,
-    replacement: {
-      id: string;
-      jti: string;
-      userId: string;
-      tokenHash: string;
-      expiresAt: Date;
-    },
+    replacement: StoredRefreshToken,
   ): Promise<boolean> {
     return this.prisma.$transaction(async (transaction) => {
+      // The family row serializes rotation against session revocation.
+      const active = await transaction.authSession.updateMany({
+        where: {
+          ...this.activeSessionFilter(replacement.userId),
+          id: replacement.sessionId,
+          user: { deletedAt: null },
+        },
+        data: { lastSeenAt: new Date() },
+      });
+      if (active.count !== 1) return false;
+
       const consumed = await transaction.refreshToken.updateMany({
         where: {
           id: currentTokenId,
+          sessionId: replacement.sessionId,
+          userId: replacement.userId,
           revokedAt: null,
           expiresAt: {
             gt: new Date(),
@@ -119,26 +230,10 @@ export class AuthRepository extends BaseRepository {
     });
   }
 
-  async revokeRefreshToken(id: string): Promise<RefreshToken> {
-    return this.prisma.refreshToken.update({
-      where: {
-        id,
-      },
-      data: {
-        revokedAt: new Date(),
-      },
-    });
-  }
-
-  async revokeAllUserRefreshTokens(userId: string): Promise<{ count: number }> {
-    return this.prisma.refreshToken.updateMany({
-      where: {
-        userId,
-        revokedAt: null,
-      },
-      data: {
-        revokedAt: new Date(),
-      },
+  revokeSessions(userId: string, id?: string) {
+    return this.prisma.authSession.updateMany({
+      where: { userId, id, revokedAt: null },
+      data: { revokedAt: new Date() },
     });
   }
 

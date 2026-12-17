@@ -6,8 +6,10 @@ import { SearchRepository } from './search.repository';
 import { SearchService } from './search.service';
 import { EMBEDDING_PROVIDER } from './embedding-provider.interface';
 import { OpenAICompatibleEmbeddingProvider } from './openai-compatible-embedding.provider';
+import { BillingModule } from '../billing/billing.module';
 
 @Module({
+  imports: [BillingModule],
   controllers: [SearchController],
   providers: [
     SearchIndexService,

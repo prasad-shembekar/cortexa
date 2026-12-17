@@ -138,6 +138,25 @@ export class AttachmentController {
     return this.attachmentService.retryProcessing(user.sub, id);
   }
 
+  @Get(':id/visual/:variant')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async visual(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Param('variant') variant: string,
+  ) {
+    return new StreamableFile(
+      await this.attachmentService.visual(user.sub, id, variant),
+      { type: 'image/webp' },
+    );
+  }
+
+  @Get('quota')
+  quota(@CurrentUser() user: JwtPayload) {
+    return this.attachmentService.quotaUsage(user.sub);
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Retrieve attachment by id',

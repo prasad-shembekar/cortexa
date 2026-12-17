@@ -96,7 +96,9 @@ describe('SearchRepository tenant isolation and hybrid ranking', () => {
     ]);
 
     const result = await repository.search('user-a', 'launch planning', 1, 10);
-    expect(embedMock).toHaveBeenCalledWith(['launch planning']);
+    expect(embedMock).toHaveBeenCalledWith(['launch planning'], {
+      userId: 'user-a',
+    });
     expect(prisma.$queryRawUnsafe).toHaveBeenCalled();
     expect(result.data[0]?.snippet).toContain('launch timeline');
   });

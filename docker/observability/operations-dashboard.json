@@ -1,0 +1,36 @@
+{
+  "uid": "cortexa-operations",
+  "title": "Cortexa operations",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "API p95 duration",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "datasource": { "type": "prometheus", "uid": "cortexa-prometheus" },
+      "targets": [{ "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))" }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "API request rate",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "cortexa-prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum by (status) (rate(http_requests_total_count[5m]))", "legendFormat": "{{status}}" }]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Age of oldest eligible job",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "datasource": { "type": "prometheus", "uid": "cortexa-prometheus" },
+      "targets": [{ "refId": "A", "expr": "cortexa_queue_oldest_ready_seconds", "legendFormat": "{{queue}}" }]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "AI cost over the last 24 hours",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" }, "overrides": [] },
+      "datasource": { "type": "prometheus", "uid": "cortexa-prometheus" },
+      "targets": [{ "refId": "A", "expr": "cortexa_ai_cost_24h_micro_usd / 1000000", "legendFormat": "Estimated {{estimated}}" }]
+    }
+  ]
+}

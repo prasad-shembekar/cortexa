@@ -22,6 +22,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  applyProfile: (profile: Omit<AuthUser, "sub">) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -56,6 +57,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void loadUser();
   }, [pathname]);
 
+  useEffect(() => {
+    if (!user?.theme) return;
+    const root = document.documentElement;
+    const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      root.dataset.theme = user.theme === "dark" || (user.theme === "system" && system.matches) ? "dark" : "light";
+    };
+    applyTheme();
+    system.addEventListener("change", applyTheme);
+    return () => {
+      system.removeEventListener("change", applyTheme);
+      delete root.dataset.theme;
+    };
+  }, [user?.theme]);
+
   async function logout() {
     try {
       await logoutRequest();
@@ -74,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: Boolean(user),
         logout,
         refreshUser: loadUser,
+        applyProfile: (profile) => setUser((current) => current ? { ...current, ...profile, sub: current.sub } : null),
       }}
     >
       {children}

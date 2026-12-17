@@ -39,6 +39,35 @@ jobs:
         with:
           upload: false
           output: ${{ runner.temp }}/codeql-results
+      - name: Summarize CodeQL findings for review
+        env:
+          CODEQL_RESULTS: ${{ runner.temp }}/codeql-results
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync } from 'node:fs';
+          import { join } from 'node:path';
+          const reports = readdirSync(process.env.CODEQL_RESULTS).filter(name => name.endsWith('.sarif'));
+          if (!reports.length) throw new Error('CodeQL did not produce a report');
+          let count = 0;
+          for (const filename of reports) {
+            const { runs } = JSON.parse(readFileSync(join(process.env.CODEQL_RESULTS, filename), 'utf8'));
+            for (const run of runs) {
+              for (const result of run.results ?? []) {
+                count++;
+                const rule = run.tool.driver.rules?.find(rule => rule.id === result.ruleId);
+                const location = result.locations?.[0]?.physicalLocation;
+                console.log(JSON.stringify({
+                  rule: result.ruleId,
+                  securitySeverity: rule?.properties?.['security-severity'] ?? null,
+                  level: result.level ?? rule?.defaultConfiguration?.level ?? null,
+                  path: location?.artifactLocation?.uri,
+                  line: location?.region?.startLine,
+                }));
+              }
+            }
+          }
+          console.log(`CodeQL reported ${count} findings for review.`);
+          JS
       - name: Retain CodeQL SARIF for review
         if: always()
         uses: actions/upload-artifact@v7

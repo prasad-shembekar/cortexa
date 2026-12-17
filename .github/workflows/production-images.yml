@@ -1,0 +1,55 @@
+name: Production images
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rollout:
+    name: Test release orchestration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          bash -n docker/rollout-release.sh
+          bash -n docker/send-release.sh
+          bash -n docker/operations/backup.sh
+          bash -n docker/operations/restore.sh
+          bash -n docker/operations/load-runtime-secrets.sh
+          bash -n docker/operations/maintain-outboxes.sh
+          bash docker/test-rollout.sh
+
+  build:
+    name: Build and verify ${{ matrix.target }} image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [api, worker, web, migrate]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build target
+        env:
+          TARGET: ${{ matrix.target }}
+        run: docker build --file docker/Dockerfile --target "$TARGET" --tag "cortexa:$TARGET" .
+      - name: Verify running user and entrypoint files
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          docker run --rm --entrypoint node "cortexa:$TARGET" -e 'if (process.getuid() === 0) process.exit(1)'
+          case "$TARGET" in
+            api) docker run --rm --entrypoint node cortexa:api --check dist/main.js ;;
+            worker) docker run --rm --entrypoint node cortexa:worker --check dist/worker.js ;;
+            migrate) docker run --rm cortexa:migrate pnpm --filter api exec prisma validate --schema prisma/schema.prisma ;;
+            web)
+              docker run --detach --name cortexa-web --publish 127.0.0.1:3000:3000 cortexa:web
+              trap 'docker logs cortexa-web; docker rm -f cortexa-web' EXIT
+              curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:3000/login >/dev/null
+              ;;
+          esac

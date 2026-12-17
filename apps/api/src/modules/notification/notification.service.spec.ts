@@ -11,6 +11,18 @@ describe('NotificationService tenant scoping', () => {
   };
 
   let service: NotificationService;
+  const scope = {
+    userId: 'user-a',
+    OR: [
+      { workspaceId: null },
+      {
+        workspace: {
+          organization: { members: { some: { userId: 'user-a' } } },
+        },
+        content: { deletedAt: null },
+      },
+    ],
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -28,10 +40,10 @@ describe('NotificationService tenant scoping', () => {
     });
 
     expect(prisma.notification.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: 'user-a', readAt: null } }),
+      expect.objectContaining({ where: { ...scope, readAt: null } }),
     );
     expect(prisma.notification.count).toHaveBeenCalledWith({
-      where: { userId: 'user-a', readAt: null },
+      where: { ...scope, readAt: null },
     });
   });
 
@@ -44,7 +56,7 @@ describe('NotificationService tenant scoping', () => {
       expect.objectContaining({
         where: {
           id: 'notification-b',
-          userId: 'user-a',
+          ...scope,
           readAt: null,
         },
       }),

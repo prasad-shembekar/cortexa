@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   Inject,
+  HttpException,
   Injectable,
   OnModuleDestroy,
   OnModuleInit,
@@ -83,13 +84,21 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private claimBatch(): Promise<ClaimedEmbeddingEvent[]> {
-    return this.prisma.$transaction((transaction) =>
-      transaction.$queryRawUnsafe<ClaimedEmbeddingEvent[]>(
-        'WITH candidates AS (SELECT candidate."id" FROM "EmbeddingOutboxEvent" AS candidate WHERE ((candidate."status" = \'PENDING\' AND candidate."availableAt" <= NOW()) OR (candidate."status" = \'PROCESSING\' AND candidate."lockedAt" < NOW() - ($1 * INTERVAL \'1 minute\'))) ORDER BY candidate."createdAt" ASC, candidate."id" ASC FOR UPDATE OF candidate SKIP LOCKED LIMIT $2) UPDATE "EmbeddingOutboxEvent" AS event SET "status" = \'PROCESSING\', "lockedAt" = NOW(), "attempts" = event."attempts" + 1, "updatedAt" = NOW() FROM candidates WHERE event."id" = candidates."id" RETURNING event."id", event."chunkId", event."userId", event."attempts"',
-        LOCK_TIMEOUT_MINUTES,
-        BATCH_SIZE,
-      ),
-    );
+    return this.prisma.$queryRaw<ClaimedEmbeddingEvent[]>`
+      WITH candidates AS (
+        SELECT candidate."id" FROM "EmbeddingOutboxEvent" AS candidate
+        WHERE candidate."provider" = ${this.embeddingProvider.providerName}
+          AND candidate."model" = ${this.embeddingProvider.model}
+          AND ((candidate."status" = 'PENDING' AND candidate."availableAt" <= NOW())
+            OR (candidate."status" = 'PROCESSING' AND candidate."lockedAt" < NOW() - (${LOCK_TIMEOUT_MINUTES} * INTERVAL '1 minute')))
+        ORDER BY candidate."createdAt", candidate."id" LIMIT ${BATCH_SIZE}
+        FOR UPDATE OF candidate SKIP LOCKED
+      )
+      UPDATE "EmbeddingOutboxEvent" AS event SET "status" = 'PROCESSING',
+        "lockedAt" = NOW(), "attempts" = event."attempts" + 1, "updatedAt" = NOW()
+      FROM candidates WHERE event."id" = candidates."id"
+      RETURNING event."id", event."chunkId", event."userId", event."attempts"
+    `;
   }
 
   private async processEvent(event: ClaimedEmbeddingEvent): Promise<void> {
@@ -97,9 +106,23 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
       const chunk = await this.prisma.documentChunk.findFirst({
         where: {
           id: event.chunkId,
-          content: { userId: event.userId, deletedAt: null },
+          attachment: { scanState: 'CLEAN' },
+          content: {
+            userId: event.userId,
+            deletedAt: null,
+            workspace: {
+              OR: [
+                { organization: { deletionRequestedAt: null } },
+                { ownerUser: { deletedAt: null } },
+              ],
+            },
+          },
         },
-        select: { id: true, text: true },
+        select: {
+          id: true,
+          text: true,
+          content: { select: { workspaceId: true } },
+        },
       });
 
       if (!chunk) {
@@ -115,22 +138,22 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      const [vector] = await this.embeddingProvider.embed([chunk.text]);
+      const [vector] = await this.embeddingProvider.embed([chunk.text], {
+        workspaceId: chunk.content.workspaceId,
+      });
       if (!vector || vector.length !== this.embeddingProvider.dimensions) {
         throw new Error('Embedding provider returned an incompatible vector.');
       }
 
       const vectorLiteral = '[' + vector.join(',') + ']';
-      await this.prisma.$executeRawUnsafe(
-        'INSERT INTO "ChunkEmbedding" ("id", "chunkId", "userId", "provider", "model", "dimensions", "embedding", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, $7::vector, NOW(), NOW()) ON CONFLICT ("chunkId", "provider", "model") DO UPDATE SET "userId" = EXCLUDED."userId", "dimensions" = EXCLUDED."dimensions", "embedding" = EXCLUDED."embedding", "updatedAt" = NOW()',
-        randomUUID(),
-        chunk.id,
-        event.userId,
-        this.embeddingProvider.providerName,
-        this.embeddingProvider.model,
-        this.embeddingProvider.dimensions,
-        vectorLiteral,
-      );
+      await this.prisma.$executeRaw`
+        INSERT INTO "ChunkEmbedding" ("id", "chunkId", "userId", "provider", "model", "dimensions", "embedding", "createdAt", "updatedAt")
+        VALUES (${randomUUID()}, ${chunk.id}, ${event.userId}, ${this.embeddingProvider.providerName}, ${this.embeddingProvider.model},
+          ${this.embeddingProvider.dimensions}, ${vectorLiteral}::vector, NOW(), NOW())
+        ON CONFLICT ("chunkId", "provider", "model") DO UPDATE SET
+          "userId" = EXCLUDED."userId", "dimensions" = EXCLUDED."dimensions",
+          "embedding" = EXCLUDED."embedding", "updatedAt" = NOW()
+      `;
 
       await this.prisma.embeddingOutboxEvent.update({
         where: { id: event.id },
@@ -142,6 +165,31 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
         },
       });
     } catch (error) {
+      if (error instanceof HttpException && error.getStatus() === 429) {
+        const now = new Date();
+        const nextDay = new Date(
+          Date.UTC(
+            now.getUTCFullYear(),
+            now.getUTCMonth(),
+            now.getUTCDate() + 1,
+          ),
+        );
+        await this.prisma.embeddingOutboxEvent.updateMany({
+          where: {
+            id: event.id,
+            status: EmbeddingOutboxStatus.PROCESSING,
+            attempts: event.attempts,
+          },
+          data: {
+            status: EmbeddingOutboxStatus.PENDING,
+            attempts: { decrement: 1 },
+            availableAt: nextDay,
+            lockedAt: null,
+            lastError: 'Workspace AI budget reached',
+          },
+        });
+        return;
+      }
       const message =
         error instanceof Error ? error.message : 'Unknown embedding error';
       const terminal = event.attempts >= MAX_ATTEMPTS;

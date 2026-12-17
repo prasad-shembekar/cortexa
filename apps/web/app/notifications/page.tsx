@@ -2,6 +2,7 @@
 
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { AppShell } from "@/components/layout/app-shell";
+import { openWorkspaceContent } from "@/lib/api/workspace";
 
 import { Bell, CheckCheck, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -90,6 +91,12 @@ export default function NotificationsPage() {
               <p className="text-sm font-medium text-[var(--text-primary)]">{item.title}</p>
               {item.body && <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{item.body}</p>}
               <time className="mt-2 block text-[10px] text-[var(--text-muted)]">{new Date(item.createdAt).toLocaleString()}</time>
+              {item.workspaceId && item.contentId && (
+                <button type="button" className="mt-2 text-sm underline" onClick={async () => {
+                  if (!item.readAt) await markRead(item.id);
+                  if (item.workspaceId && item.contentId) openWorkspaceContent(item.workspaceId, item.contentId);
+                }}>Open discussion</button>
+              )}
             </div>
             {!item.readAt && <button type="button" onClick={() => void markRead(item.id)} className="shrink-0 rounded-md px-2 py-1 text-[10px] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]">Mark read</button>}
           </article>

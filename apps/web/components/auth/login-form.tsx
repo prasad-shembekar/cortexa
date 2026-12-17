@@ -7,6 +7,7 @@ import { FormEvent, useState } from "react";
 import { ApiError } from "@/lib/api/client";
 import { login } from "@/lib/auth/auth";
 import { useAuth } from "@/lib/auth/auth-context";
+import { INVITATION_PATH, pendingInvitation } from "@/lib/auth/invitation";
 
 export function LoginForm() {
   const router = useRouter();
@@ -23,11 +24,18 @@ export function LoginForm() {
   function getRedirectPath(): string {
     const redirect = searchParams.get("redirect");
 
-    if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
-      return redirect;
+    if (redirect?.startsWith("/") && !redirect.startsWith("//") && !redirect.includes("\\")) {
+      try {
+        const target = new URL(redirect, window.location.origin);
+        if (target.origin === window.location.origin && !target.pathname.startsWith("//")) {
+          return target.pathname + target.search + target.hash;
+        }
+      } catch {
+        // Invalid return URLs use the sign-in fallback.
+      }
     }
 
-    return "/";
+    return pendingInvitation() ? INVITATION_PATH : "/dashboard";
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -67,6 +75,11 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {searchParams.get("deleted") === "1" && (
+        <p className="text-sm text-[var(--text-secondary)]" role="status">
+          Account deletion was requested. You have been signed out.
+        </p>
+      )}
       <div>
         <label
           htmlFor="email"
@@ -97,12 +110,9 @@ export function LoginForm() {
             Password
           </label>
 
-          <button
-            type="button"
-            className="text-[10px] text-[var(--text-muted)]"
-          >
+          <Link href="/forgot-password" className="text-xs text-[var(--text-secondary)] underline">
             Forgot password?
-          </button>
+          </Link>
         </div>
 
         <input
@@ -143,6 +153,9 @@ export function LoginForm() {
         >
           Create one
         </Link>
+      </p>
+      <p className="text-center text-xs text-[var(--text-secondary)]">
+        <Link href="/verify-email" className="underline">Resend verification email</Link>
       </p>
     </form>
   );

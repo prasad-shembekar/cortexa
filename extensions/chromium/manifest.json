@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Cortexa Capture",
+  "description": "Review and save the current page or selected text to Cortexa.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}

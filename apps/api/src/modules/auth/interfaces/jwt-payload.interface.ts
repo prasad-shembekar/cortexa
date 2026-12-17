@@ -4,6 +4,7 @@ export interface JwtPayload {
   email: string;
 
   jti?: string;
+  sid?: string;
 
   iat?: number;
 

@@ -1,22 +1,83 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { OrganizationRole, Prisma } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { lockActiveAccount } from '../auth/active-account-lock';
+import { revokeArchives } from '../auth/personal-archive-retention';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
+import { invitationMailToken } from './invitation-mail';
+import { lockActiveOrganization } from './organization-erasure.service';
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class OrganizationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly config?: ConfigService,
+  ) {}
+
+  async listAudit(userId: string, organizationId: string, cursor?: string) {
+    if (
+      cursor !== undefined &&
+      (typeof cursor !== 'string' || !/^[\da-f-]{36}$/i.test(cursor))
+    ) {
+      throw new BadRequestException('Invalid audit cursor');
+    }
+    const pageSize = 30;
+    return this.prisma.$transaction(
+      async (tx) => {
+        const membership = await tx.organizationMember.findUnique({
+          where: { organizationId_userId: { organizationId, userId } },
+          select: { role: true },
+        });
+        if (!membership) throw new NotFoundException('Organization not found');
+        if (membership.role === OrganizationRole.MEMBER) {
+          throw new ForbiddenException(
+            'Only organization administrators can view the audit log',
+          );
+        }
+        if (cursor) {
+          const event = await tx.auditLog.findFirst({
+            where: { id: cursor, organizationId },
+            select: { id: true },
+          });
+          if (!event) throw new NotFoundException('Audit cursor not found');
+        }
+        const items = await tx.auditLog.findMany({
+          where: { organizationId },
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: pageSize + 1,
+          select: {
+            id: true,
+            action: true,
+            resourceType: true,
+            createdAt: true,
+            actor: { select: { displayName: true } },
+          },
+        });
+        const events = items.slice(0, pageSize);
+        return {
+          events,
+          nextCursor:
+            items.length > pageSize ? (events.at(-1)?.id ?? null) : null,
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
 
   async create(userId: string, dto: CreateOrganizationDto) {
     const organizationId = randomUUID();
@@ -25,6 +86,7 @@ export class OrganizationService {
     const slug = `${baseSlug}-${organizationId.slice(0, 8)}`;
 
     return this.prisma.$transaction(async (tx) => {
+      await lockActiveAccount(tx, userId);
       const organization = await tx.organization.create({
         data: {
           id: organizationId,
@@ -81,6 +143,72 @@ export class OrganizationService {
     });
   }
 
+  async rename(
+    userId: string,
+    organizationId: string,
+    name: string,
+    workspaceId?: string,
+    settings?: { description?: string; makeDefault?: boolean },
+  ) {
+    const next = name.trim();
+    if (next.length < 2)
+      throw new BadRequestException(
+        'Enter a name with at least two characters.',
+      );
+    return this.prisma.$transaction(async (tx) => {
+      await lockActiveAccount(tx, userId);
+      await lockActiveOrganization(tx, organizationId);
+      const membership = await tx.organizationMember.findUnique({
+        where: { organizationId_userId: { organizationId, userId } },
+        select: { role: true },
+      });
+      if (!membership) throw new NotFoundException('Organization not found.');
+      if (membership.role === 'MEMBER') {
+        throw new ForbiddenException(
+          'Only owners and administrators can change settings.',
+        );
+      }
+      const description = settings?.description?.trim();
+      const data = { name: next, description };
+      const target = workspaceId
+        ? await tx.workspace.updateMany({
+            where: { id: workspaceId, organizationId },
+            data,
+          })
+        : await tx.organization.updateMany({
+            where: { id: organizationId },
+            data,
+          });
+      if (!target.count)
+        throw new NotFoundException('Settings target not found.');
+      if (workspaceId && settings?.makeDefault) {
+        await tx.workspace.updateMany({
+          where: { organizationId, isDefault: true, id: { not: workspaceId } },
+          data: { isDefault: false },
+        });
+        await tx.workspace.updateMany({
+          where: { organizationId, id: workspaceId },
+          data: { isDefault: true },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          id: randomUUID(),
+          actorId: userId,
+          organizationId,
+          action: workspaceId ? 'WORKSPACE_RENAMED' : 'ORGANIZATION_RENAMED',
+          resourceType: workspaceId ? 'WORKSPACE' : 'ORGANIZATION',
+          resourceId: workspaceId ?? organizationId,
+          metadata: {
+            descriptionUpdated: description !== undefined,
+            defaultSelected: settings?.makeDefault === true,
+          },
+        },
+      });
+      return { id: workspaceId ?? organizationId, name: next };
+    });
+  }
+
   async createWorkspace(
     userId: string,
     organizationId: string,
@@ -93,6 +221,7 @@ export class OrganizationService {
 
     const id = randomUUID();
     return this.prisma.$transaction(async (tx) => {
+      await lockActiveOrganization(tx, organizationId);
       const workspace = await tx.workspace.create({
         data: {
           id,
@@ -187,19 +316,27 @@ export class OrganizationService {
       );
     }
 
-    const rawToken = randomBytes(32).toString('hex');
+    const id = randomUUID();
+    const mailKey = this.config?.get<string>('INVITATION_MAIL_TOKEN_KEY');
+    const rawToken = mailKey
+      ? invitationMailToken(id, mailKey)
+      : randomBytes(32).toString('hex');
     const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
     const invitation = await this.prisma.$transaction(async (tx) => {
+      await lockActiveOrganization(tx, organizationId);
       const created = await tx.organizationInvitation.create({
         data: {
-          id: randomUUID(),
+          id,
           organizationId,
           email,
           role: dto.role,
           tokenHash,
           expiresAt,
           invitedById: userId,
+          ...(mailKey
+            ? { mailStatus: 'QUEUED', mailAvailableAt: new Date() }
+            : {}),
         },
         select: {
           id: true,
@@ -207,6 +344,7 @@ export class OrganizationService {
           role: true,
           expiresAt: true,
           createdAt: true,
+          mailStatus: true,
         },
       });
       await tx.auditLog.create({
@@ -223,8 +361,7 @@ export class OrganizationService {
       return created;
     });
 
-    // The raw token is returned once to the authorized inviter so it can be
-    // delivered through a configured mail provider. Only its hash is persisted.
+    // Keep a one-time manual delivery option available to the inviter.
     return { ...invitation, invitationToken: rawToken };
   }
 
@@ -248,16 +385,30 @@ export class OrganizationService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true },
+      select: { id: true, email: true, emailVerifiedAt: true, deletedAt: true },
     });
 
-    if (!user || user.email.toLowerCase() !== invitation.email) {
+    if (
+      !user ||
+      user.deletedAt ||
+      user.email.toLowerCase() !== invitation.email
+    ) {
       throw new ForbiddenException(
         'Sign in with the email address that received this invitation',
       );
     }
+    if (
+      this.config?.get<boolean>('REQUIRE_EMAIL_VERIFICATION', false) &&
+      !user.emailVerifiedAt
+    ) {
+      throw new ForbiddenException(
+        'Verify your email before accepting this invitation.',
+      );
+    }
 
     return this.prisma.$transaction(async (tx) => {
+      await lockActiveAccount(tx, userId);
+      await lockActiveOrganization(tx, invitation.organizationId);
       const existingMembership = await tx.organizationMember.findUnique({
         where: {
           organizationId_userId: {
@@ -341,6 +492,7 @@ export class OrganizationService {
         role: true,
         expiresAt: true,
         createdAt: true,
+        mailStatus: true,
       },
     });
   }
@@ -436,6 +588,8 @@ export class OrganizationService {
             user: { select: { id: true, email: true, displayName: true } },
           },
         });
+        if (role === 'MEMBER' && target.role === 'ADMIN')
+          await revokeArchives(tx, { userId: target.userId, organizationId });
         await tx.auditLog.create({
           data: {
             id: randomUUID(),
@@ -451,6 +605,85 @@ export class OrganizationService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+  }
+
+  async transferOwnership(
+    actorId: string,
+    organizationId: string,
+    memberId: string,
+  ) {
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const actor = await tx.organizationMember.findUnique({
+            where: {
+              organizationId_userId: { organizationId, userId: actorId },
+            },
+          });
+          if (actor?.role !== OrganizationRole.OWNER) {
+            throw new ForbiddenException(
+              'Only an owner can transfer ownership',
+            );
+          }
+          const recipient = await tx.organizationMember.findFirst({
+            where: { id: memberId, organizationId, user: { deletedAt: null } },
+            select: {
+              id: true,
+              role: true,
+              user: { select: { emailVerifiedAt: true } },
+            },
+          });
+          if (!recipient)
+            throw new NotFoundException('Organization member not found');
+          if (recipient.role === OrganizationRole.OWNER) {
+            throw new ConflictException(
+              'Choose a member who is not already an owner',
+            );
+          }
+          if (
+            this.config?.get<boolean>('REQUIRE_EMAIL_VERIFICATION', false) &&
+            !recipient.user.emailVerifiedAt
+          ) {
+            throw new ConflictException(
+              'The new owner must verify their email first',
+            );
+          }
+          await tx.organizationMember.update({
+            where: { id: recipient.id },
+            data: { role: 'OWNER' },
+          });
+          await tx.organizationMember.update({
+            where: { id: actor.id },
+            data: { role: 'ADMIN' },
+          });
+          await tx.auditLog.create({
+            data: {
+              id: randomUUID(),
+              actorId,
+              organizationId,
+              action: 'ORGANIZATION_OWNERSHIP_TRANSFERRED',
+              resourceType: 'ORGANIZATION_MEMBER',
+              resourceId: recipient.id,
+            },
+          });
+          return {
+            ownerMemberId: recipient.id,
+            previousOwnerMemberId: actor.id,
+          };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        throw new ConflictException(
+          'Membership changed during transfer. Reload and try again.',
+        );
+      }
+      throw error;
+    }
   }
 
   async removeMember(
@@ -505,6 +738,8 @@ export class OrganizationService {
         }
 
         await tx.organizationMember.delete({ where: { id: memberId } });
+        if (target.role === 'ADMIN')
+          await revokeArchives(tx, { userId: target.userId, organizationId });
         await tx.auditLog.create({
           data: {
             id: randomUUID(),

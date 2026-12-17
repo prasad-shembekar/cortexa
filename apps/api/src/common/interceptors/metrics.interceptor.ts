@@ -5,7 +5,7 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { Observable, tap } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { MetricsService } from '../../modules/metrics/metrics.service';
 
@@ -20,12 +20,12 @@ export class MetricsInterceptor implements NestInterceptor {
     const method: string = request.method;
 
     const route = request.route as { path?: string } | undefined;
-    const path: string = route?.path || request.url;
+    const path: string = route?.path || 'unmatched';
 
     const start = process.hrtime.bigint();
 
-    return next.handle().pipe(
-      tap(() => {
+    if (path !== '/metrics') {
+      response.once('finish', () => {
         const duration = Number(process.hrtime.bigint() - start) / 1e9;
 
         const status = response.statusCode.toString();
@@ -37,7 +37,8 @@ export class MetricsInterceptor implements NestInterceptor {
         this.metricsService.httpRequestDurationSeconds
           .labels(method, path, status)
           .observe(duration);
-      }),
-    );
+      });
+    }
+    return next.handle();
   }
 }

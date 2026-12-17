@@ -1,0 +1,24 @@
+services:
+  worker:
+    environment:
+      CLAMAV_HOST: scanner
+      CLAMAV_PORT: "3310"
+    networks: [default, scan]
+    depends_on:
+      scanner:
+        condition: service_started
+
+  scanner:
+    image: ${CORTEXA_CLAMAV_IMAGE:?Set the ClamAV image by digest}
+    restart: unless-stopped
+    networks: [scan]
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+      - ./release.clamd.conf:/etc/clamav/clamd.conf:ro
+
+networks:
+  scan:
+    driver: bridge
+
+volumes:
+  clamav-signatures:

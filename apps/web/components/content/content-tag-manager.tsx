@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
+import { DocumentTagSuggestions } from "./document-tag-suggestions";
 import { assignTag, createTag, getContentTags, getTags, removeTag, type TagItem } from "@/lib/api/tags";
 
 export function ContentTagManager({ contentId }: { contentId: string }) {
@@ -100,6 +101,7 @@ export function ContentTagManager({ contentId }: { contentId: string }) {
           </div>
         </>
       )}
+      <DocumentTagSuggestions key={contentId} contentId={contentId} onAccepted={() => void load()} />
     </section>
   );
 }

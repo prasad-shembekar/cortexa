@@ -3,8 +3,11 @@
 import { WorkspaceSelector } from "./workspace-selector";
 
 import {
+  Activity,
   Archive,
   Bell,
+  ShieldCheck,
+  UserRound,
   Bot,
   Building2,
   ChevronDown,
@@ -190,7 +193,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         <div className="flex items-center justify-between px-4 pt-5">
           <button
             type="button"
-            onClick={() => navigate("/")}
+            onClick={() => navigate("/dashboard")}
             aria-label="Go to Cortexa home"
             className="flex min-w-0 items-center gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
@@ -226,7 +229,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           <div>
             <div className="mb-2 px-3 text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--text-muted)]">Library</div>
             <div className="space-y-0.5">
-              <SidebarItem icon={<Home size={17} strokeWidth={1.7} />} label="Home" active={pathname === "/"} onClick={() => navigate("/")} />
+              <SidebarItem icon={<Home size={17} strokeWidth={1.7} />} label="Home" active={pathname === "/dashboard"} onClick={() => navigate("/dashboard")} />
               <SidebarItem icon={<FileText size={17} strokeWidth={1.7} />} label="All information" active={isInformationPath && selectedView === "all"} onClick={() => navigateToView("all")} />
               <SidebarItem icon={<Clock3 size={17} strokeWidth={1.7} />} label="Recent" active={isInformationPath && selectedView === "recent"} onClick={() => navigateToView("recent")} />
               <SidebarItem icon={<Star size={17} strokeWidth={1.7} />} label="Favorites" active={isInformationPath && selectedView === "favorites"} onClick={() => navigateToView("favorites")} />
@@ -241,6 +244,10 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <SidebarItem icon={<Search size={17} strokeWidth={1.7} />} label="Search everything" active={pathname === "/search"} onClick={() => navigate("/search")} />
               <SidebarItem icon={<Bot size={17} strokeWidth={1.7} />} label="Knowledge assistant" active={pathname === "/assistant"} onClick={() => navigate("/assistant")} />
               <SidebarItem icon={<Bell size={17} strokeWidth={1.7} />} label="Notifications" active={pathname === "/notifications"} onClick={() => navigate("/notifications")} />
+              <SidebarItem icon={<Activity size={17} strokeWidth={1.7} />} label="Workspace activity" active={pathname === "/activity"} onClick={() => navigate("/activity")} />
+              <SidebarItem icon={<Plus size={17} strokeWidth={1.7} />} label="Quick capture" active={pathname === "/capture"} onClick={() => navigate("/capture")} />
+              <SidebarItem icon={<ShieldCheck size={17} strokeWidth={1.7} />} label="Session security" active={pathname === "/settings/security"} onClick={() => navigate("/settings/security")} />
+              <SidebarItem icon={<UserRound size={17} strokeWidth={1.7} />} label="Account settings" active={pathname === "/settings/account"} onClick={() => navigate("/settings/account")} />
             </div>
           </div>
 

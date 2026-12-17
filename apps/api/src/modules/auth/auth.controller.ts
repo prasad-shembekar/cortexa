@@ -1,7 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  Patch,
+  Param,
   Post,
   Req,
   Res,
@@ -19,11 +23,19 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthService } from './auth.service';
+import { AuthAbuseGuard, AuthAbuseLimit } from './auth-abuse.guard';
+import { AccountErasureService } from './account-erasure.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import type { JwtPayload } from './interfaces/jwt-payload.interface';
+import { assertAuthOrigin } from './auth-origin';
+import {
+  ChangePasswordDto,
+  ConfirmPasswordDto,
+  UpdateAccountProfileDto,
+} from './dto/account-profile.dto';
 
 const REFRESH_COOKIE_NAME = 'cortexa_refresh';
 // Continue accepting the previous cookie name so active sessions survive the rename.
@@ -39,9 +51,12 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
+    private readonly erasure: AccountErasureService,
   ) {}
 
   @Post('register')
+  @UseGuards(AuthAbuseGuard)
+  @AuthAbuseLimit('registration')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Register new user' })
   register(@Body() dto: RegisterDto) {
@@ -49,6 +64,8 @@ export class AuthController {
   }
 
   @Post('login')
+  @UseGuards(AuthAbuseGuard)
+  @AuthAbuseLimit('login')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Login user and establish a secure refresh session',
@@ -59,7 +76,10 @@ export class AuthController {
     @Body() dto: LoginDto,
   ): Promise<{ accessToken: string }> {
     this.assertSameOrigin(request);
-    const tokens = await this.authService.login(dto);
+    const tokens = await this.authService.login(
+      dto,
+      request.headers['user-agent'],
+    );
     this.setRefreshCookie(response, tokens.refreshToken);
     return { accessToken: tokens.accessToken };
   }
@@ -94,8 +114,73 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Current authenticated user' })
   @ApiResponse({ status: 200 })
-  me(@CurrentUser() user: JwtPayload) {
-    return user;
+  async me(@CurrentUser() user: JwtPayload) {
+    return { ...(await this.authService.getProfile(user.sub)), sub: user.sub };
+  }
+
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  updateProfile(
+    @CurrentUser() user: JwtPayload,
+    @Req() request: Request,
+    @Body() dto: UpdateAccountProfileDto,
+  ) {
+    this.assertSameOrigin(request);
+    return this.authService.updateProfile(user.sub, dto);
+  }
+
+  @Post('password/change')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  async changePassword(
+    @CurrentUser() user: JwtPayload,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    this.assertSameOrigin(request);
+    await this.authService.changePassword(user.sub, dto);
+    this.clearRefreshCookie(response);
+    return { changed: true };
+  }
+
+  @Post('account/deletion')
+  @HttpCode(202)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  async deleteAccount(
+    @CurrentUser() user: JwtPayload,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() dto: ConfirmPasswordDto,
+  ) {
+    this.assertSameOrigin(request);
+    await this.erasure.request(user.sub, dto.currentPassword);
+    this.clearRefreshCookie(response);
+    return { accepted: true };
+  }
+
+  @Get('sessions')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  listSessions(@CurrentUser() user: JwtPayload) {
+    return this.authService.listSessions(user.sub, user.sid);
+  }
+
+  @Delete('sessions/:id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  async revokeSession(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    await this.authService.revokeSession(user.sub, id);
+    if (id === user.sid) this.clearRefreshCookie(response);
+    return { success: true };
   }
 
   @Post('logout')
@@ -136,16 +221,7 @@ export class AuthController {
   }
 
   private assertSameOrigin(request: Request): void {
-    const origin = request.headers.origin;
-    const configuredOrigins = this.configService.get<string>('CORS_ORIGINS');
-    const normalizedOrigins = (configuredOrigins ?? 'http://localhost:3000')
-      .split(',')
-      .map((value) => value.trim())
-      .filter(Boolean);
-
-    if (!origin || !normalizedOrigins.includes(origin)) {
-      throw new UnauthorizedException('Invalid request origin');
-    }
+    assertAuthOrigin(request, this.configService);
   }
 
   private readRefreshCookie(request: Request): string | null {

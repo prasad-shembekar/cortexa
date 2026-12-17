@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -31,6 +32,18 @@ export class ContentHistoryController {
     @Param('contentId') contentId: string,
   ) {
     return this.history.listComments(user.sub, contentId);
+  }
+
+  @Get('mention-candidates')
+  @ApiOperation({
+    summary: 'Find eligible teammates to mention on this content',
+  })
+  mentionCandidates(
+    @CurrentUser() user: JwtPayload,
+    @Param('contentId') contentId: string,
+    @Query('q') query?: string,
+  ) {
+    return this.history.mentionCandidates(user.sub, contentId, query);
   }
 
   @Post('comments')
@@ -71,8 +84,24 @@ export class ContentHistoryController {
   listVersions(
     @CurrentUser() user: JwtPayload,
     @Param('contentId') contentId: string,
+    @Query('before') before?: string,
+    @Query('compact') compact?: string,
   ) {
-    return this.history.listVersions(user.sub, contentId);
+    return this.history.listVersions(
+      user.sub,
+      contentId,
+      before,
+      compact === 'true',
+    );
+  }
+
+  @Get('versions/:versionId/comparison')
+  compareVersion(
+    @CurrentUser() user: JwtPayload,
+    @Param('contentId') contentId: string,
+    @Param('versionId') versionId: string,
+  ) {
+    return this.history.compareVersion(user.sub, contentId, versionId);
   }
 
   @Post('versions/:versionId/restore')

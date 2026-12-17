@@ -1,0 +1,15 @@
+[Unit]
+Description=Create an encrypted Cortexa recovery backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=cortexa-backup
+EnvironmentFile=/etc/cortexa/backup.env
+ExecStart=/usr/bin/bash /opt/cortexa/docker/operations/backup.sh
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

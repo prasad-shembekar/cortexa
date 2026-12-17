@@ -1,0 +1,32 @@
+{$CORTEXA_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	handle /v1/* {
+		reverse_proxy api:3001
+	}
+
+	@developerDocs path /developer-api /developer-api/* /developer-api-json /developer-api-yaml
+	handle @developerDocs {
+		reverse_proxy api:3001
+	}
+
+	handle /health/live {
+		reverse_proxy api:3001
+	}
+
+	handle /metrics {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

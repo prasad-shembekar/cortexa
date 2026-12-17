@@ -10,6 +10,7 @@ import { DocumentProcessingProcessor } from './document-processing.processor';
 import { DocumentProcessingOutboxDispatcher } from './document-processing-outbox.dispatcher';
 import { DocumentTextExtractor } from './document-text-extractor';
 import { SearchModule } from '../search/search.module';
+import { ClamAvScanner } from './clamav-scanner';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { SearchModule } from '../search/search.module';
     DocumentTextExtractor,
     DocumentProcessingProcessor,
     DocumentProcessingOutboxDispatcher,
+    ClamAvScanner,
   ],
 })
 export class DocumentProcessingWorkerModule {}

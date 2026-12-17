@@ -1,0 +1,51 @@
+services:
+  prometheus:
+    image: ${CORTEXA_PROMETHEUS_IMAGE:?Set a pinned Prometheus image}
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    secrets: [metrics-token]
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    image: ${CORTEXA_GRAFANA_IMAGE:?Set a pinned Grafana image}
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana-password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    secrets: [grafana-password]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana:/etc/grafana/provisioning:ro
+      - ./observability/operations-dashboard.json:/var/lib/cortexa-dashboards/operations.json:ro
+    ports: ["127.0.0.1:3002:3000"]
+
+  alertmanager:
+    image: ${CORTEXA_ALERTMANAGER_IMAGE:?Set a pinned Alertmanager image}
+    restart: unless-stopped
+    command:
+      - --config.file=/run/secrets/alertmanager-config
+      - --storage.path=/alertmanager
+    secrets: [alertmanager-config]
+    volumes:
+      - alertmanager-data:/alertmanager
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  alertmanager-data:
+
+secrets:
+  metrics-token:
+    file: ${CORTEXA_METRICS_TOKEN_FILE:?Set the path to the scrape token file}
+  grafana-password:
+    file: ${CORTEXA_GRAFANA_PASSWORD_FILE:?Set the path to the Grafana admin password file}
+  alertmanager-config:
+    file: ${CORTEXA_ALERTMANAGER_CONFIG_FILE:?Set the path to the private Alertmanager routing configuration}

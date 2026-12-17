@@ -11,10 +11,39 @@ export interface AssistantCitation {
   similarity: number | null;
 }
 
-export async function summarizeContent(id: string): Promise<AssistantAnswer> {
-  const response = await apiRequest<ApiEnvelope<AssistantAnswer>>(
+export type DocumentSummaryStyle = "OVERVIEW" | "BRIEF" | "ACTIONS";
+
+export type DocumentSummaryState =
+  | ({
+      status: "READY";
+      hasSources: true;
+      style: DocumentSummaryStyle;
+      generatedAt: string;
+    } & AssistantAnswer)
+  | {
+      status: "EMPTY" | "STALE";
+      style?: DocumentSummaryStyle;
+      hasSources: boolean;
+    };
+
+export async function loadDocumentSummary(
+  id: string,
+  signal?: AbortSignal,
+): Promise<DocumentSummaryState> {
+  const response = await apiRequest<ApiEnvelope<DocumentSummaryState>>(
     `/assistant/summaries/${encodeURIComponent(id)}`,
-    { method: "POST", requiresAuth: true },
+    { requiresAuth: true, signal },
+  );
+  return response.data;
+}
+
+export async function summarizeContent(
+  id: string,
+  style: DocumentSummaryStyle,
+): Promise<DocumentSummaryState> {
+  const response = await apiRequest<ApiEnvelope<DocumentSummaryState>>(
+    `/assistant/summaries/${encodeURIComponent(id)}`,
+    { method: "POST", requiresAuth: true, body: JSON.stringify({ style }) },
   );
   return response.data;
 }

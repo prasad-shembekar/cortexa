@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { useAuth } from "@/lib/auth/auth-context";
+import { INVITATION_PATH, rememberInvitation } from "@/lib/auth/invitation";
+import { CAPTURE_PATH, rememberCapture } from "@/lib/auth/capture";
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -19,6 +21,8 @@ export function AuthGuard({ children }: AuthGuardProps) {
     if (isLoading) return;
 
     if (!isAuthenticated) {
+      if (pathname === INVITATION_PATH) rememberInvitation();
+      if (pathname === CAPTURE_PATH) rememberCapture();
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
     }
   }, [isAuthenticated, isLoading, pathname, router]);

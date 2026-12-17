@@ -1,0 +1,55 @@
+services:
+  proxy:
+    image: ${CORTEXA_PROXY_IMAGE:?Set a pinned Caddy image}
+    restart: unless-stopped
+    environment:
+      CORTEXA_DOMAIN: ${CORTEXA_DOMAIN:?Set the public hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./release.Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  api:
+    image: ${CORTEXA_API_IMAGE:?Set the API image by digest}
+    env_file: ${CORTEXA_RUNTIME_ENV_FILE:?Set the absolute runtime environment file path}
+    environment:
+      NODE_ENV: production
+      EMBEDDED_WORKERS: "false"
+      PORT: "3001"
+      TRUST_PROXY_HOPS: "1"
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 45s
+
+  worker:
+    image: ${CORTEXA_WORKER_IMAGE:?Set the worker image by digest}
+    env_file: ${CORTEXA_RUNTIME_ENV_FILE:?Set the absolute runtime environment file path}
+    environment:
+      NODE_ENV: production
+      OTEL_SERVICE_NAME: cortexa-worker
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 90s
+
+  web:
+    image: ${CORTEXA_WEB_IMAGE:?Set the web image by digest}
+    restart: unless-stopped
+    init: true
+
+  migrate:
+    image: ${CORTEXA_MIGRATE_IMAGE:?Set the migration image by digest}
+    env_file: ${CORTEXA_RUNTIME_ENV_FILE:?Set the absolute runtime environment file path}
+    profiles: [release]
+    restart: "no"
+
+volumes:
+  caddy-data:
+  caddy-config:

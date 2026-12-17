@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { SearchRepository } from '../search/search.repository';
 import { KnowledgeAssistantService } from './knowledge-assistant.service';
+import { AssistantMemoryService } from './assistant-memory.service';
 
 describe('KnowledgeAssistantService', () => {
   const searchRepository = {
@@ -79,6 +80,50 @@ describe('KnowledgeAssistantService', () => {
       });
     } finally {
       global.fetch = originalFetch;
+    }
+  });
+
+  it('passes relevant private memory separately from factual sources', async () => {
+    const relevant = jest
+      .fn()
+      .mockResolvedValue(['Prefer short Atlas updates.']);
+    const memory = { relevant } as unknown as AssistantMemoryService;
+    const assistant = new KnowledgeAssistantService(
+      searchRepository as unknown as SearchRepository,
+      config as unknown as ConfigService,
+      memory,
+    );
+    searchRepository.retrieveRelevantChunks.mockResolvedValue([
+      {
+        chunkId: 'source',
+        contentId: 'document',
+        attachmentId: 'file',
+        chunkIndex: 0,
+        title: 'Atlas',
+        text: 'Atlas has one owner.',
+        similarity: null,
+      },
+    ]);
+    const provider = jest.spyOn(global, 'fetch').mockResolvedValue(
+      Response.json({
+        choices: [{ message: { content: 'Atlas has one owner. [S1]' } }],
+      }),
+    );
+    try {
+      const answer = await assistant.ask('user-a', 'How is Atlas organized?');
+      const request = provider.mock.calls[0]?.[1];
+      expect(request?.body).toEqual(expect.stringContaining('privateContext'));
+      expect(request?.body).toEqual(
+        expect.stringContaining('Prefer short Atlas updates.'),
+      );
+      expect(answer.citations).toHaveLength(1);
+      expect(answer.citations[0].excerpt).toBe('Atlas has one owner.');
+      expect(relevant).toHaveBeenCalledWith(
+        'user-a',
+        'How is Atlas organized?',
+      );
+    } finally {
+      provider.mockRestore();
     }
   });
 });

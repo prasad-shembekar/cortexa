@@ -2,9 +2,12 @@ import { createHash } from 'node:crypto';
 
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 import { Attachment, StorageProvider } from '@prisma/client';
 
@@ -17,8 +20,14 @@ import { CreateAttachmentDto } from './dto/create-attachment.dto';
 import { QueryAttachmentDto } from './dto/query-attachment.dto';
 import { UpdateAttachmentDto } from './dto/update-attachment.dto';
 import { UploadAttachmentDto } from './dto/upload-attachment.dto';
+import { isManagedObject } from './managed-object';
+import { attachmentQuota } from './attachment-quota';
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
+export type AttachmentUpload = Pick<
+  Express.Multer.File,
+  'originalname' | 'mimetype' | 'size' | 'buffer'
+>;
 
 const ALLOWED_MIME_TYPES = new Set([
   // PDF
@@ -58,6 +67,7 @@ export class AttachmentService {
     private readonly cloudflareR2Service: CloudflareR2Service,
 
     private readonly logger: LoggerService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   /**
@@ -111,8 +121,9 @@ export class AttachmentService {
    */
   async upload(
     userId: string,
-    file: Express.Multer.File,
+    file: AttachmentUpload,
     dto: UploadAttachmentDto,
+    batchUpload?: { batchId: string; position: number; lease: string },
   ): Promise<Attachment> {
     if (!file) {
       throw new BadRequestException('File is required');
@@ -131,7 +142,6 @@ export class AttachmentService {
     this.logger.info('Uploading attachment', {
       userId,
       contentId: dto.contentId,
-      fileName: file.originalname,
       mimeType: file.mimetype,
       size: file.size,
     });
@@ -149,11 +159,18 @@ export class AttachmentService {
       `${attachmentId}${safeExtension}`,
     ].join('/');
 
+    await this.attachmentRepository.reserveUploadCleanup(storageKey, {
+      userId,
+      contentId: dto.contentId,
+      size: file.size,
+      limit: attachmentQuota(this.config),
+    });
     try {
       await this.cloudflareR2Service.upload(
         storageKey,
         file.buffer,
         file.mimetype,
+        AbortSignal.timeout(120_000),
       );
 
       const attachment = await this.attachmentRepository.createUploaded(
@@ -175,6 +192,8 @@ export class AttachmentService {
           size: file.size,
 
           checksum: createHash('sha256').update(file.buffer).digest('hex'),
+          cleanupReserved: true,
+          batchUpload,
 
           metadata: {
             uploadedBy: userId,
@@ -187,19 +206,9 @@ export class AttachmentService {
       this.logger.error('Attachment upload failed', {
         userId,
         contentId: dto.contentId,
-        fileName: file.originalname,
         storageKey,
         error,
       });
-
-      try {
-        await this.cloudflareR2Service.delete(storageKey);
-      } catch (cleanupError) {
-        this.logger.error('Failed to clean up R2 object', {
-          storageKey,
-          error: cleanupError,
-        });
-      }
 
       throw error;
     }
@@ -210,12 +219,37 @@ export class AttachmentService {
       userId,
       id,
     );
-    if (!this.isManagedObject(attachment)) {
+    if (!isManagedObject(attachment)) {
       throw new NotFoundException(
         'Download is unavailable for this attachment.',
       );
     }
-    return this.cloudflareR2Service.download(attachment.path);
+    if (attachment.scanState !== 'CLEAN') {
+      throw new ConflictException(
+        'The attachment has not been released by the malware scanner.',
+      );
+    }
+    const bytes = await this.cloudflareR2Service.download(attachment.path);
+    if (
+      createHash('sha256').update(bytes).digest('hex') !== attachment.scanDigest
+    ) {
+      throw new ConflictException(
+        'The stored file no longer matches the approved scan.',
+      );
+    }
+    return bytes;
+  }
+
+  async visual(userId: string, id: string, variant: string) {
+    if (variant !== 'thumbnail' && variant !== 'preview')
+      throw new NotFoundException('Visual preview is unavailable.');
+    const bytes = await this.attachmentRepository.findVisualForUser(
+      userId,
+      id,
+      variant,
+    );
+    if (!bytes) throw new NotFoundException('Visual preview is unavailable.');
+    return Buffer.from(bytes);
   }
 
   async retryProcessing(userId: string, id: string) {
@@ -223,10 +257,24 @@ export class AttachmentService {
       userId,
       id,
     );
-    if (!this.isManagedObject(attachment)) {
+    if (
+      !isManagedObject(attachment) ||
+      attachment.scanState === 'QUARANTINED'
+    ) {
       throw new BadRequestException('Only uploaded files can be processed.');
     }
-    return this.attachmentRepository.retryProcessing(userId, id);
+    return this.attachmentRepository.retryProcessing(
+      userId,
+      id,
+      attachmentQuota(this.config),
+    );
+  }
+
+  quotaUsage(userId: string) {
+    return this.attachmentRepository.quotaUsage(
+      userId,
+      attachmentQuota(this.config),
+    );
   }
 
   async findChunks(userId: string, id: string) {
@@ -300,47 +348,25 @@ export class AttachmentService {
       attachmentId: id,
     });
 
-    const attachment = await this.attachmentRepository.findByIdForUser(
-      userId,
-      id,
-    );
-
-    if (this.isManagedObject(attachment)) {
-      await this.cloudflareR2Service.delete(attachment.path);
-    }
-
-    const deletedAttachment = await this.attachmentRepository.delete(
-      userId,
-      id,
-    );
-
-    return deletedAttachment;
-  }
-
-  private isManagedObject(attachment: Attachment): boolean {
-    const [prefix, uploader, content, file, extra] = attachment.path.split('/');
-    const extension = attachment.extension ? `.${attachment.extension}` : '';
-    return (
-      attachment.storageProvider === StorageProvider.CLOUDFLARE_R2 &&
-      prefix === 'attachments' &&
-      Boolean(uploader) &&
-      content === attachment.contentId &&
-      file === attachment.id + extension &&
-      extra === undefined
-    );
+    return this.attachmentRepository.delete(userId, id);
   }
 
   /**
    * Validate uploaded file before
    * sending anything to object storage.
    */
-  private validateUploadedFile(file: Express.Multer.File): void {
+  validateUploadedFile(file: AttachmentUpload): void {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
       throw new BadRequestException(`Unsupported file type: ${file.mimetype}`);
     }
 
-    if (file.size > MAX_FILE_SIZE) {
-      throw new BadRequestException('File must be smaller than 100 MB.');
+    const maximum =
+      this.config?.get<number>('UPLOAD_MAX_BYTES', MAX_FILE_SIZE) ??
+      MAX_FILE_SIZE;
+    if (file.size > maximum) {
+      throw new BadRequestException(
+        `File exceeds the upload limit of ${maximum} bytes.`,
+      );
     }
 
     if (!Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
@@ -445,6 +471,7 @@ export class AttachmentService {
       return '';
     }
 
-    return fileName.slice(lastDotIndex + 1).toLowerCase();
+    const extension = fileName.slice(lastDotIndex + 1).toLowerCase();
+    return /^[a-z0-9]{1,12}$/.test(extension) ? extension : '';
   }
 }

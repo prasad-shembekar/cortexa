@@ -2,7 +2,7 @@
 
 > **Product direction:** Complete AI-native knowledge SaaS. MVP is not the final destination.
 > **Delivery model:** Two implementation PRs from the post-#36 baseline, followed by verified public deployment.
-> **Status:** First implementation PR under review.
+> **Status:** First implementation merged in [PR #46](https://github.com/prasad-shembekar/cortexa/pull/46). Final implementation in progress.
 
 ## 1. Product vision
 
@@ -72,7 +72,8 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Personal workspace migration and backfill (already on main).
 - [x] Repository isolation and membership-revocation regressions, and browser coverage for workspace switching.
 - [ ] Full live cross-tenant browser journey across two authenticated users and production-equivalent services.
-- [ ] Mail delivery provider and invitation delivery workflow.
+- [x] Resend invitation delivery with transactional queuing, bounded retries, and manual link fallback.
+- [ ] Live invitation delivery verification with a verified sending domain.
 
 **Security gate:** organization membership alone must never grant access to another user's existing personal content. Shared content is not enabled until every resource and derived index is workspace-scoped.
 
@@ -85,8 +86,10 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Content history frontend panel.
 - [x] Team-shared discussions and version history. Comment authors retain edit and delete rights on their own comments.
 - [x] In-app notifications for replies to team comments.
-- [ ] Mention autocomplete, mention delivery, and workspace-aware notification links.
-- [ ] Version diff and richer block/attachment snapshots.
+- [x] Team mention autocomplete, deduplicated in-app delivery, and workspace-aware links.
+- [ ] Full live browser acceptance for mentions and linked notifications across separate organizations.
+- [x] Field-by-field comparison of stored version details with the current record.
+- [ ] Richer block and attachment snapshots and restoration.
 - [ ] Activity feed and organization audit viewer.
 - [x] Notification schema and authenticated inbox API.
 - [x] Notification inbox frontend.
@@ -97,15 +100,16 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Text and supported document extraction foundation.
 - [x] Document processing outbox and worker foundation.
 - [x] Chunking and embedding pipeline foundation.
-- [ ] Production OCR provider integration and operational quotas.
+- [ ] Verify OCR processing and quota behavior against production dependencies in staging.
 - [x] Upload file signature validation (already on main).
-- [ ] Malware scanning and quarantine.
-- [ ] Thumbnail and preview generation workers.
-- [ ] Bulk ingestion and batch status.
+- [x] ClamAV scan integration, persistent quarantine state, and access gating for downloads, extraction and AI.
+- [ ] Verify real-daemon scanning, signature updates and quarantine recovery in staging.
+- [x] Thumbnail and preview generation workers.
+- [x] Bulk ingestion and batch status.
 - [x] Extraction method, chunk counts and text preview (already on main).
 - [x] Authorized file downloads and retry of failed extraction from the attachment UI.
-- [ ] Document classification and operational recovery for dispatcher dead letters.
-- [ ] Import/export workflows.
+- [x] Document classification and operational recovery for dispatcher dead letters.
+- [x] Library import and export, durable personal and organization archives, and original file import.
 
 ### 4.4 AI knowledge platform
 
@@ -114,26 +118,26 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Hybrid lexical + semantic retrieval.
 - [x] RAG assistant with citations and untrusted-source handling.
 - [x] On-demand AI summaries grounded in scoped document excerpts, with citations.
-- [ ] Configurable and persistent summaries.
-- [ ] Automatic tagging and categorization.
-- [ ] Entity extraction and knowledge graph.
-- [ ] Relationship exploration UI.
-- [ ] Persistent AI memory with user controls and provenance.
-- [ ] Research workflows and multi-step agents.
-- [ ] Agent tool permissions, approval gates, audit and cost controls.
-- [ ] Retrieval evaluation dataset and quality regression suite.
+- [x] Configurable and persistent summaries.
+- [x] Automatic tagging and categorization.
+- [x] Entity extraction and knowledge graph.
+- [x] Relationship exploration UI.
+- [x] Persistent AI memory with user controls and provenance.
+- [x] Research workflows and multi-step agents.
+- [x] Agent tool permissions, approval gates, audit and cost controls.
+- [x] Retrieval evaluation dataset and quality regression suite.
 
 ### 4.5 SaaS monetization and platform
 
-- [ ] Billing provider integration and webhook verification.
-- [ ] Plans, trials, subscriptions and cancellation lifecycle.
-- [ ] Entitlements and feature gating.
-- [ ] Usage metering and quota enforcement.
-- [ ] API keys with scoped permissions and rotation.
-- [ ] Webhooks with signing, retries and replay protection.
-- [ ] Third-party integrations and integration credentials.
-- [ ] Developer API documentation and admin analytics.
-- [ ] Organization-level settings and administration.
+- [x] Billing provider integration and webhook verification.
+- [x] Plans, trials, subscriptions and cancellation lifecycle.
+- [x] Entitlements and feature gating.
+- [x] Usage metering and quota enforcement.
+- [x] API keys with scoped permissions and rotation.
+- [x] Webhooks with signing, retries and replay protection.
+- [x] Third-party integrations and integration credentials.
+- [x] Developer API documentation and admin analytics.
+- [x] Organization and workspace profiles, default workspace, billing and developer settings.
 
 ### 4.6 Frontend product completeness
 
@@ -143,14 +147,14 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Content discussion and version history panel.
 - [x] Active workspace selector and workspace-aware library, search, assistant, and trash.
 - [x] Discussions, history, and existing organization member, invitation and role controls.
-- [ ] Billing, plan and usage pages.
-- [ ] Integration and API-key management.
-- [ ] AI summaries, graph and agent workflow experiences.
+- [x] Billing, plan and usage pages.
+- [x] Integration and API-key management.
+- [x] AI summaries, graph and agent workflow experiences.
 - [ ] Complete loading, error, empty, responsive and accessible states.
 
 ## 5. PR 2 — Remaining SaaS capabilities and production readiness
 
-**Status:** Pending. The open items under Section 4 are part of PR 2, together with every gate below. Verify the public release after PR 2 is approved and merged.
+**Status:** In progress on `codex/cortexa-v1-production-release`. The open items under Section 4 are part of PR 2, together with every gate below. Verify the public release after PR 2 is approved and merged.
 
 ### 5.1 Deployment and infrastructure
 
@@ -169,7 +173,7 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 ### 5.2 Security and compliance
 
 - [ ] HttpOnly/Secure/SameSite cookie session design and CSRF protection.
-- [ ] Refresh-token family/reuse detection and session/device management.
+- [x] Refresh-token family/reuse detection and session/device management.
 - [ ] Tenant isolation review across every API, query, index and worker.
 - [ ] Upload content validation, malware scanning and safe download headers.
 - [ ] Rate limits by user, organization and expensive AI operation.

@@ -10,6 +10,27 @@ describe('DocumentTextExtractor', () => {
   const config = { get: jest.fn() } as unknown as ConfigService;
   const extractor = new DocumentTextExtractor(config);
 
+  it('extracts Word text runs and boundaries while preserving encoded markup', async () => {
+    const input = extractor as unknown as {
+      readDocxDocumentXml(bytes: Buffer): string;
+    };
+    const xml = jest
+      .spyOn(input, 'readDocxDocumentXml')
+      .mockReturnValue(
+        '<w:p><w:r><w:t xml:space="preserve">Part &amp; </w:t><w:tab/><w:t>&lt;label&gt;</w:t></w:r></w:p><w:p><w:t>Next</w:t></w:p>',
+      );
+    try {
+      await expect(
+        extractor.extract(
+          Buffer.from('fixture archive'),
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ),
+      ).resolves.toMatchObject({ text: 'Part & \t&lt;label&gt;\nNext' });
+    } finally {
+      xml.mockRestore();
+    }
+  });
+
   it('extracts UTF-8 plain text', async () => {
     await expect(
       extractor.extract(Buffer.from('hello world'), 'text/plain'),

@@ -27,14 +27,9 @@ export class HealthService {
 
     const statuses = checks.map((result, index) => {
       const names = ['prisma', 'redis', 'opensearch'];
-      const error =
-        result.status === 'rejected'
-          ? (result.reason as Error)?.message
-          : undefined;
       return {
         name: names[index],
         status: result.status === 'fulfilled' ? 'up' : 'down',
-        error,
       };
     });
 

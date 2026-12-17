@@ -1,0 +1,19 @@
+x-ca-environment: &ca-environment
+  NODE_EXTRA_CA_CERTS: /etc/ssl/certs/cortexa-provider-ca.pem
+
+x-ca-volume: &ca-volume
+  source: ${CORTEXA_RUNTIME_CA_FILE:?Set the public CA bundle file path}
+  target: /etc/ssl/certs/cortexa-provider-ca.pem
+  type: bind
+  read_only: true
+
+services:
+  api:
+    environment: *ca-environment
+    volumes: [*ca-volume]
+  worker:
+    environment: *ca-environment
+    volumes: [*ca-volume]
+  migrate:
+    environment: *ca-environment
+    volumes: [*ca-volume]
