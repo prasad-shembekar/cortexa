@@ -71,7 +71,7 @@ jobs:
 
   postgres-integration:
     name: PostgreSQL migrations and repository integration
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 22
     services:
       postgres:

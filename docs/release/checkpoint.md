@@ -6,7 +6,8 @@
 - Managed AWS and R2 definitions, TLS, worker readiness, recovery and tracing are on `5995aa3`. All four hosted workflows passed after the embedding fixture fix at `faba2b9`.
 - Security and recovery batch `d97138c` passed all four hosted workflows, including Redis/S3 fixtures, encrypted recovery, browser/accessibility and load checks. Latest migration `20261217150000_dead_letter_resolutions`.
 - This batch adds real two-user browser isolation in hosted CI, private API cache protection and the CodeQL file and document changes. The three token-digest findings were reviewed in the access runbook. Local production web p95 was 84 ms under bounded load and 26 ms in a short soak.
-- Next check the newest hosted run, especially the real authenticated job and CodeQL summary. Fix any failure and record the final exact-head outcomes. The real-provider acceptance, required credentials, protected environments and deployment remain pending.
+- Hosted quality, browser smoke, accessibility, Security, infrastructure and images passed at `f6ed942`. The new two-user job hit Playwright’s unsupported Ubuntu 26.04 image. Pinned that job to the same Ubuntu 24.04 runner used by the passing browser jobs.
+- Next verify the pinned two-user job and record exact-head results. Real-provider acceptance, credentials, protected environments and deployment remain pending.
 - External acceptance still needs live providers, queues, storage and deployment.
 
 See the [implementation checklist](./implementation-checklist.md) and [acceptance matrix](./acceptance.md). Keep PR #47 in draft.
