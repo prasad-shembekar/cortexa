@@ -103,6 +103,9 @@ export class WorkspaceWebhookWorker implements OnModuleInit, OnModuleDestroy {
             key,
             `webhook:${delivery.endpoint.id}`,
             delivery.endpoint.encryptedConfig,
+            integrationCredentialKey(
+              this.config.get<string>('INTEGRATION_PREVIOUS_CREDENTIAL_KEY'),
+            ),
           ),
         );
         if (

@@ -100,9 +100,22 @@ jobs:
           --health-interval 15s
           --health-timeout 10s
           --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: [6379:6379]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      s3:
+        image: adobe/s3mock:5.1.0
+        ports: [9090:9090]
     env:
       DATABASE_URL: postgresql://information_os:integration_password@localhost:5432/information_os_test
       OPENSEARCH_NODE: http://localhost:9200
+      TEST_REDIS_URL: redis://localhost:6379
+      TEST_S3_ENDPOINT: http://127.0.0.1:9090
       NODE_ENV: test
     steps:
       - name: Checkout repository
@@ -123,7 +136,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install --yes postgresql-client
+        run: sudo apt-get update && sudo apt-get install --yes postgresql-client age
 
       - name: Apply checked-in migrations in order
         shell: bash
@@ -138,7 +151,17 @@ jobs:
         run: pnpm --filter api prisma:generate
 
       - name: Run repository integration tests
-        run: pnpm --filter api test:integration
+        run: |
+          curl --silent --show-error --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:9090/ >/dev/null
+          pnpm --filter api test:integration
+
+      - name: Exercise encrypted backup and isolated restore
+        env:
+          CORTEXA_RECOVERY_TEST: '1'
+          PGHOST: '127.0.0.1'
+          PGUSER: 'information_os'
+          PGPASSWORD: 'integration_password'
+        run: bash docker/operations/test-recovery.sh
 
   browser-smoke:
     name: Web browser smoke journeys
@@ -188,6 +211,12 @@ jobs:
           PLAYWRIGHT_MODULE_PATH: /tmp/information-os-browser/node_modules/playwright/index.mjs
           WEB_BASE_URL: http://127.0.0.1:3000
         run: node apps/web/e2e/smoke.mjs
+
+      - name: Run the bounded public route load regression
+        env:
+          WEB_BASE_URL: http://127.0.0.1:3000
+          CORTEXA_P95_MILLISECONDS: '3000'
+        run: node apps/web/e2e/performance.mjs load
 
       - name: Upload web server logs on failure
         if: failure()

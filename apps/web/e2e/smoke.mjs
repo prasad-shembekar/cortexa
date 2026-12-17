@@ -25,13 +25,26 @@ try {
     });
   });
 
-  await page.goto(baseUrl);
+  await page.route('**/v1/billing/plans', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': baseUrl, 'access-control-allow-credentials': 'true' },
+    json: { data: { PRO: { currency: 'usd', amount: 2400, decimals: 2, interval: 'month', count: 1 }, TEAM: null } },
+  }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const landing = await page.goto(baseUrl);
+  const policy = landing?.headers()['content-security-policy'] ?? '';
+  if (!/script-src[^;]*'nonce-[^']+'/.test(policy) || !policy.includes("frame-ancestors 'none'")) {
+    throw new Error('The public page must enforce a nonce-based content security policy.');
+  }
   await page.getByRole('heading', { name: 'A workspace for the knowledge your team uses' }).waitFor();
   await page.getByRole('link', { name: 'Plans', exact: true }).click();
   await page.getByRole('heading', { name: 'Plans and pricing' }).waitFor();
+  await page.getByText('USD 24.00 per month').waitFor();
+  const overflows = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+  if (overflows) throw new Error('The public pricing page overflows a mobile viewport.');
   await page.getByRole('link', { name: 'Getting started' }).click();
   await page.getByRole('heading', { name: 'Getting started with Cortexa' }).waitFor();
   await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('heading', { name: 'Sign in' }).waitFor();
   await page.getByLabel('Email').waitFor();
   await page.getByLabel('Password').waitFor();

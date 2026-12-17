@@ -239,6 +239,11 @@ export const envValidationSchema = Joi.object({
     .length(64)
     .empty('')
     .optional(),
+  INTEGRATION_PREVIOUS_CREDENTIAL_KEY: Joi.string()
+    .hex()
+    .length(64)
+    .empty('')
+    .optional(),
   WORKSPACE_AI_MAX_TOKENS_PER_DAY: Joi.number()
     .integer()
     .min(1024)
@@ -252,6 +257,7 @@ export const envValidationSchema = Joi.object({
     'INVITATION_MAIL_TOKEN_KEY',
   )
   .and('WEB_PUSH_PUBLIC_KEY', 'WEB_PUSH_PRIVATE_KEY', 'WEB_PUSH_SUBJECT')
+  .with('INTEGRATION_PREVIOUS_CREDENTIAL_KEY', 'INTEGRATION_CREDENTIAL_KEY')
   .and(
     'BILLING_STRIPE_SECRET_KEY',
     'BILLING_STRIPE_WEBHOOK_SECRET',

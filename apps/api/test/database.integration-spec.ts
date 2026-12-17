@@ -41,6 +41,10 @@ import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-proc
 import { SearchIndexService } from '../src/modules/search/search-index.service';
 import { MetricsService } from '../src/modules/metrics/metrics.service';
 import { queueRecoveryPage } from '../src/modules/search/recovery-queue';
+import {
+  pruneResolvedDeadLetters,
+  resolveDeadLetter,
+} from '../src/modules/search-outbox/dead-letter-retention';
 import { workspaceContext } from '../src/common/workspace/workspace-context';
 import { ContentHistoryService } from '../src/modules/content/content-history.service';
 import { WorkspaceActivityService } from '../src/modules/content/workspace-activity';
@@ -144,6 +148,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await prisma.organization.deleteMany();
     await prisma.organizationErasure.deleteMany();
     await prisma.searchOutboxReplayAudit.deleteMany();
+    await prisma.outboxDeadLetterResolution.deleteMany();
     await prisma.documentProcessingOutboxReplayAudit.deleteMany();
     await prisma.documentProcessingOutboxEvent.deleteMany();
     await prisma.managedObjectDeletion.deleteMany();
@@ -292,6 +297,43 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         queueRecoveryPage(tx, 'content', apply, embedding),
       ),
     ).resolves.toMatchObject({ scanned: 1, queued: 0 });
+    const event = await prisma.searchOutboxEvent.findFirstOrThrow({
+      where: { entityId: 'recovery-content-0' },
+    });
+    const resolution = {
+      queue: 'search' as const,
+      eventId: event.id,
+      actor: 'fixture-operator',
+      reason: 'Index rebuilt',
+    };
+    await expect(
+      prisma.$transaction((tx) => resolveDeadLetter(tx, resolution, true)),
+    ).rejects.toThrow('DEAD_LETTER');
+    await prisma.searchOutboxEvent.update({
+      where: { id: event.id },
+      data: { status: 'DEAD_LETTER', attempts: 7 },
+    });
+    await expect(
+      prisma.$transaction((tx) => resolveDeadLetter(tx, resolution, false)),
+    ).resolves.toMatchObject({ attempts: 7, apply: false });
+    await expect(pruneResolvedDeadLetters(prisma)).resolves.toBe(0);
+    await expect(
+      prisma.$transaction((tx) => resolveDeadLetter(tx, resolution, true)),
+    ).resolves.toMatchObject({ attempts: 7, apply: true });
+    const key = { queue: resolution.queue, eventId: resolution.eventId };
+    expect(
+      await prisma.searchOutboxEvent.findUnique({ where: { id: event.id } }),
+    ).toBeNull();
+    expect(
+      await prisma.outboxDeadLetterResolution.findUnique({
+        where: { queue_eventId: key },
+      }),
+    ).toMatchObject({ attempts: 7, actor: resolution.actor });
+    await prisma.outboxDeadLetterResolution.update({
+      where: { queue_eventId: key },
+      data: { resolvedAt: new Date(0) },
+    });
+    await expect(pruneResolvedDeadLetters(prisma)).resolves.toBe(1);
     await expect(
       prisma.$transaction((tx) =>
         queueRecoveryPage(tx, 'embedding', apply, embedding),

@@ -27,6 +27,39 @@ export function openIntegrationCredentials(
   key: Buffer,
   binding: string,
   value: string,
+  previous?: Buffer | null,
+) {
+  try {
+    return decryptIntegrationCredentials(key, binding, value);
+  } catch (failure) {
+    if (!previous) throw failure;
+    return decryptIntegrationCredentials(previous, binding, value);
+  }
+}
+
+export function rewrapIntegrationCredentials(
+  current: Buffer,
+  previous: Buffer | null,
+  binding: string,
+  value: string,
+): string | null {
+  try {
+    decryptIntegrationCredentials(current, binding, value);
+    return null;
+  } catch (failure) {
+    if (!previous) throw failure;
+    return sealIntegrationCredentials(
+      current,
+      binding,
+      decryptIntegrationCredentials(previous, binding, value),
+    );
+  }
+}
+
+function decryptIntegrationCredentials(
+  key: Buffer,
+  binding: string,
+  value: string,
 ) {
   const fields = value.split('.');
   if (

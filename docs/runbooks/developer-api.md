@@ -24,3 +24,9 @@ Verify the `v1` HMAC-SHA256 signature in `X-Cortexa-Signature` against the exact
 In Organizations, owners and admins can connect a GitHub repository README or a Notion Markdown page to a workspace. Give the GitHub token Contents read permission for that repository, or grant the Notion integration read access to the page. Store tokens through the management panel. The API and worker use the same `INTEGRATION_CREDENTIAL_KEY` as outgoing webhooks. [GitHub README API](https://docs.github.com/en/rest/repos/contents#get-a-repository-readme) · [Notion Markdown API](https://developers.notion.com/reference/retrieve-page-markdown)
 
 Healthy connections sync daily. Temporary failures retry up to three times with backoff. Use the status, failure reason and counters to investigate persistent failures and queue a sync. Replace an expired credential from the panel. Disconnect clears Cortexa's stored credential and leaves the imported note in the workspace. Revoke provider access separately when the token should stop working on the provider.
+
+### Rotate the integration encryption key
+
+Deploy the new `INTEGRATION_CREDENTIAL_KEY` together with `INTEGRATION_PREVIOUS_CREDENTIAL_KEY` on all API and worker instances. New writes use the new key. The workers can still read records encrypted under the previous key.
+
+On a trusted host, run `pnpm --filter api integration:rotate --kind webhook` and repeat with `--kind integration`. Dry-run is the default. Repeat with `--apply`, following each returned cursor with `--after ID`. Concurrent connection edits are preserved. Verify all pages report zero remaining records to rotate on a subsequent dry-run before removing the previous key. This operation preserves webhook signing secrets and provider access tokens. Rotate those separately when access itself needs revocation.

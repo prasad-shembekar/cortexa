@@ -8,6 +8,7 @@ export function PublicHeader() {
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-slate-700">
           <Link href="/#plans" className="hover:text-teal-800">Plans</Link>
           <Link href="/guides" className="hover:text-teal-800">Getting started</Link>
+          <Link href="/support" className="hover:text-teal-800">Support</Link>
           <Link href="/login" className="rounded-md border border-slate-300 px-3 py-2 hover:border-teal-700">Sign in</Link>
         </div>
       </nav>

@@ -540,6 +540,19 @@ model DocumentProcessingOutboxEvent {
   @@index([attachmentId, createdAt])
 }
 
+model OutboxDeadLetterResolution {
+  queue          String
+  eventId        String
+  actor          String
+  reason         String
+  attempts       Int
+  eventCreatedAt DateTime
+  resolvedAt     DateTime @default(now())
+
+  @@id([queue, eventId])
+  @@index([resolvedAt])
+}
+
 model DocumentProcessingOutboxReplayAudit {
   id               String   @id
   eventId          String

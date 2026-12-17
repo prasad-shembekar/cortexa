@@ -1,17 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, BookOpen, BrainCircuit, UsersRound } from "lucide-react";
 import { PublicHeader } from "@/components/layout/public-header";
+import { PublicPlans } from "@/components/content/public-plans";
 
 const capabilities = [
   { icon: BookOpen, title: "Organize your sources", detail: "Keep notes, files and links in searchable workspaces, with folders, tags and version history." },
   { icon: BrainCircuit, title: "Get answers with citations", detail: "Ask questions about your library, explore relationships and approve multi-step research in your workspace." },
   { icon: UsersRound, title: "Share knowledge with your team", detail: "Invite collaborators, discuss changes in context and follow activity across your organization." },
-];
-
-const plans = [
-  { name: "Free", detail: "Personal and team workspaces with standard storage, processing and AI budgets.", action: "Create an account", href: "/register" },
-  { name: "Pro", detail: "Higher storage, document processing and AI limits for organizations with a growing library.", action: "View subscription options", href: "/organizations" },
-  { name: "Team", detail: "The largest storage, processing and AI budgets when the Team plan is available.", action: "View subscription options", href: "/organizations" },
 ];
 
 export default function HomePage() {
@@ -52,16 +47,7 @@ export default function HomePage() {
         <section id="plans" aria-labelledby="plans-heading" className="border-y border-slate-200 bg-slate-50">
           <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
             <h2 id="plans-heading" className="text-3xl font-semibold tracking-tight">Plans and pricing</h2>
-            <p className="mt-2 text-sm text-slate-700">Current paid prices and billing intervals appear in your organization’s checkout.</p>
-            <div className="mt-7 grid gap-4 md:grid-cols-3">
-              {plans.map(({ name, detail, action, href }) => (
-                <article key={name} className="flex flex-col rounded-xl border border-slate-200 bg-white p-5">
-                  <h3 className="text-xl font-semibold">{name}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-6 text-slate-700">{detail}</p>
-                  <Link href={href} className="mt-4 w-fit text-sm font-semibold text-teal-800 underline underline-offset-4">{action}</Link>
-                </article>
-              ))}
-            </div>
+            <PublicPlans />
           </div>
         </section>
       </main>

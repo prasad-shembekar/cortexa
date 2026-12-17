@@ -18,7 +18,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { BillingService } from './billing.service';
-import type { PaidPlan } from './stripe-gateway';
+import { StripeGateway, type PaidPlan } from './stripe-gateway';
 
 class CheckoutDto {
   @IsIn(['PRO', 'TEAM'])
@@ -58,6 +58,18 @@ export class BillingController {
     @Param('organizationId') organizationId: string,
   ) {
     return this.billing.portal(user.sub, organizationId);
+  }
+}
+
+@Controller({ path: 'billing', version: '1' })
+export class BillingCatalogController {
+  constructor(private readonly stripe: StripeGateway) {}
+
+  @Get('plans')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Header('Cache-Control', 'public, max-age=60')
+  pricing() {
+    return this.stripe.publicPrices();
   }
 }
 

@@ -137,6 +137,9 @@ export class WorkspaceIntegrationWorker
         key,
         `integration:${connection.id}`,
         connection.encryptedToken,
+        integrationCredentialKey(
+          this.config.get<string>('INTEGRATION_PREVIOUS_CREDENTIAL_KEY'),
+        ),
       );
       const fetched = await fetchSource(
         connection.provider,

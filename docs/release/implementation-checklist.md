@@ -224,36 +224,36 @@ Default dependency for this group: Matching service and threat model.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| H-01 | Repository-level tenant authorization | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-02 | Role-based permissions | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-03 | Cross-tenant access rejection | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-04 | Membership revocation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-05 | Session and refresh-token security | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-06 | CSRF protection | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-07 | Secure cookie attributes | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-08 | Restrictive production CORS | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-09 | Content Security Policy | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-10 | Security headers | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-11 | Input validation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-12 | XSS and injection protections | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-13 | SSRF protections for external integrations and resource ingestion | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-14 | Secure file handling | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-15 | Malware quarantine | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-16 | Rate limiting by user, organization and expensive operation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-17 | API key security | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-18 | Webhook signature verification | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-19 | Integration credential encryption | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-20 | Secret rotation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-21 | Sensitive log redaction | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-22 | PII handling | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-23 | Retention and deletion | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-01 | Repository-level tenant authorization | Existing A–F and runtime controls | Workspace selection, scoped repositories and outboxes, cross-tenant database fixtures | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-02 | Role-based permissions | Existing A–F and runtime controls | Organization roles, owner protections and endpoint and repository checks | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-03 | Cross-tenant access rejection | Existing A–F and runtime controls | Cross-tenant document, retrieval, file, archive and developer negative tests | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-04 | Membership revocation | Existing A–F and runtime controls | Immediate member removal and revalidation across data, notifications and archive tickets | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-05 | Session and refresh-token security | Existing A–F and runtime controls | Rotating refresh families and active session checks | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-06 | CSRF protection | Existing A–F and runtime controls | Origin checks for cookie-backed authentication and archive download | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-07 | Secure cookie attributes | Existing A–F and runtime controls | HttpOnly, Secure production and SameSite strict refresh cookie | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-08 | Restrictive production CORS | Existing A–F and runtime controls | Exact HTTPS deployment origins validated at startup | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-09 | Content Security Policy | Existing A–F and runtime controls | Request nonce CSP on Next.js and Helmet on the API; browser CSP assertion | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-10 | Security headers | Existing A–F and runtime controls | Caddy HTTPS security headers and application header controls | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-11 | Input validation | Existing A–F and runtime controls | DTO allowlists, archive parsing and fixed provider validation | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-12 | XSS and injection protections | Existing A–F and runtime controls | React output escaping, nonce CSP and parameterized SQL in application paths | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-13 | SSRF protections for external integrations and resource ingestion | Existing A–F and runtime controls | Fixed provider hosts and DNS-validated outgoing HTTPS destinations | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-14 | Secure file handling | Existing A–F and runtime controls | Signature validation, scan gating, private storage and verified downloads | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-15 | Malware quarantine | Existing A–F and runtime controls | ClamAV worker, quarantine access denial, cleanup and untrusted fixture tests | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-16 | Rate limiting by user, organization and expensive operation | Existing A–F and runtime controls | Authentication and developer rate controls; workspace and organization AI and processing quotas | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-17 | API key security | Existing A–F and runtime controls | Scoped, hashed, expiring, revocable API keys and tested rotation | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-18 | Webhook signature verification | Existing A–F and runtime controls | Stripe webhook validation and replay protection; signed outbound deliveries | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-19 | Integration credential encryption | Existing A–F and runtime controls | Connection-bound AES-GCM credentials for providers and webhooks | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-20 | Secret rotation | Existing A–F and runtime controls | Overlapping key versions and bounded ciphertext rotation without replacing tokens | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-21 | Sensitive log redaction | Existing A–F and runtime controls | Request URL and credential redaction, sanitized error tracking and trace data | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-22 | PII handling | Existing A–F and runtime controls | Scoped access, erasure and export; notification and logs minimize personal data | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-23 | Retention and deletion | Existing A–F and runtime controls | Durable erasure, quarantine cleanup and explicitly resolved outbox retention | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 | H-24 | Account and organization data export | A-09 and B-12 | Shared archive worker, status and single-use downloads | Active session, organization administrator permissions and revocation on demotion, erasure or quarantine | Reuse A-09 and B-12 archive regressions | Implemented; external verification pending |
-| H-25 | AI memory privacy | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-26 | Prompt-injection and untrusted-document handling | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-27 | Security incident response | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-28 | Access-review runbooks | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-29 | CodeQL findings review | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
-| H-30 | Dependency vulnerability remediation | — | API and worker authorization | Verify where applicable | — | Incomplete implementation |
+| H-25 | AI memory privacy | Existing A–F and runtime controls | Opt-in user-private memory scoped by workspace, with retention and deletion | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-26 | Prompt-injection and untrusted-document handling | Existing A–F and runtime controls | Untrusted sources, scope confirmation, citation validation and approved research tools | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-27 | Security incident response | Existing A–F and runtime controls | Incident response and recovery runbook | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-28 | Access-review runbooks | Existing A–F and runtime controls | Owner and operator access-review runbook | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-29 | CodeQL findings review | Existing A–F and runtime controls | Hosted CodeQL report summaries and SARIF artifacts; code scanning publication depends on repository settings | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| H-30 | Dependency vulnerability remediation | Existing A–F and runtime controls | Hosted high and critical dependency auditing; release image scanning | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 
 ## I — Infrastructure and deployment
 
@@ -303,7 +303,7 @@ Default dependency for this group: I reproducible environment.
 | J-10 | Graceful shutdown | Operations | Worker and API shutdown hooks, listener cleanup and outbox lease recovery | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-11 | Backpressure | Operations | Queue lease and bounded batches plus upload, AI and document budgets | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-12 | Queue retries | Operations | Durable retries and replay with existing outbox evidence | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
-| J-13 | Dead-letter retention automation | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-13 | Dead-letter retention automation | J-12 queue operations | Atomic audited resolution for three queues and scheduled expiration of resolved history | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 | J-14 | Outbox lag monitoring | Operations | Search, document, embedding, cleanup, erasure and billing queue metrics and lag alerts | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-15 | Search-index reconciliation | Operations | Scoped, bounded queue reconciliation and database test | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-16 | Search-index rebuilding | Operations | Recovery CLI resynchronizes documents, attachments and folders on fresh index | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
@@ -313,7 +313,7 @@ Default dependency for this group: I reproducible environment.
 | J-20 | Disaster recovery procedures | Operations | Backup and recovery runbook and compatibility-gated image rollback | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-21 | Recovery-time and recovery-point objectives | Operations | Initial 4-hour RTO and 24-hour RPO targets with staging rehearsal pending | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-22 | Alerting | Operations | Prometheus rules and private Alertmanager routing, live receiver pending | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
-| J-23 | Incident-response runbooks | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-23 | Incident-response runbooks | H-27 and H-28 | Incident triage, recovery and on-call access review runbooks | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 | J-24 | Operational maintenance commands | Operations | Trusted-host recovery and existing audited outbox operations | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-25 | Performance budgets | Operations | API latency alert thresholds and retrieval latency evaluation | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-26 | Infrastructure and AI cost monitoring | Operations | Optional managed AWS budget and recorded or estimated AI cost dashboard | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
@@ -324,30 +324,30 @@ Default dependency for this group: Matching implementation.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| Q-01 | Unit tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-02 | Repository tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-03 | API integration tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-04 | API HTTP E2E tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-05 | Database migration tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-06 | API contract tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-07 | Real PostgreSQL and pgvector integration | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-08 | Real OpenSearch integration | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-09 | Real Redis integration | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-10 | R2-compatible object storage integration | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-11 | Worker and queue integration | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-12 | Provider contract and sandbox tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-13 | Frontend component tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-14 | Authenticated browser E2E tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-15 | Accessibility regression tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-16 | Responsive layout tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-17 | AI retrieval and citation evaluation | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-18 | Security and authorization tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-19 | Load tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-20 | Soak tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-21 | Failure-injection tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-22 | Backup and restore tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-23 | Rollback tests | — | — | Verify where applicable | — | Incomplete implementation |
-| Q-24 | Production container smoke tests | — | — | Verify where applicable | — | Incomplete implementation |
+| Q-01 | Unit tests | CI and source test suites | API Jest suite | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-02 | Repository tests | CI and source test suites | Repository integration and tenant fixtures | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-03 | API integration tests | CI and source test suites | Controller and repository integration | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-04 | API HTTP E2E tests | CI and source test suites | Nest HTTP E2E | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-05 | Database migration tests | CI and source test suites | Checked-in migrations on PostgreSQL 17 | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-06 | API contract tests | CI and source test suites | Provider and HTTP contract tests | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-07 | Real PostgreSQL and pgvector integration | CI and source test suites | Hosted PostgreSQL and pgvector tests | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-08 | Real OpenSearch integration | CI and source test suites | Hosted OpenSearch index and outbox tests | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-09 | Real Redis integration | CI and source test suites | Hosted Redis and BullMQ fixture | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-10 | R2-compatible object storage integration | CI and source test suites | Hosted S3-compatible streaming fixture; live R2 pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-11 | Worker and queue integration | CI and source test suites | Worker and queue state and retry tests | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-12 | Provider contract and sandbox tests | CI and source test suites | Stripe, provider and scanner fixtures; live credentials pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-13 | Frontend component tests | CI and source test suites | Browser component regressions under controlled API states | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-14 | Authenticated browser E2E tests | CI and source test suites | Authenticated browser fixtures and repository real-service layer; full staging journey pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-15 | Accessibility regression tests | CI and source test suites | Axe public and entry route checks | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-16 | Responsive layout tests | CI and source test suites | Mobile landed layout and overflow browser assertion | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-17 | AI retrieval and citation evaluation | CI and source test suites | Retrieval evaluation CLI and citation fixtures | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-18 | Security and authorization tests | CI and source test suites | Cross-tenant and role denials and security unit tests | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-19 | Load tests | CI and source test suites | Bounded public-route load regression in CI | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-20 | Soak tests | CI and source test suites | Public-route soak harness; production-equivalent rehearsal pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-21 | Failure-injection tests | CI and source test suites | Injected database, queue and provider failures | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-22 | Backup and restore tests | CI and source test suites | Encrypted PostgreSQL and fixture-backed recovery regression; hosted provider restore pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-23 | Rollback tests | CI and source test suites | Rollout failure and rollback regression in Production images | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| Q-24 | Production container smoke tests | CI and source test suites | Non-root build, web smoke and worker readiness; live stack startup pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 
 ## U — Authenticated acceptance journeys
 
@@ -355,26 +355,26 @@ Default dependency for this group: Matching product workflows and test services.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| U-01 | Registration, verification and login | — | — | Verify where applicable | — | Incomplete implementation |
-| U-02 | Password recovery | — | — | Verify where applicable | — | Incomplete implementation |
-| U-03 | Personal knowledge creation | — | — | Verify where applicable | — | Incomplete implementation |
-| U-04 | Organization creation and invitations | — | — | Verify where applicable | — | Incomplete implementation |
-| U-05 | Team workspace collaboration | — | — | Verify where applicable | — | Incomplete implementation |
-| U-06 | Mentions and notifications | — | — | Verify where applicable | — | Incomplete implementation |
-| U-07 | Version history and restoration | — | — | Verify where applicable | — | Incomplete implementation |
-| U-08 | Document upload, scanning and processing | — | — | Verify where applicable | — | Incomplete implementation |
-| U-09 | Document previews and bulk ingestion | — | — | Verify where applicable | — | Incomplete implementation |
-| U-10 | Search and grounded AI assistance | — | — | Verify where applicable | — | Incomplete implementation |
-| U-11 | Persistent summaries and automatic organization | — | — | Verify where applicable | — | Incomplete implementation |
-| U-12 | Knowledge graph exploration | — | — | Verify where applicable | — | Incomplete implementation |
-| U-13 | AI memory management | — | — | Verify where applicable | — | Incomplete implementation |
-| U-14 | Multi-step research execution and approvals | — | — | Verify where applicable | — | Incomplete implementation |
-| U-15 | Billing lifecycle and entitlement enforcement | — | — | Verify where applicable | — | Incomplete implementation |
-| U-16 | Usage metering and quota enforcement | — | — | Verify where applicable | — | Incomplete implementation |
-| U-17 | Webhook and integration management | — | — | Verify where applicable | — | Incomplete implementation |
-| U-18 | Membership and session revocation | — | — | Verify where applicable | — | Incomplete implementation |
-| U-19 | Data export and deletion | A-08, A-09, A-10 and H-24 | Reuse erasure and archive journeys | See primary authorization evidence | Browser fixtures cover the implemented journeys. Organization export and real-service acceptance remain open. | Incomplete implementation |
-| U-20 | Operational failure and recovery | — | — | Verify where applicable | — | Incomplete implementation |
+| U-01 | Registration, verification and login | A-01–06 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-02 | Password recovery | A-04–06 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-03 | Personal knowledge creation | G-08 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-04 | Organization creation and invitations | A-10 and B-07 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-05 | Team workspace collaboration | B-01–14 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-06 | Mentions and notifications | B-01–06 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-07 | Version history and restoration | B-08 and B-09 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-08 | Document upload, scanning and processing | C-01–14 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-09 | Document previews and bulk ingestion | C visual and ingestion UI | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-10 | Search and grounded AI assistance | D-01–11 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-11 | Persistent summaries and automatic organization | D-01–11 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-12 | Knowledge graph exploration | D-12–20 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-13 | AI memory management | D-21–29 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-14 | Multi-step research execution and approvals | D-30–49 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-15 | Billing lifecycle and entitlement enforcement | E provider and entitlement evidence | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-16 | Usage metering and quota enforcement | E metering and quotas | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-17 | Webhook and integration management | F integration and webhook evidence | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-18 | Membership and session revocation | A-06 and H-04 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-19 | Data export and deletion | A-08–10 and B-12 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| U-20 | Operational failure and recovery | J-07–24 | Reuse corresponding browser and provider or database coverage; staging walkthrough pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 
 ## R — Deployment handover
 
@@ -382,26 +382,26 @@ Default dependency for this group: I deployment and J operations.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| R-01 | Selected deployment architecture | — | — | Verify where applicable | — | Incomplete implementation |
-| R-02 | Required hosting and managed services | — | — | Verify where applicable | — | Incomplete implementation |
-| R-03 | Required provider accounts | — | — | Verify where applicable | — | Incomplete implementation |
-| R-04 | Infrastructure cost assumptions | — | — | Verify where applicable | — | Incomplete implementation |
-| R-05 | Environment variable inventory | — | — | Verify where applicable | — | Incomplete implementation |
-| R-06 | Required and optional credentials | — | — | Verify where applicable | — | Incomplete implementation |
-| R-07 | Secret configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| R-08 | DNS configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| R-09 | Infrastructure provisioning commands | — | — | Verify where applicable | — | Incomplete implementation |
-| R-10 | Container registry configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| R-11 | Database initialization and migrations | — | — | Verify where applicable | — | Incomplete implementation |
-| R-12 | Staging deployment | — | — | Verify where applicable | — | Incomplete implementation |
-| R-13 | Staging acceptance | — | — | Verify where applicable | — | Incomplete implementation |
-| R-14 | Production deployment | — | — | Verify where applicable | — | Incomplete implementation |
-| R-15 | Production smoke verification | — | — | Verify where applicable | — | Incomplete implementation |
-| R-16 | Backup and restore | — | — | Verify where applicable | — | Incomplete implementation |
-| R-17 | Rollback | — | — | Verify where applicable | — | Incomplete implementation |
-| R-18 | Monitoring and alerts | — | — | Verify where applicable | — | Incomplete implementation |
-| R-19 | Troubleshooting | — | — | Verify where applicable | — | Incomplete implementation |
-| R-20 | Operational handover | — | — | Verify where applicable | — | Incomplete implementation |
+| R-01 | Selected deployment architecture | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-02 | Required hosting and managed services | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-03 | Required provider accounts | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-04 | Infrastructure cost assumptions | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-05 | Environment variable inventory | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-06 | Required and optional credentials | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-07 | Secret configuration | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-08 | DNS configuration | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-09 | Infrastructure provisioning commands | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-10 | Container registry configuration | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-11 | Database initialization and migrations | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-12 | Staging deployment | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-13 | Staging acceptance | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-14 | Production deployment | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-15 | Production smoke verification | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-16 | Backup and restore | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-17 | Rollback | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-18 | Monitoring and alerts | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-19 | Troubleshooting | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| R-20 | Operational handover | I and J deployment evidence | See deployment handover and managed-service and operations runbooks; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 
 ## M — Supplemental original release brief
 
@@ -409,317 +409,317 @@ Default dependency for this group: Matching main workstream.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| M-01 | Registration, authentication and logout | — | — | Verify where applicable | — | Incomplete implementation |
-| M-02 | Email verification and password recovery | — | — | Verify where applicable | — | Incomplete implementation |
-| M-03 | Secure session lifecycle | — | — | Verify where applicable | — | Incomplete implementation |
-| M-04 | Personal workspaces | — | — | Verify where applicable | — | Incomplete implementation |
-| M-05 | Team and organization workspaces | — | — | Verify where applicable | — | Incomplete implementation |
-| M-06 | Workspace creation, switching and management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-07 | Organization settings and administration | B-07 and B-14 | Shared administration and settings | See B-07 and B-14 | Reuse their implementation and test evidence | Implemented |
-| M-08 | OWNER, ADMIN and MEMBER authorization | — | — | Verify where applicable | — | Incomplete implementation |
-| M-09 | Invitation creation, delivery, acceptance, expiration and revocation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-10 | Real email provider integration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-11 | Member management and role changes | — | — | Verify where applicable | — | Incomplete implementation |
-| M-12 | Last-owner protection | — | — | Verify where applicable | — | Incomplete implementation |
-| M-13 | Account settings and preferences | — | — | Verify where applicable | — | Incomplete implementation |
-| M-14 | Personal data export and account deletion | A-08 and A-09 | Shared account erasure and archive implementations | See A-08 and A-09 | Reuse their database and browser evidence. Live storage acceptance is pending. | Implemented; external verification pending |
-| M-15 | Content creation, editing and deletion | — | — | Verify where applicable | — | Incomplete implementation |
-| M-16 | Existing block-based editor | — | — | Verify where applicable | — | Incomplete implementation |
-| M-17 | Folder hierarchy and organization | — | — | Verify where applicable | — | Incomplete implementation |
-| M-18 | Tags and categorization | — | — | Verify where applicable | — | Incomplete implementation |
-| M-19 | Attachments and document management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-20 | Search, filtering, sorting and pagination | — | — | Verify where applicable | — | Incomplete implementation |
-| M-21 | Trash, restoration and permanent deletion | — | — | Verify where applicable | — | Incomplete implementation |
-| M-22 | Version comparison and visual diffs | B-08 and B-09 | Shared history and before/after comparison | See B-09 | Reuse comparison and restore tests. Live verification remains pending. | Implemented; external verification pending |
-| M-23 | Richer block and attachment snapshots | — | — | Verify where applicable | — | Incomplete implementation |
-| M-24 | Import and export | — | — | Verify where applicable | — | Incomplete implementation |
-| M-25 | Universal capture and browser-extension workflows where required by the roadmap | B-13 | Shared quick capture and extension | See B-13 | Reuse the browser and extension evidence. Staging verification remains pending. | Implemented; external verification pending |
-| M-26 | Consistent personal and team workspace behavior | — | — | Verify where applicable | — | Incomplete implementation |
-| M-27 | Real invitation email delivery | — | — | Verify where applicable | — | Incomplete implementation |
-| M-28 | Threaded discussions and replies | — | — | Verify where applicable | — | Incomplete implementation |
-| M-29 | Mention notifications | — | — | Verify where applicable | — | Incomplete implementation |
-| M-30 | In-app notification inbox | — | — | Verify where applicable | — | Incomplete implementation |
-| M-31 | Read and unread notification state | — | — | Verify where applicable | — | Incomplete implementation |
-| M-32 | Email and push notification delivery preferences | B-04 and B-05 | Shared Account settings and delivery workers | See B-04 and B-05 | Reuse their database and browser tests. Live delivery remains pending. | Implemented; external verification pending |
-| M-33 | Content activity history | — | — | Verify where applicable | — | Incomplete implementation |
-| M-34 | Organization activity feed | B-06 | Shared workspace and organization activity | See B-06 | Reuse B-06 evidence. Live verification remains pending. | Implemented; external verification pending |
-| M-35 | Organization audit viewer | B-07 | Shared organization audit | See B-07 | Reuse scoped audit coverage. Live verification remains pending. | Implemented; external verification pending |
-| M-36 | Version comparison | B-09 | Shared comparison view | See B-09 | Reuse B-09 evidence. Live verification remains pending. | Implemented; external verification pending |
-| M-37 | Author-specific comment editing and deletion | — | — | Verify where applicable | — | Incomplete implementation |
-| M-38 | Organization administration and collaboration controls | — | — | Verify where applicable | — | Incomplete implementation |
-| M-39 | Secure file upload and validation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-40 | File signature and MIME-type validation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-41 | Configurable upload size and storage limits | — | — | Verify where applicable | — | Incomplete implementation |
-| M-42 | Malware scanning and quarantine | — | — | Verify where applicable | — | Incomplete implementation |
-| M-43 | Text extraction from supported document formats | — | — | Verify where applicable | — | Incomplete implementation |
-| M-44 | Document thumbnail and preview generation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-45 | Asynchronous processing and status tracking | — | — | Verify where applicable | — | Incomplete implementation |
-| M-46 | Text chunking and embedding generation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-47 | Processing quotas | See C-12 | Shared workspace quota enforcement | See C-12 | See C-12 | Implemented; external verification pending |
-| M-48 | Failed processing retries | — | — | Verify where applicable | — | Incomplete implementation |
-| M-49 | Dispatcher dead-letter inspection and recovery | See C-13 and C-14 | Shared retry and replay evidence | See C-14 | See C-14 | Implemented; external verification pending |
-| M-50 | Secure authenticated downloads | — | — | Verify where applicable | — | Incomplete implementation |
-| M-51 | Attachment deletion and derived-data cleanup | — | — | Verify where applicable | — | Incomplete implementation |
-| M-52 | Lexical retrieval | — | — | Verify where applicable | — | Incomplete implementation |
-| M-53 | Semantic vector retrieval | — | — | Verify where applicable | — | Incomplete implementation |
-| M-54 | Hybrid retrieval and ranking | — | — | Verify where applicable | — | Incomplete implementation |
-| M-55 | Workspace-aware search and retrieval | — | — | Verify where applicable | — | Incomplete implementation |
-| M-56 | Grounded assistant responses | — | — | Verify where applicable | — | Incomplete implementation |
-| M-57 | Source citations and source navigation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-58 | Relevant document excerpts | — | — | Verify where applicable | — | Incomplete implementation |
-| M-59 | Citation verification | — | — | Verify where applicable | — | Incomplete implementation |
-| M-60 | Retrieval confidence and insufficient-evidence behavior | — | — | Verify where applicable | — | Incomplete implementation |
-| M-61 | Prompt-injection and untrusted-document protections | — | — | Verify where applicable | — | Incomplete implementation |
-| M-62 | Provider error handling and fallback behavior | — | — | Verify where applicable | — | Incomplete implementation |
-| M-63 | Configurable persistent AI summaries | — | — | Verify where applicable | — | Incomplete implementation |
-| M-64 | Summary regeneration and provenance | — | — | Verify where applicable | — | Incomplete implementation |
-| M-65 | Knowledge graph persistence | — | — | Verify where applicable | — | Incomplete implementation |
-| M-66 | Interactive knowledge graph visualization | — | — | Verify where applicable | — | Incomplete implementation |
-| M-67 | Relationship exploration and source navigation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-68 | Memory provenance and source references | — | — | Verify where applicable | — | Incomplete implementation |
-| M-69 | Memory inspection, editing and deletion | — | — | Verify where applicable | — | Incomplete implementation |
-| M-70 | Memory retention controls | — | — | Verify where applicable | — | Incomplete implementation |
-| M-71 | Privacy and tenant isolation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-72 | Multi-step research workflows | — | — | Verify where applicable | — | Incomplete implementation |
-| M-73 | Agent execution lifecycle | — | — | Verify where applicable | — | Incomplete implementation |
-| M-74 | Workflow status and execution history | — | — | Verify where applicable | — | Incomplete implementation |
-| M-75 | Explicit approval gates for sensitive actions | — | — | Verify where applicable | — | Incomplete implementation |
-| M-76 | Cancellation, timeouts and retry limits | — | — | Verify where applicable | — | Incomplete implementation |
-| M-77 | Protection against unauthorized tool execution | — | — | Verify where applicable | — | Incomplete implementation |
-| M-78 | Grounded research outputs with citations | — | — | Verify where applicable | — | Incomplete implementation |
-| M-79 | Real billing provider adapter | — | — | Verify where applicable | — | Incomplete implementation |
-| M-80 | Configurable pricing plans | — | — | Verify where applicable | — | Incomplete implementation |
-| M-81 | Free and paid plan entitlements | — | — | Verify where applicable | — | Incomplete implementation |
-| M-82 | Checkout integration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-83 | Subscription upgrades and downgrades | — | — | Verify where applicable | — | Incomplete implementation |
-| M-84 | Cancellation and renewal behavior | — | — | Verify where applicable | — | Incomplete implementation |
-| M-85 | Billing status and subscription history | — | — | Verify where applicable | — | Incomplete implementation |
-| M-86 | Webhook replay protection | — | — | Verify where applicable | — | Incomplete implementation |
-| M-87 | Server-side entitlement enforcement | — | — | Verify where applicable | — | Incomplete implementation |
-| M-88 | Organization-level usage limits | — | — | Verify where applicable | — | Incomplete implementation |
-| M-89 | Billing and usage management UI | — | — | Verify where applicable | — | Incomplete implementation |
-| M-90 | Administrative subscription visibility | — | — | Verify where applicable | — | Incomplete implementation |
-| M-91 | Secure API key generation and hashing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-92 | Key expiration, rotation and revocation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-93 | Webhook retries and replay controls | — | — | Verify where applicable | — | Incomplete implementation |
-| M-94 | Webhook delivery history | — | — | Verify where applicable | — | Incomplete implementation |
-| M-95 | Secure encrypted integration credential storage | — | — | Verify where applicable | — | Incomplete implementation |
-| M-96 | Integration health and synchronization status | — | — | Verify where applicable | — | Incomplete implementation |
-| M-97 | Integration disconnect and credential revocation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-98 | Marketing landing page | — | — | Verify where applicable | — | Incomplete implementation |
-| M-99 | Product capabilities | — | — | Verify where applicable | — | Incomplete implementation |
-| M-100 | Pricing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-101 | Contact or support entry point | — | — | Verify where applicable | — | Incomplete implementation |
-| M-102 | Privacy policy and terms templates requiring owner approval where appropriate | — | — | Verify where applicable | — | Incomplete implementation |
-| M-103 | Appropriate SEO metadata | — | — | Verify where applicable | — | Incomplete implementation |
-| M-104 | Social sharing metadata | — | — | Verify where applicable | — | Incomplete implementation |
-| M-105 | Favicon and consistent branding | — | — | Verify where applicable | — | Incomplete implementation |
-| M-106 | Login | — | — | Verify where applicable | — | Incomplete implementation |
-| M-107 | Registration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-108 | Initial onboarding | — | — | Verify where applicable | — | Incomplete implementation |
-| M-109 | Personal and organization workspace setup | — | — | Verify where applicable | — | Incomplete implementation |
-| M-110 | Knowledge library | — | — | Verify where applicable | — | Incomplete implementation |
-| M-111 | Content editor | — | — | Verify where applicable | — | Incomplete implementation |
-| M-112 | Folder and tag management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-113 | Search | — | — | Verify where applicable | — | Incomplete implementation |
-| M-114 | AI assistant | — | — | Verify where applicable | — | Incomplete implementation |
-| M-115 | Document processing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-116 | Document previews | — | — | Verify where applicable | — | Incomplete implementation |
-| M-117 | AI memory | — | — | Verify where applicable | — | Incomplete implementation |
-| M-118 | Trash and recovery | — | — | Verify where applicable | — | Incomplete implementation |
-| M-119 | Pricing and subscription management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-120 | Billing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-121 | Usage and quota management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-122 | Integration management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-123 | Organization settings | — | — | Verify where applicable | — | Incomplete implementation |
-| M-124 | Member management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-125 | Security and session management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-126 | Activity and audit views | — | — | Verify where applicable | — | Incomplete implementation |
-| M-127 | Authorized administrative interfaces | — | — | Verify where applicable | — | Incomplete implementation |
-| M-128 | Consistent design tokens | — | — | Verify where applicable | — | Incomplete implementation |
-| M-129 | Professional typography | — | — | Verify where applicable | — | Incomplete implementation |
-| M-130 | Consistent spacing and visual hierarchy | — | — | Verify where applicable | — | Incomplete implementation |
-| M-131 | Reusable accessible components | — | — | Verify where applicable | — | Incomplete implementation |
-| M-132 | Responsive desktop, tablet and mobile layouts | — | — | Verify where applicable | — | Incomplete implementation |
-| M-133 | Consistent navigation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-134 | Purposeful, performant animations | — | — | Verify where applicable | — | Incomplete implementation |
-| M-135 | Clear loading, empty, success and error states | — | — | Verify where applicable | — | Incomplete implementation |
-| M-136 | Keyboard accessibility | — | — | Verify where applicable | — | Incomplete implementation |
-| M-137 | Visible focus indicators | — | — | Verify where applicable | — | Incomplete implementation |
-| M-138 | Reduced-motion support | — | — | Verify where applicable | — | Incomplete implementation |
-| M-139 | Accessible dialogs and interactive components | — | — | Verify where applicable | — | Incomplete implementation |
-| M-140 | WCAG 2.2 AA target | — | — | Verify where applicable | — | Incomplete implementation |
-| M-141 | Secure HttpOnly cookie design | — | — | Verify where applicable | — | Incomplete implementation |
-| M-142 | Appropriate Secure and SameSite attributes | — | — | Verify where applicable | — | Incomplete implementation |
-| M-143 | Refresh-token rotation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-144 | Refresh-token family tracking | — | — | Verify where applicable | — | Incomplete implementation |
-| M-145 | Refresh-token reuse detection | — | — | Verify where applicable | — | Incomplete implementation |
-| M-146 | Session expiration and revocation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-147 | Secure password recovery | — | — | Verify where applicable | — | Incomplete implementation |
-| M-148 | Authentication rate limiting | A-03 and A-14 | Shared authentication budget and persisted resend cooldown | See primary rows | Reuse their authorization and abuse regressions. Real-service acceptance remains pending. | Implemented; external verification pending |
-| M-149 | Role-based access control | — | — | Verify where applicable | — | Incomplete implementation |
-| M-150 | Membership revocation enforcement | — | — | Verify where applicable | — | Incomplete implementation |
+| M-01 | Registration, authentication and logout | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-02 | Email verification and password recovery | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-03 | Secure session lifecycle | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-04 | Personal workspaces | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-05 | Team and organization workspaces | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-06 | Workspace creation, switching and management | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-07 | Organization settings and administration | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-08 | OWNER, ADMIN and MEMBER authorization | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-09 | Invitation creation, delivery, acceptance, expiration and revocation | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-10 | Real email provider integration | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-11 | Member management and role changes | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-12 | Last-owner protection | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-13 | Account settings and preferences | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-14 | Personal data export and account deletion | A, B-07 and H-01–07 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-15 | Content creation, editing and deletion | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-16 | Existing block-based editor | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-17 | Folder hierarchy and organization | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-18 | Tags and categorization | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-19 | Attachments and document management | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-20 | Search, filtering, sorting and pagination | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-21 | Trash, restoration and permanent deletion | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-22 | Version comparison and visual diffs | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-23 | Richer block and attachment snapshots | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-24 | Import and export | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-25 | Universal capture and browser-extension workflows where required by the roadmap | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-26 | Consistent personal and team workspace behavior | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-27 | Real invitation email delivery | B-08–14 and G-07–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-28 | Threaded discussions and replies | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-29 | Mention notifications | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-30 | In-app notification inbox | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-31 | Read and unread notification state | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-32 | Email and push notification delivery preferences | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-33 | Content activity history | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-34 | Organization activity feed | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-35 | Organization audit viewer | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-36 | Version comparison | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-37 | Author-specific comment editing and deletion | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-38 | Organization administration and collaboration controls | B-01–09 and G-14–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-39 | Secure file upload and validation | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-40 | File signature and MIME-type validation | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-41 | Configurable upload size and storage limits | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-42 | Malware scanning and quarantine | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-43 | Text extraction from supported document formats | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-44 | Document thumbnail and preview generation | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-45 | Asynchronous processing and status tracking | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-46 | Text chunking and embedding generation | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-47 | Processing quotas | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-48 | Failed processing retries | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-49 | Dispatcher dead-letter inspection and recovery | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-50 | Secure authenticated downloads | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-51 | Attachment deletion and derived-data cleanup | C and H-14–15 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-52 | Lexical retrieval | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-53 | Semantic vector retrieval | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-54 | Hybrid retrieval and ranking | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-55 | Workspace-aware search and retrieval | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-56 | Grounded assistant responses | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-57 | Source citations and source navigation | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-58 | Relevant document excerpts | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-59 | Citation verification | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-60 | Retrieval confidence and insufficient-evidence behavior | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-61 | Prompt-injection and untrusted-document protections | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-62 | Provider error handling and fallback behavior | D retrieval and H-25–26 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-63 | Configurable persistent AI summaries | D-01–11 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-64 | Summary regeneration and provenance | D-01–11 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-65 | Knowledge graph persistence | D-12–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-66 | Interactive knowledge graph visualization | D-12–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-67 | Relationship exploration and source navigation | D-12–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-68 | Memory provenance and source references | D-21–29 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-69 | Memory inspection, editing and deletion | D-21–29 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-70 | Memory retention controls | D-21–29 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-71 | Privacy and tenant isolation | D-21–29 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-72 | Multi-step research workflows | D-30–49 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-73 | Agent execution lifecycle | D-30–49 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-74 | Workflow status and execution history | D-30–49 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-75 | Explicit approval gates for sensitive actions | D-30–49 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-76 | Cancellation, timeouts and retry limits | D-30–49 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-77 | Protection against unauthorized tool execution | D-30–49 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-78 | Grounded research outputs with citations | D-30–49 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-79 | Real billing provider adapter | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-80 | Configurable pricing plans | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-81 | Free and paid plan entitlements | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-82 | Checkout integration | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-83 | Subscription upgrades and downgrades | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-84 | Cancellation and renewal behavior | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-85 | Billing status and subscription history | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-86 | Webhook replay protection | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-87 | Server-side entitlement enforcement | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-88 | Organization-level usage limits | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-89 | Billing and usage management UI | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-90 | Administrative subscription visibility | E and G-17 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-91 | Secure API key generation and hashing | F and H-17–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-92 | Key expiration, rotation and revocation | F and H-17–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-93 | Webhook retries and replay controls | F and H-17–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-94 | Webhook delivery history | F and H-17–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-95 | Secure encrypted integration credential storage | F and H-17–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-96 | Integration health and synchronization status | F and H-17–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-97 | Integration disconnect and credential revocation | F and H-17–20 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-98 | Marketing landing page | G-01–03 and release drafts | Public landing, pricing, guide and support, metadata and owner-review policy drafts | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-99 | Product capabilities | G-01–03 and release drafts | Public landing, pricing, guide and support, metadata and owner-review policy drafts | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-100 | Pricing | G-01–03 and release drafts | Public landing, pricing, guide and support, metadata and owner-review policy drafts | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-101 | Contact or support entry point | G-01–03 and release drafts | Public landing, pricing, guide and support, metadata and owner-review policy drafts | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-102 | Privacy policy and terms templates requiring owner approval where appropriate | G-01–03 and release drafts | Public landing, pricing, guide and support, metadata and owner-review policy drafts | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-103 | Appropriate SEO metadata | G-01–03 and release drafts | Public landing, pricing, guide and support, metadata and owner-review policy drafts | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-104 | Social sharing metadata | G-01–03 and release drafts | Public landing, pricing, guide and support, metadata and owner-review policy drafts | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-105 | Favicon and consistent branding | G-01–03 and release drafts | Public landing, pricing, guide and support, metadata and owner-review policy drafts | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-106 | Login | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-107 | Registration | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-108 | Initial onboarding | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-109 | Personal and organization workspace setup | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-110 | Knowledge library | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-111 | Content editor | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-112 | Folder and tag management | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-113 | Search | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-114 | AI assistant | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-115 | Document processing | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-116 | Document previews | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-117 | AI memory | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-118 | Trash and recovery | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-119 | Pricing and subscription management | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-120 | Billing | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-121 | Usage and quota management | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-122 | Integration management | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-123 | Organization settings | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-124 | Member management | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-125 | Security and session management | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-126 | Activity and audit views | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-127 | Authorized administrative interfaces | G-04–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-128 | Consistent design tokens | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-129 | Professional typography | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-130 | Consistent spacing and visual hierarchy | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-131 | Reusable accessible components | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-132 | Responsive desktop, tablet and mobile layouts | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-133 | Consistent navigation | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-134 | Purposeful, performant animations | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-135 | Clear loading, empty, success and error states | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-136 | Keyboard accessibility | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-137 | Visible focus indicators | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-138 | Reduced-motion support | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-139 | Accessible dialogs and interactive components | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-140 | WCAG 2.2 AA target | G and Q-13–16 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-141 | Secure HttpOnly cookie design | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-142 | Appropriate Secure and SameSite attributes | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-143 | Refresh-token rotation | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-144 | Refresh-token family tracking | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-145 | Refresh-token reuse detection | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-146 | Session expiration and revocation | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-147 | Secure password recovery | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-148 | Authentication rate limiting | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-149 | Role-based access control | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-150 | Membership revocation enforcement | A and H-01–08 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 | M-151 | Workspace-aware cache keys | — | — | Verify where applicable | — | Incomplete implementation |
-| M-152 | Workspace-aware search and vector retrieval | — | — | Verify where applicable | — | Incomplete implementation |
-| M-153 | Workspace-aware file access | — | — | Verify where applicable | — | Incomplete implementation |
-| M-154 | Workspace-aware worker processing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-155 | Protection against insecure direct object references | — | — | Verify where applicable | — | Incomplete implementation |
-| M-156 | Input validation and output encoding | — | — | Verify where applicable | — | Incomplete implementation |
-| M-157 | SQL injection protection | — | — | Verify where applicable | — | Incomplete implementation |
-| M-158 | XSS protection | — | — | Verify where applicable | — | Incomplete implementation |
-| M-159 | SSRF protections for external resource ingestion and integrations | — | — | Verify where applicable | — | Incomplete implementation |
-| M-160 | Secure upload and download behavior | — | — | Verify where applicable | — | Incomplete implementation |
-| M-161 | Rate limiting by user, organization and expensive AI operation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-162 | API key hashing and scopes | — | — | Verify where applicable | — | Incomplete implementation |
-| M-163 | Webhook signature verification and replay prevention | — | — | Verify where applicable | — | Incomplete implementation |
-| M-164 | Secure integration credential encryption | — | — | Verify where applicable | — | Incomplete implementation |
-| M-165 | Content Security Policy appropriate to the frontend | — | — | Verify where applicable | — | Incomplete implementation |
-| M-166 | Data retention | — | — | Verify where applicable | — | Incomplete implementation |
-| M-167 | Data export | H-24 | Personal export uses A-09 | See A-09 | Reuse A-09 evidence. Organization export remains open. | Incomplete implementation |
-| M-168 | Account and organization deletion | A-08 and A-10 | Shared durable workspace purge | See A-08 and A-10 | Reuse both erasure regressions. Live storage acceptance remains open. | Implemented; external verification pending |
-| M-169 | Security audit events | — | — | Verify where applicable | — | Incomplete implementation |
-| M-170 | Security incident response runbook | — | — | Verify where applicable | — | Incomplete implementation |
-| M-171 | Access-review runbook | — | — | Verify where applicable | — | Incomplete implementation |
-| M-172 | CodeQL finding review | — | — | Verify where applicable | — | Incomplete implementation |
-| M-173 | Code scanning publication where repository settings permit | — | — | Verify where applicable | — | Incomplete implementation |
-| M-174 | Production Dockerfiles for web, API and worker | — | — | Verify where applicable | — | Incomplete implementation |
-| M-175 | Multi-stage builds | — | — | Verify where applicable | — | Incomplete implementation |
-| M-176 | Non-root runtime containers | — | — | Verify where applicable | — | Incomplete implementation |
-| M-177 | Reproducible dependency installation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-178 | Production container health checks | — | — | Verify where applicable | — | Incomplete implementation |
-| M-179 | Local development environment | — | — | Verify where applicable | — | Incomplete implementation |
-| M-180 | Staging environment configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-181 | Production environment configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-182 | Infrastructure-as-code or equivalent reproducible deployment configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-183 | Managed PostgreSQL configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-184 | pgvector extension initialization | — | — | Verify where applicable | — | Incomplete implementation |
-| M-185 | Database backup policy | — | — | Verify where applicable | — | Incomplete implementation |
-| M-186 | Secure OpenSearch configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-187 | OpenSearch access controls and snapshots | — | — | Verify where applicable | — | Incomplete implementation |
-| M-188 | Secure Redis authentication, TLS and persistence | — | — | Verify where applicable | — | Incomplete implementation |
-| M-189 | Network isolation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-190 | Cloudflare R2 private bucket configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-191 | Object lifecycle and encryption settings | — | — | Verify where applicable | — | Incomplete implementation |
-| M-192 | Secret rotation procedures | — | — | Verify where applicable | — | Incomplete implementation |
-| M-193 | Domain and DNS configuration instructions | — | — | Verify where applicable | — | Incomplete implementation |
-| M-194 | HTTPS and reverse proxy configuration | — | — | Verify where applicable | — | Incomplete implementation |
-| M-195 | Secure production headers | — | — | Verify where applicable | — | Incomplete implementation |
-| M-196 | Environment variable validation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-197 | Database migration execution | — | — | Verify where applicable | — | Incomplete implementation |
-| M-198 | Safe migration sequencing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-199 | Rollback procedures | — | — | Verify where applicable | — | Incomplete implementation |
-| M-200 | Release versioning | — | — | Verify where applicable | — | Incomplete implementation |
-| M-201 | Automated deployment smoke tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-202 | Frozen-lockfile installation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-203 | Prisma generation and validation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-204 | Lint | — | — | Verify where applicable | — | Incomplete implementation |
-| M-205 | Type checking | — | — | Verify where applicable | — | Incomplete implementation |
-| M-206 | Unit tests and coverage | — | — | Verify where applicable | — | Incomplete implementation |
-| M-207 | Database integration tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-208 | OpenSearch integration tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-209 | Browser smoke tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-210 | Accessibility checks | — | — | Verify where applicable | — | Incomplete implementation |
-| M-211 | CodeQL | — | — | Verify where applicable | — | Incomplete implementation |
-| M-212 | Dependency vulnerability audit | — | — | Verify where applicable | — | Incomplete implementation |
-| M-213 | Application builds | — | — | Verify where applicable | — | Incomplete implementation |
-| M-214 | Production container builds | — | — | Verify where applicable | — | Incomplete implementation |
-| M-215 | Release artifact creation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-216 | Staging smoke and acceptance checks | — | — | Verify where applicable | — | Incomplete implementation |
-| M-217 | Production deployment with approval gates | — | — | Verify where applicable | — | Incomplete implementation |
-| M-218 | Post-deployment verification | — | — | Verify where applicable | — | Incomplete implementation |
-| M-219 | Rollback execution | — | — | Verify where applicable | — | Incomplete implementation |
-| M-220 | Structured application logs | — | — | Verify where applicable | — | Incomplete implementation |
-| M-221 | Request and execution correlation IDs | — | — | Verify where applicable | — | Incomplete implementation |
-| M-222 | Sensitive-data redaction | — | — | Verify where applicable | — | Incomplete implementation |
-| M-223 | Worker concurrency limits | — | — | Verify where applicable | — | Incomplete implementation |
-| M-224 | Dead-letter inspection | — | — | Verify where applicable | — | Incomplete implementation |
-| M-225 | Dead-letter replay and retention | — | — | Verify where applicable | — | Incomplete implementation |
-| M-226 | Search indexing reconciliation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-227 | Search index rebuild procedures | — | — | Verify where applicable | — | Incomplete implementation |
-| M-228 | Vector re-embedding procedures | — | — | Verify where applicable | — | Incomplete implementation |
-| M-229 | Tested restore procedures | — | — | Verify where applicable | — | Incomplete implementation |
-| M-230 | Disaster recovery | — | — | Verify where applicable | — | Incomplete implementation |
-| M-231 | Documented recovery-time and recovery-point objectives | — | — | Verify where applicable | — | Incomplete implementation |
-| M-232 | On-call and incident response runbooks | — | — | Verify where applicable | — | Incomplete implementation |
-| M-233 | AI and infrastructure cost monitoring | — | — | Verify where applicable | — | Incomplete implementation |
-| M-234 | Resource quota enforcement | — | — | Verify where applicable | — | Incomplete implementation |
-| M-235 | HTTP E2E tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-236 | Authentication and authorization tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-237 | Session rotation and reuse detection tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-238 | Cross-tenant isolation tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-239 | Membership revocation tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-240 | File upload and quarantine tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-241 | Notification delivery tests | B-02, B-03, B-04 and B-05 | Shared inbox, preferences and delivery tests | See primary notification rows | Database and browser fixtures pass for the implemented channels. Live verification remains pending. | Implemented; external verification pending |
-| M-242 | Billing webhook and idempotency tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-243 | Entitlement and quota tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-244 | API key lifecycle tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-245 | Integration credential security tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-246 | Agent permission and approval tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-247 | PostgreSQL and pgvector | — | — | Verify where applicable | — | Incomplete implementation |
-| M-248 | OpenSearch | — | — | Verify where applicable | — | Incomplete implementation |
-| M-249 | Redis | — | — | Verify where applicable | — | Incomplete implementation |
-| M-250 | R2-compatible object storage | — | — | Verify where applicable | — | Incomplete implementation |
-| M-251 | Worker and queue infrastructure | — | — | Verify where applicable | — | Incomplete implementation |
-| M-252 | Configured provider sandbox environments | — | — | Verify where applicable | — | Incomplete implementation |
-| M-253 | Retrieval evaluation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-254 | Workspace isolation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-255 | Prompt-injection resistance | — | — | Verify where applicable | — | Incomplete implementation |
-| M-256 | Agent tool permission boundaries | — | — | Verify where applicable | — | Incomplete implementation |
-| M-257 | Provider failure handling | — | — | Verify where applicable | — | Incomplete implementation |
-| M-258 | Token and cost limits | — | — | Verify where applicable | — | Incomplete implementation |
-| M-259 | Component tests | — | — | Verify where applicable | — | Incomplete implementation |
-| M-260 | Form validation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-261 | Responsive layout regression | — | — | Verify where applicable | — | Incomplete implementation |
-| M-262 | Keyboard navigation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-263 | Accessibility regression | — | — | Verify where applicable | — | Incomplete implementation |
-| M-264 | Authenticated browser E2E | — | — | Verify where applicable | — | Incomplete implementation |
-| M-265 | Loading, empty and error states | — | — | Verify where applicable | — | Incomplete implementation |
-| M-266 | Complete user journeys | — | — | Verify where applicable | — | Incomplete implementation |
-| M-267 | Load testing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-268 | Soak testing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-269 | Failure-injection testing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-270 | Performance regression testing | — | — | Verify where applicable | — | Incomplete implementation |
-| M-271 | Backup and restore drills | — | — | Verify where applicable | — | Incomplete implementation |
-| M-272 | Rollback drills | — | — | Verify where applicable | — | Incomplete implementation |
-| M-273 | README | — | — | Verify where applicable | — | Incomplete implementation |
-| M-274 | Product overview | — | — | Verify where applicable | — | Incomplete implementation |
-| M-275 | Architecture documentation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-276 | Architecture decision records | — | — | Verify where applicable | — | Incomplete implementation |
-| M-277 | Developer setup guide | — | — | Verify where applicable | — | Incomplete implementation |
-| M-278 | API documentation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-279 | User documentation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-280 | Environment variable reference | — | — | Verify where applicable | — | Incomplete implementation |
-| M-281 | Deployment guide | — | — | Verify where applicable | — | Incomplete implementation |
-| M-282 | Infrastructure architecture | — | — | Verify where applicable | — | Incomplete implementation |
-| M-283 | Security documentation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-284 | Accessibility documentation | — | — | Verify where applicable | — | Incomplete implementation |
-| M-285 | Backup and recovery guide | — | — | Verify where applicable | — | Incomplete implementation |
-| M-286 | Operational runbooks | — | — | Verify where applicable | — | Incomplete implementation |
-| M-287 | Troubleshooting guide | — | — | Verify where applicable | — | Incomplete implementation |
-| M-288 | Research evaluation methodology | — | — | Verify where applicable | — | Incomplete implementation |
+| M-152 | Workspace-aware search and vector retrieval | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-153 | Workspace-aware file access | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-154 | Workspace-aware worker processing | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-155 | Protection against insecure direct object references | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-156 | Input validation and output encoding | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-157 | SQL injection protection | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-158 | XSS protection | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-159 | SSRF protections for external resource ingestion and integrations | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-160 | Secure upload and download behavior | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-161 | Rate limiting by user, organization and expensive AI operation | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-162 | API key hashing and scopes | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-163 | Webhook signature verification and replay prevention | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-164 | Secure integration credential encryption | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-165 | Content Security Policy appropriate to the frontend | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-166 | Data retention | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-167 | Data export | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-168 | Account and organization deletion | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-169 | Security audit events | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-170 | Security incident response runbook | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-171 | Access-review runbook | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-172 | CodeQL finding review | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-173 | Code scanning publication where repository settings permit | H, C, D and F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-174 | Production Dockerfiles for web, API and worker | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-175 | Multi-stage builds | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-176 | Non-root runtime containers | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-177 | Reproducible dependency installation | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-178 | Production container health checks | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-179 | Local development environment | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-180 | Staging environment configuration | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-181 | Production environment configuration | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-182 | Infrastructure-as-code or equivalent reproducible deployment configuration | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-183 | Managed PostgreSQL configuration | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-184 | pgvector extension initialization | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-185 | Database backup policy | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-186 | Secure OpenSearch configuration | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-187 | OpenSearch access controls and snapshots | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-188 | Secure Redis authentication, TLS and persistence | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-189 | Network isolation | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-190 | Cloudflare R2 private bucket configuration | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-191 | Object lifecycle and encryption settings | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-192 | Secret rotation procedures | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-193 | Domain and DNS configuration instructions | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-194 | HTTPS and reverse proxy configuration | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-195 | Secure production headers | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-196 | Environment variable validation | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-197 | Database migration execution | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-198 | Safe migration sequencing | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-199 | Rollback procedures | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-200 | Release versioning | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-201 | Automated deployment smoke tests | I and R | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-202 | Frozen-lockfile installation | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-203 | Prisma generation and validation | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-204 | Lint | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-205 | Type checking | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-206 | Unit tests and coverage | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-207 | Database integration tests | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-208 | OpenSearch integration tests | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-209 | Browser smoke tests | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-210 | Accessibility checks | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-211 | CodeQL | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-212 | Dependency vulnerability audit | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-213 | Application builds | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-214 | Production container builds | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-215 | Release artifact creation | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-216 | Staging smoke and acceptance checks | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-217 | Production deployment with approval gates | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-218 | Post-deployment verification | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-219 | Rollback execution | I, Q and hosted CI | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-220 | Structured application logs | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-221 | Request and execution correlation IDs | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-222 | Sensitive-data redaction | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-223 | Worker concurrency limits | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-224 | Dead-letter inspection | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-225 | Dead-letter replay and retention | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-226 | Search indexing reconciliation | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-227 | Search index rebuild procedures | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-228 | Vector re-embedding procedures | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-229 | Tested restore procedures | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-230 | Disaster recovery | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-231 | Documented recovery-time and recovery-point objectives | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-232 | On-call and incident response runbooks | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-233 | AI and infrastructure cost monitoring | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-234 | Resource quota enforcement | J and H-21 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-235 | HTTP E2E tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-236 | Authentication and authorization tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-237 | Session rotation and reuse detection tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-238 | Cross-tenant isolation tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-239 | Membership revocation tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-240 | File upload and quarantine tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-241 | Notification delivery tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-242 | Billing webhook and idempotency tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-243 | Entitlement and quota tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-244 | API key lifecycle tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-245 | Integration credential security tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-246 | Agent permission and approval tests | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-247 | PostgreSQL and pgvector | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-248 | OpenSearch | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-249 | Redis | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-250 | R2-compatible object storage | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-251 | Worker and queue infrastructure | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-252 | Configured provider sandbox environments | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-253 | Retrieval evaluation | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-254 | Workspace isolation | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-255 | Prompt-injection resistance | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-256 | Agent tool permission boundaries | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-257 | Provider failure handling | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-258 | Token and cost limits | Q and corresponding A–F tests | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-259 | Component tests | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-260 | Form validation | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-261 | Responsive layout regression | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-262 | Keyboard navigation | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-263 | Accessibility regression | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-264 | Authenticated browser E2E | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-265 | Loading, empty and error states | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-266 | Complete user journeys | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-267 | Load testing | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-268 | Soak testing | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-269 | Failure-injection testing | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-270 | Performance regression testing | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-271 | Backup and restore drills | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-272 | Rollback drills | Q-13–24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-273 | README | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-274 | Product overview | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-275 | Architecture documentation | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-276 | Architecture decision records | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-277 | Developer setup guide | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-278 | API documentation | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-279 | User documentation | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-280 | Environment variable reference | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-281 | Deployment guide | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-282 | Infrastructure architecture | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-283 | Security documentation | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-284 | Accessibility documentation | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-285 | Backup and recovery guide | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-286 | Operational runbooks | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-287 | Troubleshooting guide | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-288 | Research evaluation methodology | Repository documentation, developer API, deployment and operation runbooks | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 | M-289 | Actual benchmark results | — | — | Verify where applicable | — | Incomplete implementation |
-| M-290 | Known limitations | — | — | Verify where applicable | — | Incomplete implementation |
-| M-291 | Third-party dependencies and licenses | — | — | Verify where applicable | — | Incomplete implementation |
-| M-292 | Release notes and changelog | — | — | Verify where applicable | — | Incomplete implementation |
-| M-293 | Selected hosting architecture | — | — | Verify where applicable | — | Incomplete implementation |
-| M-294 | Required infrastructure services | — | — | Verify where applicable | — | Incomplete implementation |
-| M-295 | Estimated infrastructure cost assumptions | — | — | Verify where applicable | — | Incomplete implementation |
-| M-296 | Required environment variables | — | — | Verify where applicable | — | Incomplete implementation |
-| M-297 | Secret configuration instructions | — | — | Verify where applicable | — | Incomplete implementation |
-| M-298 | DNS and domain setup | — | — | Verify where applicable | — | Incomplete implementation |
-| M-299 | Database initialization and migration commands | — | — | Verify where applicable | — | Incomplete implementation |
-| M-300 | Staging deployment commands | — | — | Verify where applicable | — | Incomplete implementation |
-| M-301 | Staging acceptance checks | — | — | Verify where applicable | — | Incomplete implementation |
-| M-302 | Production deployment commands | — | — | Verify where applicable | — | Incomplete implementation |
-| M-303 | Post-deployment smoke checks | — | — | Verify where applicable | — | Incomplete implementation |
-| M-304 | Backup and restore commands | — | — | Verify where applicable | — | Incomplete implementation |
-| M-305 | Rollback commands | — | — | Verify where applicable | — | Incomplete implementation |
-| M-306 | Monitoring and alerting setup | — | — | Verify where applicable | — | Incomplete implementation |
-| M-307 | Troubleshooting instructions | — | — | Verify where applicable | — | Incomplete implementation |
-| M-308 | Completed and verified engineering work | — | — | Verify where applicable | — | Incomplete implementation |
-| M-309 | Completed engineering work awaiting real-provider verification | — | — | Verify where applicable | — | Incomplete implementation |
-| M-310 | External infrastructure and credential prerequisites | — | — | Verify where applicable | — | Incomplete implementation |
-| M-311 | Actual unresolved engineering defects | — | — | Verify where applicable | — | Incomplete implementation |
+| M-290 | Known limitations | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-291 | Third-party dependencies and licenses | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-292 | Release notes and changelog | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-293 | Selected hosting architecture | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-294 | Required infrastructure services | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-295 | Estimated infrastructure cost assumptions | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-296 | Required environment variables | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-297 | Secret configuration instructions | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-298 | DNS and domain setup | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-299 | Database initialization and migration commands | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-300 | Staging deployment commands | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-301 | Staging acceptance checks | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-302 | Production deployment commands | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-303 | Post-deployment smoke checks | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-304 | Backup and restore commands | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-305 | Rollback commands | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-306 | Monitoring and alerting setup | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-307 | Troubleshooting instructions | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-308 | Completed and verified engineering work | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-309 | Completed engineering work awaiting real-provider verification | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-310 | External infrastructure and credential prerequisites | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| M-311 | Actual unresolved engineering defects | Release acceptance, deployment handover, SBOM and release notes | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
 
 ## P — Supplemental roadmap requirements
 
@@ -727,72 +727,72 @@ Default dependency for this group: Matching roadmap workstream.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| P-01 | Full live cross-tenant browser journey across two authenticated users and production-equivalent services | — | — | Verify where applicable | — | Incomplete implementation |
-| P-02 | Live invitation delivery verification with a verified sending domain | — | — | Verify where applicable | — | Incomplete implementation |
-| P-03 | Mention autocomplete, mention delivery, and workspace-aware notification links | — | — | Verify where applicable | — | Incomplete implementation |
-| P-04 | Richer block and attachment snapshots and restoration | B-08 and B-09 | Shared version service and history UI | See B-08 and B-09 | Reuse their database and browser evidence. Live R2 and scanner verification remains pending. | Implemented; external verification pending |
-| P-05 | Activity feed and organization audit viewer | B-06 and B-07 | Shared activity and audit views | See B-06 and B-07 | Reuse their evidence. Live verification remains pending. | Implemented; external verification pending |
-| P-06 | Production OCR provider integration and operational quotas | — | — | Verify where applicable | — | Incomplete implementation |
-| P-07 | Thumbnail and preview generation workers | — | — | Verify where applicable | — | Incomplete implementation |
-| P-08 | Bulk ingestion and batch status | — | — | Verify where applicable | — | Incomplete implementation |
-| P-09 | Document classification and operational recovery for dispatcher dead letters | See C-11 and C-14 | Shared classifier and operator recovery evidence | See C-11 and C-14 | See C-11 and C-14 | Implemented; external verification pending |
-| P-10 | Import/export workflows | H-24 for data export | Personal archive uses A-09 | See A-09 | Reuse personal archive evidence. Knowledge import and broader export remain open. | Incomplete implementation |
-| P-11 | Configurable and persistent summaries | — | — | Verify where applicable | — | Incomplete implementation |
-| P-12 | Automatic tagging and categorization | — | — | Verify where applicable | — | Incomplete implementation |
-| P-13 | Entity extraction and knowledge graph | — | — | Verify where applicable | — | Incomplete implementation |
-| P-14 | Relationship exploration UI | — | — | Verify where applicable | — | Incomplete implementation |
-| P-15 | Persistent AI memory with user controls and provenance | — | — | Verify where applicable | — | Incomplete implementation |
-| P-16 | Research workflows and multi-step agents | — | — | Verify where applicable | — | Incomplete implementation |
-| P-17 | Agent tool permissions, approval gates, audit and cost controls | — | — | Verify where applicable | — | Incomplete implementation |
-| P-18 | Retrieval evaluation dataset and quality regression suite | — | — | Verify where applicable | — | Incomplete implementation |
-| P-19 | Billing provider integration and webhook verification | — | — | Verify where applicable | — | Incomplete implementation |
-| P-20 | Plans, trials, subscriptions and cancellation lifecycle | — | — | Verify where applicable | — | Incomplete implementation |
-| P-21 | Entitlements and feature gating | — | — | Verify where applicable | — | Incomplete implementation |
-| P-22 | API keys with scoped permissions and rotation | — | — | Verify where applicable | — | Incomplete implementation |
-| P-23 | Webhooks with signing, retries and replay protection | — | — | Verify where applicable | — | Incomplete implementation |
-| P-24 | Third-party integrations and integration credentials | — | — | Verify where applicable | — | Incomplete implementation |
-| P-25 | Developer API documentation and admin analytics | — | — | Verify where applicable | — | Incomplete implementation |
-| P-26 | Organization-level settings and administration | — | — | Verify where applicable | — | Incomplete implementation |
-| P-27 | Billing, plan and usage pages | — | — | Verify where applicable | — | Incomplete implementation |
-| P-28 | Integration and API-key management | — | — | Verify where applicable | — | Incomplete implementation |
-| P-29 | AI summaries, graph and agent workflow experiences | — | — | Verify where applicable | — | Incomplete implementation |
-| P-30 | Complete loading, error, empty, responsive and accessible states | — | — | Verify where applicable | — | Incomplete implementation |
-| P-31 | Production Dockerfiles and non-root runtime images for web, API and worker | — | — | Verify where applicable | — | Incomplete implementation |
-| P-32 | Staging and production environments | — | — | Verify where applicable | — | Incomplete implementation |
-| P-33 | Cloud deployment architecture and infrastructure as code | — | — | Verify where applicable | — | Incomplete implementation |
-| P-34 | Managed PostgreSQL with TLS, connection pooling and backup policy | — | — | Verify where applicable | — | Incomplete implementation |
-| P-35 | OpenSearch production security, access controls and snapshots | — | — | Verify where applicable | — | Incomplete implementation |
-| P-36 | Redis authentication, TLS, persistence and network isolation | — | — | Verify where applicable | — | Incomplete implementation |
-| P-37 | R2 production bucket policies, lifecycle and encryption settings | — | — | Verify where applicable | — | Incomplete implementation |
-| P-38 | Secret manager integration and secret rotation | — | — | Verify where applicable | — | Incomplete implementation |
-| P-39 | Domain, TLS, reverse proxy and secure headers | — | — | Verify where applicable | — | Incomplete implementation |
-| P-40 | CI/CD deployment gates, migrations and rollback strategy | — | — | Verify where applicable | — | Incomplete implementation |
-| P-41 | Release versioning and deployment smoke tests | — | — | Verify where applicable | — | Incomplete implementation |
-| P-42 | HttpOnly/Secure/SameSite cookie session design and CSRF protection | — | — | Verify where applicable | — | Incomplete implementation |
-| P-43 | Tenant isolation review across every API, query, index and worker | — | — | Verify where applicable | — | Incomplete implementation |
-| P-44 | Upload content validation, malware scanning and safe download headers | — | — | Verify where applicable | — | Incomplete implementation |
-| P-45 | Rate limits by user, organization and expensive AI operation | — | — | Verify where applicable | — | Incomplete implementation |
-| P-46 | API key hashing, scopes, rotation and revocation | — | — | Verify where applicable | — | Incomplete implementation |
-| P-47 | PII handling, retention, deletion and export workflows | A-08, A-09 and H-24 | Account erasure and archive use shared cleanup | See A-08 and A-09 | Reuse their account data regression evidence. Organization workflows and broader retention remain open. | Incomplete implementation |
-| P-48 | Security incident response and access-review runbooks | — | — | Verify where applicable | — | Incomplete implementation |
-| P-49 | Review CodeQL findings and publish code scanning results where enabled | — | — | Verify where applicable | — | Incomplete implementation |
-| P-50 | Worker concurrency, graceful shutdown and backpressure | — | — | Verify where applicable | — | Incomplete implementation |
-| P-51 | Queue retries, dead-letter inspection, replay and retention automation | — | — | Verify where applicable | — | Incomplete implementation |
-| P-52 | Outbox lag and indexing reconciliation dashboards | — | — | Verify where applicable | — | Incomplete implementation |
-| P-53 | Database backup and tested restore | — | — | Verify where applicable | — | Incomplete implementation |
-| P-54 | Disaster recovery and recovery-time objectives | — | — | Verify where applicable | — | Incomplete implementation |
-| P-55 | OpenSearch rebuild and vector re-embedding runbooks | — | — | Verify where applicable | — | Incomplete implementation |
-| P-56 | Structured logs, error tracking, metrics and distributed tracing | — | — | Verify where applicable | — | Incomplete implementation |
-| P-57 | Readiness/liveness probes and dependency health | — | — | Verify where applicable | — | Incomplete implementation |
-| P-58 | Alerting and on-call runbooks | — | — | Verify where applicable | — | Incomplete implementation |
-| P-59 | Load, soak and failure-injection tests | — | — | Verify where applicable | — | Incomplete implementation |
-| P-60 | Performance budgets and cost monitoring | — | — | Verify where applicable | — | Incomplete implementation |
-| P-61 | Full authenticated E2E suite across personal and team workspaces | — | — | Verify where applicable | — | Incomplete implementation |
-| P-62 | Cross-tenant isolation tests across all data and AI retrieval paths | — | — | Verify where applicable | — | Incomplete implementation |
-| P-63 | Frontend component tests and accessibility regression suite | — | — | Verify where applicable | — | Incomplete implementation |
-| P-64 | API unit, integration and contract coverage | — | — | Verify where applicable | — | Incomplete implementation |
-| P-65 | Staging deployment and acceptance walkthrough | — | — | Verify where applicable | — | Incomplete implementation |
-| P-66 | Backup/restore and rollback drills | — | — | Verify where applicable | — | Incomplete implementation |
-| P-67 | Production secrets and provider credentials verified | — | — | Verify where applicable | — | Incomplete implementation |
-| P-68 | Production smoke test and operational handover | — | — | Verify where applicable | — | Incomplete implementation |
-| P-69 | Public release notes and user documentation | — | — | Verify where applicable | — | Incomplete implementation |
+| P-01 | Full live cross-tenant browser journey across two authenticated users and production-equivalent services | B-05 and U | Implemented with browser or provider fixtures; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-02 | Live invitation delivery verification with a verified sending domain | B-05 and U | Implemented with browser or provider fixtures; live acceptance pending | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-03 | Mention autocomplete, mention delivery, and workspace-aware notification links | B-01–09 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-04 | Richer block and attachment snapshots and restoration | B-01–09 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-05 | Activity feed and organization audit viewer | B-01–09 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-06 | Production OCR provider integration and operational quotas | C and J-12–13 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-07 | Thumbnail and preview generation workers | C and J-12–13 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-08 | Bulk ingestion and batch status | C and J-12–13 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-09 | Document classification and operational recovery for dispatcher dead letters | C and J-12–13 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-10 | Import/export workflows | B-12 and H-24 | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-11 | Configurable and persistent summaries | D | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-12 | Automatic tagging and categorization | D | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-13 | Entity extraction and knowledge graph | D | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-14 | Relationship exploration UI | D | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-15 | Persistent AI memory with user controls and provenance | D | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-16 | Research workflows and multi-step agents | D | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-17 | Agent tool permissions, approval gates, audit and cost controls | D | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-18 | Retrieval evaluation dataset and quality regression suite | D | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-19 | Billing provider integration and webhook verification | E | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-20 | Plans, trials, subscriptions and cancellation lifecycle | E | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-21 | Entitlements and feature gating | E | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-22 | API keys with scoped permissions and rotation | F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-23 | Webhooks with signing, retries and replay protection | F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-24 | Third-party integrations and integration credentials | F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-25 | Developer API documentation and admin analytics | F | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-26 | Organization-level settings and administration | B-14 and G | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-27 | Billing, plan and usage pages | B-14 and G | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-28 | Integration and API-key management | B-14 and G | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-29 | AI summaries, graph and agent workflow experiences | B-14 and G | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-30 | Complete loading, error, empty, responsive and accessible states | B-14 and G | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-31 | Production Dockerfiles and non-root runtime images for web, API and worker | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-32 | Staging and production environments | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-33 | Cloud deployment architecture and infrastructure as code | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-34 | Managed PostgreSQL with TLS, connection pooling and backup policy | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-35 | OpenSearch production security, access controls and snapshots | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-36 | Redis authentication, TLS, persistence and network isolation | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-37 | R2 production bucket policies, lifecycle and encryption settings | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-38 | Secret manager integration and secret rotation | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-39 | Domain, TLS, reverse proxy and secure headers | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-40 | CI/CD deployment gates, migrations and rollback strategy | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-41 | Release versioning and deployment smoke tests | I | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-42 | HttpOnly/Secure/SameSite cookie session design and CSRF protection | H | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-43 | Tenant isolation review across every API, query, index and worker | H | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-44 | Upload content validation, malware scanning and safe download headers | H | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-45 | Rate limits by user, organization and expensive AI operation | H | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-46 | API key hashing, scopes, rotation and revocation | H | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-47 | PII handling, retention, deletion and export workflows | H | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-48 | Security incident response and access-review runbooks | H | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-49 | Review CodeQL findings and publish code scanning results where enabled | H | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-50 | Worker concurrency, graceful shutdown and backpressure | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-51 | Queue retries, dead-letter inspection, replay and retention automation | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-52 | Outbox lag and indexing reconciliation dashboards | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-53 | Database backup and tested restore | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-54 | Disaster recovery and recovery-time objectives | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-55 | OpenSearch rebuild and vector re-embedding runbooks | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-56 | Structured logs, error tracking, metrics and distributed tracing | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-57 | Readiness/liveness probes and dependency health | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-58 | Alerting and on-call runbooks | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-59 | Load, soak and failure-injection tests | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-60 | Performance budgets and cost monitoring | J and Q | Shared implementation and test evidence | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-61 | Full authenticated E2E suite across personal and team workspaces | Q, U and R | Shared coverage, release notes and staging prerequisites | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-62 | Cross-tenant isolation tests across all data and AI retrieval paths | Q, U and R | Shared coverage, release notes and staging prerequisites | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-63 | Frontend component tests and accessibility regression suite | Q, U and R | Shared coverage, release notes and staging prerequisites | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-64 | API unit, integration and contract coverage | Q, U and R | Shared coverage, release notes and staging prerequisites | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-65 | Staging deployment and acceptance walkthrough | Q, U and R | Shared coverage, release notes and staging prerequisites | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-66 | Backup/restore and rollback drills | Q, U and R | Shared coverage, release notes and staging prerequisites | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-67 | Production secrets and provider credentials verified | Q, U and R | Shared coverage, release notes and staging prerequisites | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-68 | Production smoke test and operational handover | Q, U and R | Shared coverage, release notes and staging prerequisites | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |
+| P-69 | Public release notes and user documentation | Q, U and R | Shared coverage, release notes and staging prerequisites | See shared scope and controls | See the referenced requirement and release acceptance | Implemented; external verification pending |

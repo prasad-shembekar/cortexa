@@ -16,6 +16,7 @@ try {
   const routes = [
     { path: '/', heading: 'A workspace for the knowledge your team uses' },
     { path: '/guides', heading: 'Getting started with Cortexa' },
+    { path: '/support', heading: 'Cortexa support' },
     { path: '/login', heading: 'Sign in' },
     { path: '/register', heading: 'Create your account' },
     { path: '/search', heading: 'Sign in', expectedRedirect: '/search' },
@@ -33,7 +34,7 @@ try {
     await page.getByRole('heading', { name: route.heading }).waitFor();
 
     const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
 
     if (results.violations.length > 0) {

@@ -8,11 +8,28 @@ export const BILLING_PRICE_IDS = {
 } as const;
 
 export type PaidPlan = keyof typeof BILLING_PRICE_IDS;
+type BillingInterval = 'day' | 'week' | 'month' | 'year';
+type PublicPrice = {
+  currency: string;
+  amount: number;
+  decimals: number;
+  interval: BillingInterval;
+  count: number;
+};
 
 const STRIPE_API = 'https://api.stripe.com/v1/';
 const STRIPE_VERSION = '2025-04-30.basil';
 const PRICE_ID = /^price_[A-Za-z0-9]{1,120}$/u;
 const SESSION_ID = /^cs_(?:test|live)_[A-Za-z0-9]{1,120}$/u;
+const ZERO_DECIMAL_CURRENCIES = new Set(
+  'bif clp djf gnf jpy kmf krw mga pyg rwf vnd vuv xaf xof xpf'.split(' '),
+);
+
+function isInterval(value: unknown): value is BillingInterval {
+  return (
+    value === 'day' || value === 'week' || value === 'month' || value === 'year'
+  );
+}
 
 export function stripePriceId(value: unknown): value is string {
   return typeof value === 'string' && PRICE_ID.test(value);
@@ -51,6 +68,10 @@ function stripeUrl(value: unknown, host: string): string {
 
 @Injectable()
 export class StripeGateway {
+  private priceCache?: {
+    expiresAt: number;
+    result: Promise<Record<PaidPlan, PublicPrice | null>>;
+  };
   constructor(private readonly config: ConfigService) {}
 
   configured() {
@@ -65,6 +86,52 @@ export class StripeGateway {
   price(plan: PaidPlan) {
     const priceId = this.config.get<string>(BILLING_PRICE_IDS[plan]);
     return stripePriceId(priceId) ? priceId : null;
+  }
+
+  publicPrices() {
+    if (this.priceCache && this.priceCache.expiresAt > Date.now())
+      return this.priceCache.result;
+    const result = Promise.all(
+      (['PRO', 'TEAM'] as const).map((plan) =>
+        this.readPublicPrice(plan).catch(() => null),
+      ),
+    ).then(([PRO, TEAM]) => ({ PRO, TEAM }));
+    this.priceCache = { expiresAt: Date.now() + 60_000, result };
+    return result;
+  }
+
+  private async readPublicPrice(plan: PaidPlan): Promise<PublicPrice | null> {
+    const id = this.price(plan);
+    if (!id || !this.configured()) return null;
+    const price = await this.request(`prices/${id}`);
+    const recurring = stripeRecord(price.recurring);
+    const amount = price.unit_amount;
+    const currency = price.currency;
+    const interval = recurring?.interval;
+    const count = recurring?.interval_count;
+    if (
+      price.id !== id ||
+      price.active !== true ||
+      price.billing_scheme !== 'per_unit' ||
+      recurring?.usage_type !== 'licensed' ||
+      typeof amount !== 'number' ||
+      !Number.isSafeInteger(amount) ||
+      amount < 0 ||
+      typeof currency !== 'string' ||
+      !/^[a-z]{3}$/.test(currency) ||
+      !isInterval(interval) ||
+      typeof count !== 'number' ||
+      !Number.isSafeInteger(count) ||
+      count < 1
+    )
+      return null;
+    return {
+      amount,
+      currency,
+      decimals: ZERO_DECIMAL_CURRENCIES.has(currency) ? 0 : 2,
+      interval,
+      count,
+    };
   }
 
   webhookSecret() {
