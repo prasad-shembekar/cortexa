@@ -43,3 +43,9 @@ This is the working release record. [The implementation checklist](./implementat
 | Provider acceptance and public launch | Blocked by an external prerequisite | Deployment instructions list the application host and credential requirements. | Complete the engineering gates first, then configure services and run the staging and production sign-off. |
 
 The local production web build handled 80 requests across the public landing and sign-in routes at 84 ms p95. The 20-second soak sampled 20 requests at 26 ms p95. Both ran on localhost. Staging performance and recovery objectives require real-service acceptance.
+
+## Hosted release regression — 2026-12-17
+
+Evidence at code commit `e4be8e3d9070d944adbe42fd8cdf8c5398f6dddf`: [CI run 50046448556](https://github.com/prasad-shembekar/cortexa/actions/runs/50046448556). Quality, HTTP E2E, build, browser smoke, accessibility, repository integration and encrypted backup/isolated restore passed. Security, production images and managed infrastructure workflows passed. The PostgreSQL 17 client correction resolved the earlier backup version mismatch. Two-user real API isolation status at review: pending. These are hosted fixture results, not live staging acceptance.
+
+External sign-off remains blocked until managed services, provider credentials, deployment host/domain/TLS, protected environments and registry access are configured. Run live AI/retrieval, OCR/scanner, email/push, billing, integration/webhook, private storage, queue, monitoring, performance and recovery acceptance before production approval. Do not merge or deploy without authorization.
