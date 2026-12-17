@@ -74,11 +74,13 @@ export class DocumentTextExtractor {
   private extractDocx(buffer: Buffer): string {
     const xml = this.readDocxDocumentXml(buffer);
 
-    const text = xml
-      .replace(/<w:tab\b[^>]*\/>/g, '\t')
-      .replace(/<w:br\b[^>]*\/>/g, '\n')
-      .replace(/<\/w:p>/g, '\n')
-      .replace(/<[^>]+>/g, '');
+    const parts = xml.matchAll(
+      /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t\s*>|<(w:tab|w:br)(?:\s[^>]*)?\s*\/>|<\/w:p\s*>/g,
+    );
+    const text = Array.from(
+      parts,
+      ([, run, boundary]) => run ?? (boundary === 'w:tab' ? '\t' : '\n'),
+    ).join('');
 
     return this.decodeDocxXmlEntities(text).trim();
   }

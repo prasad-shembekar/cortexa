@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readBoundedFile } from '../../common/storage/bounded-file';
 import {
   evaluateRetrieval,
   type RetrievalEvaluationCase,
@@ -40,11 +40,11 @@ async function main() {
   const [, , input, cutoff] = process.argv;
   if (!input)
     throw new Error('Usage: retrieval:evaluate <observations.json> [k]');
-  const metadata = await stat(input);
-  if (!metadata.isFile() || metadata.size > MAX_INPUT_BYTES) {
+  const bytes = await readBoundedFile(input, MAX_INPUT_BYTES);
+  if (!bytes) {
     throw new Error('Use a JSON fixture file no larger than 2 MiB.');
   }
-  const data: unknown = JSON.parse(await readFile(input, 'utf8'));
+  const data: unknown = JSON.parse(bytes.toString('utf8'));
   if (!Array.isArray(data) || !data.every(fixture)) {
     throw new Error(
       'Expected observations with relevance, results, latencyMs, and optional annotated claims.',

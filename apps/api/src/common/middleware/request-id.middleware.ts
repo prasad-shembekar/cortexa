@@ -9,6 +9,7 @@ export class RequestIdMiddleware implements NestMiddleware {
     const id = typeof existing === 'string' ? existing : uuid();
     req['requestId'] = id;
     res.setHeader('X-Request-Id', id);
+    res.setHeader('Cache-Control', 'private, no-store');
 
     next();
   }

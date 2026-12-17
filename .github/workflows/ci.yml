@@ -72,7 +72,7 @@ jobs:
   postgres-integration:
     name: PostgreSQL migrations and repository integration
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 22
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -162,6 +162,39 @@ jobs:
           PGUSER: 'information_os'
           PGPASSWORD: 'integration_password'
         run: bash docker/operations/test-recovery.sh
+
+      - name: Verify two-user browser isolation against the real API
+        env:
+          WEB_BASE_URL: http://localhost:3000
+          API_BASE_URL: http://localhost:3001/v1
+          CORS_ORIGINS: http://localhost:3000
+          REDIS_URL: redis://localhost:6379
+          R2_ENDPOINT: http://127.0.0.1:9090
+          R2_ACCESS_KEY_ID: fixture
+          R2_SECRET_ACCESS_KEY: fixture-secret
+          R2_BUCKET_NAME: cortexa-browser-fixture
+          JWT_ACCESS_SECRET: cortexa-ci-test-access-secret-with-32-characters
+          JWT_REFRESH_SECRET: cortexa-ci-test-refresh-secret-with-32-characters
+          EMBEDDED_WORKERS: 'false'
+          REQUIRE_EMAIL_VERIFICATION: 'false'
+          CORTEXA_CREATE_FIXTURES: '1'
+          PLAYWRIGHT_MODULE_PATH: /tmp/cortexa-live-browser/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          pnpm --filter api build
+          npm install --prefix /tmp/cortexa-live-browser --no-save --package-lock=false playwright@1.56.1
+          /tmp/cortexa-live-browser/node_modules/.bin/playwright install --with-deps chromium
+          (cd apps/api && exec node dist/main.js) >/tmp/cortexa-live-api.log 2>&1 &
+          api_pid=$!
+          pnpm --filter web exec next dev --turbopack --hostname localhost >/tmp/cortexa-live-web.log 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry 25 --retry-all-errors --retry-delay 2 http://localhost:3001/health/ready >/dev/null; then
+            tail -35 /tmp/cortexa-live-api.log
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 25 --retry-all-errors --retry-delay 2 http://localhost:3000/login >/dev/null
+          node apps/web/e2e/authenticated-isolation.mjs
 
   browser-smoke:
     name: Web browser smoke journeys

@@ -1,8 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { documentCommand } from './local-document-ocr';
+import { readBoundedFile } from '../../common/storage/bounded-file';
 
 export const PREVIEW_MIME_TYPES = [
   'application/pdf',
@@ -88,11 +89,11 @@ export async function renderDocumentPreview(
         ],
         signal,
       );
-      if ((await stat(path)).size > limit)
+      const result = await readBoundedFile(path, limit);
+      if (!result)
         throw new BadRequestException(
           'Rendered preview exceeds its size limit.',
         );
-      const result = await readFile(path);
       if (
         result.toString('ascii', 0, 4) !== 'RIFF' ||
         result.toString('ascii', 8, 12) !== 'WEBP'
