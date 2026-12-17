@@ -43,6 +43,9 @@ RUN apt-get update \
   && apt-get install --yes --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng libvips-tools \
   && rm -rf /var/lib/apt/lists/*
 USER node
+ENV WORKER_HEALTH_PORT=3002
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s \
+  CMD node -e "fetch('http://127.0.0.1:' + process.env.WORKER_HEALTH_PORT + '/ready', {signal:AbortSignal.timeout(4000)}).then(r => {if (!r.ok) process.exitCode=1}).catch(() => {process.exitCode=1})"
 CMD ["node", "dist/worker.js"]
 
 FROM api-build AS migrate

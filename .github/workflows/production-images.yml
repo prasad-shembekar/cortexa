@@ -20,6 +20,7 @@ jobs:
           bash -n docker/send-release.sh
           bash -n docker/operations/backup.sh
           bash -n docker/operations/restore.sh
+          bash -n docker/operations/load-runtime-secrets.sh
           bash docker/test-rollout.sh
 
   build:

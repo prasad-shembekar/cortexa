@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { currentTraceId } from '../telemetry/tracing';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -17,8 +18,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    this.logger.error(exception);
-
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
@@ -27,6 +26,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
       exception instanceof HttpException
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
+    const requestId = response.getHeader('X-Request-Id');
+    if (status >= 500) {
+      const route = request.route as { path?: string } | undefined;
+      this.logger.error({
+        status,
+        method: request.method,
+        route: route?.path,
+        requestId,
+        traceId: currentTraceId(),
+      });
+    }
 
     const exceptionResponse: string | object =
       exception instanceof HttpException
@@ -55,7 +65,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       statusCode: status,
       message,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: request.path,
+      requestId,
     });
   }
 }

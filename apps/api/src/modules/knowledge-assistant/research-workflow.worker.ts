@@ -3,11 +3,13 @@ import {
   Injectable,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
   PayloadTooLargeException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { LoggerService } from '../../common/logger/logger.service';
+import { TraceService } from '../../common/telemetry/tracing';
 import { workspaceContext } from '../../common/workspace/workspace-context';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import {
@@ -33,6 +35,7 @@ interface ResearchClaim {
   focuses: string[];
   attempts: number;
   deadlineAt: Date;
+  traceParent: string | null;
 }
 
 @Injectable()
@@ -46,6 +49,7 @@ export class ResearchWorkflowWorker implements OnModuleInit, OnModuleDestroy {
     private readonly search: SearchRepository,
     private readonly assistant: KnowledgeAssistantService,
     private readonly logger: LoggerService,
+    @Optional() private readonly traces?: TraceService,
   ) {}
 
   onModuleInit() {
@@ -99,7 +103,7 @@ export class ResearchWorkflowWorker implements OnModuleInit, OnModuleDestroy {
         ) UPDATE "ResearchRun" run SET "status" = 'RUNNING', "attempts" = run."attempts" + 1, "lease" = ${lease},
           "leaseExpiresAt" = NOW() + INTERVAL '100 seconds', "updatedAt" = NOW()
         FROM candidate WHERE run."id" = candidate."id"
-        RETURNING run."id", run."workspaceId", run."userId", run."question", run."focuses", run."attempts", run."deadlineAt"
+        RETURNING run."id", run."workspaceId", run."userId", run."question", run."focuses", run."attempts", run."deadlineAt", run."traceParent"
       `;
       if (!run) return null;
       await tx.researchRunEvent.create({
@@ -110,6 +114,17 @@ export class ResearchWorkflowWorker implements OnModuleInit, OnModuleDestroy {
     if (!claimed) return false;
     if ('expired' in claimed) return true;
     const { run } = claimed;
+    const span = this.traces?.start(run.traceParent, 5);
+    const execute = () => this.processClaim(run, lease, span);
+    if (span) return span.run(execute);
+    return execute();
+  }
+
+  private async processClaim(
+    run: ResearchClaim,
+    lease: string,
+    span?: ReturnType<TraceService['start']>,
+  ) {
     const cancelled = new AbortController();
     const timeout = AbortSignal.timeout(
       Math.max(
@@ -149,6 +164,7 @@ export class ResearchWorkflowWorker implements OnModuleInit, OnModuleDestroy {
         await execute();
       }
     } catch (error) {
+      span?.finish('research.execute', true);
       const retry =
         !(
           error instanceof ForbiddenException ||
@@ -174,6 +190,7 @@ export class ResearchWorkflowWorker implements OnModuleInit, OnModuleDestroy {
       });
       this.logger.warn('Research attempt ended', { runId: run.id, retry });
     } finally {
+      span?.finish('research.execute', false);
       cancelled.abort();
       clearTimeout(monitor);
     }

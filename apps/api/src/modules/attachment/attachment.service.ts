@@ -142,7 +142,6 @@ export class AttachmentService {
     this.logger.info('Uploading attachment', {
       userId,
       contentId: dto.contentId,
-      fileName: file.originalname,
       mimeType: file.mimetype,
       size: file.size,
     });
@@ -207,7 +206,6 @@ export class AttachmentService {
       this.logger.error('Attachment upload failed', {
         userId,
         contentId: dto.contentId,
-        fileName: file.originalname,
         storageKey,
         error,
       });

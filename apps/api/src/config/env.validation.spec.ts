@@ -26,6 +26,34 @@ describe('envValidationSchema', () => {
     expect(error).toBeUndefined();
   });
 
+  it('requires verified database TLS and authenticated encrypted services in production', () => {
+    const live = {
+      ...validEnv,
+      NODE_ENV: 'production',
+      DATABASE_URL:
+        'postgresql://fixture:fixture@database.example.test/cortexa?sslmode=verify-full',
+      CORS_ORIGINS: 'https://cortexa.example.test',
+      REDIS_URL: 'rediss://:fixture@redis.example.test:6379',
+      OPENSEARCH_NODE: 'https://search.example.test',
+      OPENSEARCH_USERNAME: 'fixture',
+      OPENSEARCH_PASSWORD: 'fixture',
+    };
+    expect(envValidationSchema.validate(live).error).toBeUndefined();
+    for (const [key, insecure] of Object.entries({
+      DATABASE_URL: live.DATABASE_URL.replace('verify-full', 'require'),
+      CORS_ORIGINS: validEnv.CORS_ORIGINS,
+      REDIS_URL: validEnv.REDIS_URL,
+      OPENSEARCH_NODE: validEnv.OPENSEARCH_NODE,
+      OPENSEARCH_PASSWORD: '',
+      R2_ENDPOINT: validEnv.R2_ENDPOINT.replace('https://', 'http://'),
+    })) {
+      expect(
+        envValidationSchema.validate({ ...live, [key]: insecure }).error
+          ?.message,
+      ).toContain(key);
+    }
+  });
+
   it('should reject JWT secrets shorter than 32 characters', () => {
     const env = {
       ...validEnv,

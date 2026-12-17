@@ -33,12 +33,17 @@ import { NotificationModule } from './modules/notification/notification.module';
 import { WorkspaceInterceptor } from './common/workspace/workspace.interceptor';
 import { BillingModule } from './modules/billing/billing.module';
 import { DeveloperModule } from './modules/developer/developer.module';
+import {
+  TraceMiddleware,
+  TracingModule,
+} from './common/telemetry/trace.middleware';
 
 @Module({
   imports: [
     createAppConfigModule(),
 
     LoggerModule,
+    TracingModule,
 
     PrismaModule,
 
@@ -103,6 +108,6 @@ import { DeveloperModule } from './modules/developer/developer.module';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(RequestIdMiddleware, TraceMiddleware).forRoutes('*');
   }
 }

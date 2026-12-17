@@ -84,13 +84,21 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private claimBatch(): Promise<ClaimedEmbeddingEvent[]> {
-    return this.prisma.$transaction((transaction) =>
-      transaction.$queryRawUnsafe<ClaimedEmbeddingEvent[]>(
-        'WITH candidates AS (SELECT candidate."id" FROM "EmbeddingOutboxEvent" AS candidate WHERE ((candidate."status" = \'PENDING\' AND candidate."availableAt" <= NOW()) OR (candidate."status" = \'PROCESSING\' AND candidate."lockedAt" < NOW() - ($1 * INTERVAL \'1 minute\'))) ORDER BY candidate."createdAt" ASC, candidate."id" ASC FOR UPDATE OF candidate SKIP LOCKED LIMIT $2) UPDATE "EmbeddingOutboxEvent" AS event SET "status" = \'PROCESSING\', "lockedAt" = NOW(), "attempts" = event."attempts" + 1, "updatedAt" = NOW() FROM candidates WHERE event."id" = candidates."id" RETURNING event."id", event."chunkId", event."userId", event."attempts"',
-        LOCK_TIMEOUT_MINUTES,
-        BATCH_SIZE,
-      ),
-    );
+    return this.prisma.$queryRaw<ClaimedEmbeddingEvent[]>`
+      WITH candidates AS (
+        SELECT candidate."id" FROM "EmbeddingOutboxEvent" AS candidate
+        WHERE candidate."provider" = ${this.embeddingProvider.providerName}
+          AND candidate."model" = ${this.embeddingProvider.model}
+          AND ((candidate."status" = 'PENDING' AND candidate."availableAt" <= NOW())
+            OR (candidate."status" = 'PROCESSING' AND candidate."lockedAt" < NOW() - (${LOCK_TIMEOUT_MINUTES} * INTERVAL '1 minute')))
+        ORDER BY candidate."createdAt", candidate."id" LIMIT ${BATCH_SIZE}
+        FOR UPDATE OF candidate SKIP LOCKED
+      )
+      UPDATE "EmbeddingOutboxEvent" AS event SET "status" = 'PROCESSING',
+        "lockedAt" = NOW(), "attempts" = event."attempts" + 1, "updatedAt" = NOW()
+      FROM candidates WHERE event."id" = candidates."id"
+      RETURNING event."id", event."chunkId", event."userId", event."attempts"
+    `;
   }
 
   private async processEvent(event: ClaimedEmbeddingEvent): Promise<void> {
@@ -99,7 +107,16 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
         where: {
           id: event.chunkId,
           attachment: { scanState: 'CLEAN' },
-          content: { userId: event.userId, deletedAt: null },
+          content: {
+            userId: event.userId,
+            deletedAt: null,
+            workspace: {
+              OR: [
+                { organization: { deletionRequestedAt: null } },
+                { ownerUser: { deletedAt: null } },
+              ],
+            },
+          },
         },
         select: {
           id: true,
@@ -129,16 +146,14 @@ export class EmbeddingOutboxWorker implements OnModuleInit, OnModuleDestroy {
       }
 
       const vectorLiteral = '[' + vector.join(',') + ']';
-      await this.prisma.$executeRawUnsafe(
-        'INSERT INTO "ChunkEmbedding" ("id", "chunkId", "userId", "provider", "model", "dimensions", "embedding", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, $7::vector, NOW(), NOW()) ON CONFLICT ("chunkId", "provider", "model") DO UPDATE SET "userId" = EXCLUDED."userId", "dimensions" = EXCLUDED."dimensions", "embedding" = EXCLUDED."embedding", "updatedAt" = NOW()',
-        randomUUID(),
-        chunk.id,
-        event.userId,
-        this.embeddingProvider.providerName,
-        this.embeddingProvider.model,
-        this.embeddingProvider.dimensions,
-        vectorLiteral,
-      );
+      await this.prisma.$executeRaw`
+        INSERT INTO "ChunkEmbedding" ("id", "chunkId", "userId", "provider", "model", "dimensions", "embedding", "createdAt", "updatedAt")
+        VALUES (${randomUUID()}, ${chunk.id}, ${event.userId}, ${this.embeddingProvider.providerName}, ${this.embeddingProvider.model},
+          ${this.embeddingProvider.dimensions}, ${vectorLiteral}::vector, NOW(), NOW())
+        ON CONFLICT ("chunkId", "provider", "model") DO UPDATE SET
+          "userId" = EXCLUDED."userId", "dimensions" = EXCLUDED."dimensions",
+          "embedding" = EXCLUDED."embedding", "updatedAt" = NOW()
+      `;
 
       await this.prisma.embeddingOutboxEvent.update({
         where: { id: event.id },

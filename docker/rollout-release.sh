@@ -42,6 +42,9 @@ fi
 if [[ -f "$settings/enable-observability" ]]; then
   compose+=(-f "$bundle/compose.observability.yml")
 fi
+if [[ -f "$settings/enable-provider-ca" ]]; then
+  compose+=(-f "$bundle/compose.provider-ca.yml")
+fi
 # Host settings are operator-managed Compose configuration rather than shell code.
 domain=$(sed -nE 's/^CORTEXA_DOMAIN=([a-zA-Z0-9.-]+)$/\1/p' "$settings/host.env")
 [[ "$domain" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}$ ]]
@@ -62,7 +65,7 @@ fi
     .then(response => { if (!response.ok) process.exitCode = 1 })
     .catch(() => { process.exitCode = 1 })
 "
-for route in /health/live /login; do
+for route in /health/live / /login; do
   curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 20 "https://${domain}${route}" >/dev/null
 done
 

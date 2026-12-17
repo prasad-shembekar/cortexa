@@ -6,21 +6,64 @@ export const envValidationSchema = Joi.object({
     .default('development'),
 
   PORT: Joi.number().port().default(3001),
+  WORKER_HEALTH_PORT: Joi.number().port().default(3002),
   TRUST_PROXY_HOPS: Joi.number().integer().min(0).max(3).default(0),
   METRICS_SCRAPE_TOKEN: Joi.string().hex().length(64).empty('').optional(),
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: Joi.string()
+    .uri({ scheme: ['https'] })
+    .empty('')
+    .optional(),
+  OTEL_TRACES_BEARER_TOKEN: Joi.string().max(2048).empty('').optional(),
+  OTEL_TRACE_SAMPLE_RATE: Joi.number().min(0).max(1).default(0.1),
+  OTEL_SERVICE_NAME: Joi.string()
+    .pattern(/^[a-zA-Z0-9._-]{1,80}$/)
+    .default('cortexa-api'),
 
-  DATABASE_URL: Joi.string().uri().required(),
+  DATABASE_URL: Joi.string()
+    .uri({ scheme: ['postgres', 'postgresql'] })
+    .required()
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().custom((value: string, helpers) =>
+        new URL(value).searchParams.get('sslmode') === 'verify-full'
+          ? value
+          : helpers.error('any.invalid'),
+      ),
+    }),
+  DATABASE_POOL_MAX: Joi.number().integer().min(1).max(100).default(10),
 
   JWT_ACCESS_SECRET: Joi.string().min(32).required(),
   JWT_REFRESH_SECRET: Joi.string().min(32).required(),
   JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: Joi.string().default('30d'),
 
-  CORS_ORIGINS: Joi.string().default('http://localhost:3000'),
+  CORS_ORIGINS: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.string()
+      .required()
+      .custom((value: string, helpers) => {
+        const valid = value.split(',').every((item) => {
+          const origin = item.trim();
+          const url = URL.parse(origin);
+          return url?.protocol === 'https:' && url.origin === origin;
+        });
+        return valid ? value : helpers.error('any.invalid');
+      }),
+    otherwise: Joi.string().default('http://localhost:3000'),
+  }),
 
   REDIS_URL: Joi.string()
     .uri({ scheme: ['redis', 'rediss'] })
-    .default('redis://localhost:6379'),
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string()
+        .uri({ scheme: ['rediss'] })
+        .required()
+        .custom((value: string, helpers) =>
+          new URL(value).password ? value : helpers.error('any.invalid'),
+        ),
+      otherwise: Joi.string().default('redis://localhost:6379'),
+    }),
 
   EMBEDDED_WORKERS: Joi.string()
     .valid('true', 'false')
@@ -32,11 +75,31 @@ export const envValidationSchema = Joi.object({
 
   OPENSEARCH_NODE: Joi.string()
     .uri({ scheme: ['http', 'https'] })
-    .default('http://localhost:9200'),
-  OPENSEARCH_USERNAME: Joi.string().optional().allow(''),
-  OPENSEARCH_PASSWORD: Joi.string().optional().allow(''),
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string()
+        .uri({ scheme: ['https'] })
+        .required(),
+      otherwise: Joi.string().default('http://localhost:9200'),
+    }),
+  OPENSEARCH_USERNAME: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.required(),
+    otherwise: Joi.optional().allow(''),
+  }),
+  OPENSEARCH_PASSWORD: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.required(),
+    otherwise: Joi.optional().allow(''),
+  }),
 
-  R2_ENDPOINT: Joi.string().uri().required(),
+  R2_ENDPOINT: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .required()
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().uri({ scheme: ['https'] }),
+    }),
   R2_ACCESS_KEY_ID: Joi.string().required(),
   R2_SECRET_ACCESS_KEY: Joi.string().required(),
   R2_BUCKET_NAME: Joi.string().required(),

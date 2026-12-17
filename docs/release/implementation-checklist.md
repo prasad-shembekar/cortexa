@@ -261,29 +261,29 @@ Default dependency for this group: Application and worker readiness.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| I-01 | Complete production-equivalent application startup | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-02 | API, frontend, worker and migration integration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-03 | Managed service provisioning configuration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-04 | PostgreSQL and pgvector initialization | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-05 | Database TLS and connection pooling | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-06 | Secure OpenSearch configuration and snapshots | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-07 | Secure Redis authentication, TLS, persistence and network isolation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-08 | Private R2 storage policies | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-09 | Storage lifecycle configuration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-10 | Secret manager integration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-11 | Environment validation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-12 | Staging and production configuration | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-13 | Domain and HTTPS setup | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-14 | Immutable image versioning | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-15 | Container registry publication | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-16 | Container vulnerability scanning | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-17 | Software bill of materials | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-18 | Release artifact generation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-19 | Automated migration execution | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-20 | Approval-gated staging and production deployment workflows | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-21 | Post-deployment smoke tests | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-22 | Rollback automation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
-| I-23 | Complete infrastructure and deployment documentation | — | Container targets and Compose | Verify where applicable | — | Incomplete implementation |
+| I-01 | Complete production-equivalent application startup | Release configuration | Release Compose startup and dependency readiness checks; live stack acceptance pending | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-02 | API, frontend, worker and migration integration | Release configuration | Four container targets and digest-pinned Compose, migration then startup and smoke | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-03 | Managed service provisioning configuration | Release configuration | AWS and Cloudflare Terraform baseline under infra/managed; provider validation and provisioning pending | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-04 | PostgreSQL and pgvector initialization | Release configuration | PostgreSQL 17, vector extension and separate app and migration roles | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-05 | Database TLS and connection pooling | Release configuration | Verified production TLS and bounded runtime pool; optional supplemental CA overlay | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-06 | Secure OpenSearch configuration and snapshots | Release configuration | Private HTTPS OpenSearch, fine-grained app role and managed snapshot policy | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-07 | Secure Redis authentication, TLS, persistence and network isolation | Release configuration | Private authenticated TLS Redis with persistence, no-eviction queue policy and production failover | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-08 | Private R2 storage policies | Release configuration | Private R2 buckets with public r2.dev access disabled | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-09 | Storage lifecycle configuration | Release configuration | R2 incomplete-upload and archive expiry rules; live attachment retention stays app-managed | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-10 | Secret manager integration | Release configuration | AWS Secrets Manager and atomic host-side runtime secret loader | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-11 | Environment validation | Release configuration | Joi fail-closed production transport validation and environment tests | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-12 | Staging and production configuration | Release configuration | Separate staging and production Terraform configuration, host settings and Secrets Manager paths | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-13 | Domain and HTTPS setup | Release configuration | Caddy hostname, HTTPS and production CORS controls; DNS verification pending | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-14 | Immutable image versioning | Release configuration | Commit-tagged release candidates and digest-pinned deployment manifests | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-15 | Container registry publication | Release configuration | GHCR candidate publication in the manual release workflow | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-16 | Container vulnerability scanning | Release configuration | Trivy blocks high and critical fixable findings on each release digest | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-17 | Software bill of materials | Release configuration | BuildKit SBOM and provenance attached to candidate image digests | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-18 | Release artifact generation | Release configuration | Checksummed release artifact with images, Compose and operator assets | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-19 | Automated migration execution | Release configuration | Host rollout executes Prisma migration before startup | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-20 | Approval-gated staging and production deployment workflows | Release configuration | Protected staging and production promotion jobs, same digests and host key verification | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-21 | Post-deployment smoke tests | Release configuration | Local dependency readiness and public landing, login and liveness smoke | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-22 | Rollback automation | Release configuration | Compatibility-gated digest rollback with last-good state and Bash regression | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
+| I-23 | Complete infrastructure and deployment documentation | Release configuration | Managed infrastructure and deployment runbooks with external prerequisites | See runtime and release protections | Hosted workflow or local static checks where available; live acceptance pending | Implemented; external verification pending |
 
 ## J — Reliability and operations
 
@@ -291,32 +291,32 @@ Default dependency for this group: I reproducible environment.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| J-01 | Structured logging | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-02 | Correlation IDs | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-03 | Distributed tracing | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-04 | Error tracking | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-05 | Application and worker metrics | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-06 | Operational dashboards | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-07 | Readiness and liveness probes | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-08 | Dependency health monitoring | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-09 | Worker concurrency controls | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-10 | Graceful shutdown | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-11 | Backpressure | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-12 | Queue retries | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-01 | Structured logging | Operations | Structured application logs with request identifier and redacted URL and auth fields | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-02 | Correlation IDs | Operations | Shared request ID on the response, Pino and sanitized error events | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-03 | Distributed tracing | Operations | Sampled OTLP request and research-worker spans with persisted parent context and unit coverage | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-04 | Error tracking | Operations | Structured server error reports and sampled OTLP error status, correlated with requests; external collector pending | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-05 | Application and worker metrics | Operations | Prometheus API metrics and persisted worker queue lag and failure measurements | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-06 | Operational dashboards | Operations | Provisioned Grafana backend latency, throughput, queue and AI cost dashboard | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-07 | Readiness and liveness probes | Operations | API liveness and readiness plus local worker health and Compose checks | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-08 | Dependency health monitoring | Operations | API and worker check PostgreSQL, Redis and OpenSearch; scrape availability alert | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-09 | Worker concurrency controls | Operations | Bounded worker batches, leases, concurrency and configured budgets | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-10 | Graceful shutdown | Operations | Worker and API shutdown hooks, listener cleanup and outbox lease recovery | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-11 | Backpressure | Operations | Queue lease and bounded batches plus upload, AI and document budgets | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-12 | Queue retries | Operations | Durable retries and replay with existing outbox evidence | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-13 | Dead-letter retention automation | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-14 | Outbox lag monitoring | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-15 | Search-index reconciliation | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-16 | Search-index rebuilding | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-17 | Vector re-embedding | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-18 | Backup automation | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-19 | Restore tooling | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-20 | Disaster recovery procedures | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-21 | Recovery-time and recovery-point objectives | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-22 | Alerting | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-14 | Outbox lag monitoring | Operations | Search, document, embedding, cleanup, erasure and billing queue metrics and lag alerts | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-15 | Search-index reconciliation | Operations | Scoped, bounded queue reconciliation and database test | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-16 | Search-index rebuilding | Operations | Recovery CLI resynchronizes documents, attachments and folders on fresh index | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-17 | Vector re-embedding | Operations | Same-model vector refresh and missing-vector backfill, restricted to scan-approved sources | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-18 | Backup automation | Operations | Scheduled encrypted PostgreSQL backup and private object backup, live backup pending | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-19 | Restore tooling | Operations | Checksummed restore into a separate empty recovery database plus derived index tooling | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-20 | Disaster recovery procedures | Operations | Backup and recovery runbook and compatibility-gated image rollback | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-21 | Recovery-time and recovery-point objectives | Operations | Initial 4-hour RTO and 24-hour RPO targets with staging rehearsal pending | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-22 | Alerting | Operations | Prometheus rules and private Alertmanager routing, live receiver pending | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 | J-23 | Incident-response runbooks | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-24 | Operational maintenance commands | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-25 | Performance budgets | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
-| J-26 | Infrastructure and AI cost monitoring | — | Worker and operational modules | Verify where applicable | — | Incomplete implementation |
+| J-24 | Operational maintenance commands | Operations | Trusted-host recovery and existing audited outbox operations | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-25 | Performance budgets | Operations | API latency alert thresholds and retrieval latency evaluation | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
+| J-26 | Infrastructure and AI cost monitoring | Operations | Optional managed AWS budget and recorded or estimated AI cost dashboard | Private operator access | See CI, repository tests and runbooks | Implemented; external verification pending |
 
 ## Q — Test categories
 

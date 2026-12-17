@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { workspaceSelection } from '../../common/workspace/workspace-context';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { lockActiveAccount } from '../auth/active-account-lock';
+import { currentTraceParent } from '../../common/telemetry/tracing';
 import {
   billingPrices,
   organizationPlan,
@@ -239,6 +240,7 @@ export class ResearchWorkflowService {
         where: { ...this.scope(userId), id, status: 'AWAITING_APPROVAL' },
         data: {
           status: 'QUEUED',
+          traceParent: currentTraceParent(),
           availableAt: now,
           approvedAt: now,
           reservedMicroUsd,

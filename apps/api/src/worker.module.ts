@@ -27,10 +27,14 @@ import { BillingReconcileWorker } from './modules/billing/billing-reconcile.work
 import { WorkspaceWebhookWorker } from './modules/developer/workspace-webhook.worker';
 import { WorkspaceIntegrationWorker } from './modules/developer/workspace-integration.worker';
 import { ContentModule } from './modules/content/content.module';
+import { HealthModule } from './modules/health/health.module';
+import { WorkerHealth } from './modules/health/worker-health';
+import { TracingModule } from './common/telemetry/trace.middleware';
 
 @Module({
   imports: [
     LoggerModule,
+    TracingModule,
     RedisModule,
     QueueModule,
     PrismaModule,
@@ -41,8 +45,10 @@ import { ContentModule } from './modules/content/content.module';
     BillingModule,
     ContentModule,
     StorageModule,
+    HealthModule,
   ],
   providers: [
+    WorkerHealth,
     SearchOutboxWorker,
     EmbeddingOutboxWorker,
     InvitationMailWorker,

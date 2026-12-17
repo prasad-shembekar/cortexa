@@ -40,6 +40,7 @@ import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.w
 import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-processing/document-processing-outbox.dispatcher';
 import { SearchIndexService } from '../src/modules/search/search-index.service';
 import { MetricsService } from '../src/modules/metrics/metrics.service';
+import { queueRecoveryPage } from '../src/modules/search/recovery-queue';
 import { workspaceContext } from '../src/common/workspace/workspace-context';
 import { ContentHistoryService } from '../src/modules/content/content-history.service';
 import { WorkspaceActivityService } from '../src/modules/content/workspace-activity';
@@ -214,6 +215,113 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     expect(collected).toContain(
       'cortexa_ai_cost_24h_micro_usd{estimated="false",service="cortexa-api"} 0',
     );
+  });
+
+  it('queues only scoped search rebuilds and clean embedding recovery events', async () => {
+    const users = ['integration-user-a', 'integration-user-b'];
+    const workspaces = await prisma.workspace.findMany({
+      where: { ownerUserId: { in: users } },
+      select: { id: true, ownerUserId: true },
+    });
+    const owner = users[0];
+    const workspaceId = workspaces.find(
+      ({ ownerUserId }) => ownerUserId === owner,
+    )!.id;
+    const embedding = {
+      provider: 'fixture-provider',
+      model: 'fixture-model',
+      dimensions: 1536,
+    };
+    for (const [i, userId] of users.entries()) {
+      const contentId = 'recovery-content-' + i;
+      const attachmentId = 'recovery-attachment-' + i;
+      await prisma.content.create({
+        data: {
+          id: contentId,
+          userId,
+          workspaceId: workspaces.find(
+            ({ ownerUserId }) => ownerUserId === userId,
+          )!.id,
+          title: 'Recovery fixture',
+          type: ContentType.NOTE,
+        },
+      });
+      await prisma.attachment.create({
+        data: {
+          id: attachmentId,
+          contentId,
+          originalFileName: 'source.txt',
+          extension: 'txt',
+          mimeType: 'text/plain',
+          size: 12,
+          storageProvider: StorageProvider.CLOUDFLARE_R2,
+          path: attachmentId,
+          scanState: 'CLEAN',
+          scanDigest: 'a'.repeat(64),
+        },
+      });
+      await prisma.documentChunk.create({
+        data: {
+          id: 'recovery-chunk-' + i,
+          contentId,
+          attachmentId,
+          chunkIndex: 0,
+          text: 'Recovery source',
+          characterCount: 15,
+        },
+      });
+    }
+    const scope = { workspaceId, cursor: '', limit: 1, apply: false };
+    await expect(
+      prisma.$transaction((tx) =>
+        queueRecoveryPage(tx, 'content', scope, embedding),
+      ),
+    ).resolves.toEqual({
+      scanned: 1,
+      queued: 0,
+      nextCursor: 'recovery-content-0',
+    });
+    const apply = { ...scope, apply: true };
+    await expect(
+      prisma.$transaction((tx) =>
+        queueRecoveryPage(tx, 'content', apply, embedding),
+      ),
+    ).resolves.toMatchObject({ scanned: 1, queued: 1 });
+    await expect(
+      prisma.$transaction((tx) =>
+        queueRecoveryPage(tx, 'content', apply, embedding),
+      ),
+    ).resolves.toMatchObject({ scanned: 1, queued: 0 });
+    await expect(
+      prisma.$transaction((tx) =>
+        queueRecoveryPage(tx, 'embedding', apply, embedding),
+      ),
+    ).resolves.toMatchObject({
+      scanned: 1,
+      queued: 1,
+      nextCursor: 'recovery-chunk-0',
+    });
+    await expect(
+      prisma.$transaction((tx) =>
+        queueRecoveryPage(tx, 'embedding', apply, embedding),
+      ),
+    ).resolves.toMatchObject({ scanned: 1, queued: 0 });
+    expect(await prisma.embeddingOutboxEvent.findMany()).toMatchObject([
+      {
+        chunkId: 'recovery-chunk-0',
+        provider: embedding.provider,
+        model: embedding.model,
+      },
+    ]);
+    await prisma.attachment.update({
+      where: { id: 'recovery-attachment-0' },
+      data: { scanState: 'QUARANTINED', scanDigest: null },
+    });
+    await expect(
+      prisma.$transaction((tx) =>
+        queueRecoveryPage(tx, 'embedding', apply, embedding),
+      ),
+    ).resolves.toMatchObject({ scanned: 0, queued: 0 });
   });
 
   it('scopes session management by owner and blocks rotation after revocation', async () => {

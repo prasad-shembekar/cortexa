@@ -24,8 +24,15 @@ export function LoginForm() {
   function getRedirectPath(): string {
     const redirect = searchParams.get("redirect");
 
-    if (redirect && redirect.startsWith("/") && !redirect.startsWith("//") && !redirect.includes("\\")) {
-      return redirect;
+    if (redirect?.startsWith("/") && !redirect.startsWith("//") && !redirect.includes("\\")) {
+      try {
+        const target = new URL(redirect, window.location.origin);
+        if (target.origin === window.location.origin && !target.pathname.startsWith("//")) {
+          return target.pathname + target.search + target.hash;
+        }
+      } catch {
+        // Invalid return URLs use the sign-in fallback.
+      }
     }
 
     return pendingInvitation() ? INVITATION_PATH : "/dashboard";

@@ -34,6 +34,7 @@ services:
     env_file: ${CORTEXA_RUNTIME_ENV_FILE:?Set the absolute runtime environment file path}
     environment:
       NODE_ENV: production
+      OTEL_SERVICE_NAME: cortexa-worker
     restart: unless-stopped
     init: true
     stop_grace_period: 90s

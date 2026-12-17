@@ -100,8 +100,8 @@ jobs:
           set -euo pipefail
           mkdir release
           cat image-manifests/{api,worker,web,migrate}.env > release/images.env
-          cp docker/{rollout-release.sh,compose.release.yml,compose.scanner.yml,compose.observability.yml,release.Caddyfile,release.clamd.conf} release/
-          cp -r docker/observability release/
+          cp docker/{rollout-release.sh,compose.release.yml,compose.scanner.yml,compose.observability.yml,compose.provider-ca.yml,release.Caddyfile,release.clamd.conf} release/
+          cp -r docker/observability docker/operations release/
           printf '%s\n' "$GITHUB_SHA" > release/commit
           (cd release && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v7
