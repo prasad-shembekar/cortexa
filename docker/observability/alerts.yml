@@ -1,0 +1,25 @@
+groups:
+  - name: cortexa
+    rules:
+      - alert: CortexaMetricsUnavailable
+        expr: up{job="cortexa-api"} == 0 or cortexa_operational_snapshot_up == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "Cortexa API or operational database metrics are unavailable" }
+      - alert: CortexaQueueDelayed
+        expr: cortexa_queue_oldest_ready_seconds > 900
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "The {{ $labels.queue }} queue has eligible work waiting over 15 minutes" }
+      - alert: CortexaQueueTerminalFailure
+        expr: cortexa_queue_failed > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "The {{ $labels.queue }} queue has retained terminal failures" }
+      - alert: CortexaApiServerErrors
+        expr: |
+          sum(rate(http_requests_total_count{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_requests_total_count[5m])), 0.01) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "More than 5% of measured API responses returned server errors" }

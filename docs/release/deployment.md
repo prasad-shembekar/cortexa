@@ -2,7 +2,7 @@
 
 Use a dedicated Docker host per environment, a private R2 bucket per environment, and separately managed PostgreSQL 17 with pgvector, Redis, and OpenSearch reachable from each host. The repository supplies a non-root API, web and worker image, a migration image, and a same-origin Caddy proxy. The proxy is the only service with host ports. Budget for the host, managed data services, object storage and traffic, and metered AI/OCR calls. Size production from observed workloads and confirm provider pricing before provisioning.
 
-The Compose configuration covers application rollout on the host. Managed service provisioning, snapshots, recovery rehearsal, an approval-gated registry deploy workflow, and verification with production-equivalent provider credentials remain release gates. Use [the release matrix](./acceptance.md) to track those gates.
+The Compose configuration covers application rollout on the host. Managed service provisioning, recovery rehearsal, environment protection and live verification remain release gates. Use [the release matrix](./acceptance.md) to track those gates.
 
 ## Prepare each environment
 
@@ -48,6 +48,14 @@ done
 
 ## Run the release
 
+Configure GitHub environments named `staging` and `production` with required reviewers, prevent self-review, and restrict deployment to `main`. Set environment variables `DEPLOY_HOST` and `DEPLOY_USER` and secrets `DEPLOY_KEY` and `DEPLOY_KNOWN_HOSTS`. Use separate deployment accounts and host keys. Install Docker Compose v2, Bash, curl, flock and the standard core utilities on each host. Give the deployment account read access to the host configuration files and pull access to the four registry packages.
+
+Place Compose settings in `/etc/cortexa/host.env` and the direct migration URL in `/etc/cortexa/migration-database-url`. Compose settings hold the hostname, pinned proxy image and the path to the application runtime secrets. Keep the four application digests in the release artifact. Create `/etc/cortexa/enable-scanner` to apply the optional local scanner overlay.
+
+Dispatch **Publish and promote Cortexa** on `main` after CI and Security succeed. By default it builds GHCR candidates, scans the exact digests, attaches SBOM and build provenance, and produces the checksummed `cortexa-release` artifact. Select promotion to run the protected staging job, then approve production after staging acceptance. Both jobs deploy the same digests. The runner checks local dependency readiness and the public health and sign-in routes before recording a verified release. [GitHub environment protections](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) · [Docker build attestations](https://docs.docker.com/build/metadata/attestations)
+
+### Manual release
+
 On the intended host, set `CORTEXA_MIGRATION_DATABASE_URL` through the host's secret mechanism. Run the same sequence independently in staging and production with the appropriate digests and credentials. Record approval and staging test evidence before using the production manifest.
 
 ```sh
@@ -68,6 +76,8 @@ Confirm that the same-origin proxy routes `/v1/` to the API. Sign in with a stag
 
 ## Roll back
 
+On the affected host, run `CORTEXA_ROLLBACK_SCHEMA_COMPATIBLE=yes bash ~/.cortexa-release/releases/RELEASE_DIRECTORY/rollout-release.sh rollback` after confirming the previous binaries support the current schema. The script restores the preceding verified image bundle, skips migrations and repeats smoke checks.
+
 Restore the preceding pinned image manifest and rerun `compose up -d --wait` only after confirming that those binaries support the migrated schema. Keep the same project and environment names to retain Caddy certificate volumes. For an incompatible migration, stop application writes, restore the managed backup to a separate database, validate it, and switch application configuration to the recovery database with the compatible image set. Rebuild derived indexes once the authoritative database is stable. Record the write gap and test the procedure in staging before public release.
 
 If liveness passes but readiness fails, check host-to-provider connectivity, credentials, certificates, and migration status. If readiness passes but extraction or indexing lags, inspect the worker logs and the relevant outbox runbook under [operations](../runbooks/).
@@ -77,3 +87,15 @@ Use `pnpm --filter api document-processing:inspect --limit 25` from a trusted op
 Research reserves a conservative cost estimate at approval using the configured `RESEARCH_*_RATE_MICRO_USD` rates per million tokens and the `RESEARCH_DAILY_MAX_MICRO_USD` workspace budget. Set rate ceilings for the deployed chat and embedding models. Use `pnpm --filter api retrieval:evaluate observations.json 8` with graded relevance, observed rankings and latency, and optional manually annotated citation support. Scores on production-like data and real-provider costs remain staging acceptance.
 
 Configure Stripe in the target environment with its own API key, webhook secret, recurring price IDs and portal configuration. Set `BILLING_APP_ORIGIN` to the deployed origin and register `/v1/billing/stripe/webhook` for Checkout, subscription and invoice changes. Keep the worker online and verify owner Checkout, trial and renewal, plan changes through the portal, payment failure, and out-of-order delivery in test mode. [Stripe webhooks](https://docs.stripe.com/webhooks) · [Stripe billing portal](https://docs.stripe.com/customer-management)
+
+## Monitor a release
+
+Enable the optional observability overlay by adding `/etc/cortexa/enable-observability`. Pin `CORTEXA_PROMETHEUS_IMAGE` and `CORTEXA_GRAFANA_IMAGE` in `host.env`. Point `CORTEXA_METRICS_TOKEN_FILE` at the secret file containing the API’s `METRICS_SCRAPE_TOKEN`, and `CORTEXA_GRAFANA_PASSWORD_FILE` at a separate password file. Prometheus and Grafana bind to host loopback. Connect over the operations network or an SSH tunnel. The public proxy rejects the scrape route.
+
+Use the provisioned dashboard for latency, errors, queue delays and 24-hour AI cost. Alert rules detect collection failures, stalled queues, terminal failures and elevated error rates. Configure and exercise the environment’s alert routing before accepting staging.
+
+## Backup and recovery
+
+Run `docker/operations/backup.sh` under the environment’s backup service account with an encrypted PostgreSQL connection, an age recipients file, and dedicated bucket credentials. The script encrypts a PostgreSQL custom archive, copies application objects into a private independent backup destination without deleting existing backups, and publishes an integrity marker. Pause writes and object deletion during a consistency-critical snapshot unless the storage provider supplies equivalent point-in-time guarantees.
+
+Use `docker/operations/restore.sh ID cortexa_recovery_NAME` with a separate PostgreSQL recovery service and the age identity. The script checks the named target is empty, verifies the backup, then restores transactionally. Use an encrypted local scratch volume for the decrypted archive. Restore private objects into an isolated recovery bucket, start the matching application build and verify attachment authorization before switching traffic. [PostgreSQL dump and restore](https://www.postgresql.org/docs/17/app-pgrestore.html)

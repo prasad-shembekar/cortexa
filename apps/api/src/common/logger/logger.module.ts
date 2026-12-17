@@ -1,12 +1,19 @@
 import { Global, Module } from '@nestjs/common';
 import { LoggerModule as PinoLoggerModule } from 'nestjs-pino';
 import { LoggerService } from './logger.service';
+import { randomUUID } from 'node:crypto';
 
 @Global()
 @Module({
   imports: [
     PinoLoggerModule.forRoot({
       pinoHttp: {
+        genReqId: (_request, response) => {
+          const existing = response.getHeader('X-Request-Id');
+          const id = typeof existing === 'string' ? existing : randomUUID();
+          response.setHeader('X-Request-Id', id);
+          return id;
+        },
         level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
         transport:
           process.env.NODE_ENV !== 'production'

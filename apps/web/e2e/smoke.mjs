@@ -25,7 +25,13 @@ try {
     });
   });
 
-  await page.goto(`${baseUrl}/login`);
+  await page.goto(baseUrl);
+  await page.getByRole('heading', { name: 'A workspace for the knowledge your team uses' }).waitFor();
+  await page.getByRole('link', { name: 'Plans', exact: true }).click();
+  await page.getByRole('heading', { name: 'Plans and pricing' }).waitFor();
+  await page.getByRole('link', { name: 'Getting started' }).click();
+  await page.getByRole('heading', { name: 'Getting started with Cortexa' }).waitFor();
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'Sign in' }).waitFor();
   await page.getByLabel('Email').waitFor();
   await page.getByLabel('Password').waitFor();
@@ -55,7 +61,7 @@ try {
   await page.getByRole('link', { name: 'Sign in' }).click();
   await page.waitForURL('**/login');
 
-  for (const route of ['/search', '/assistant', '/settings/security']) {
+  for (const route of ['/dashboard', '/search', '/assistant', '/settings/security']) {
     await page.goto(`${baseUrl}${route}`);
     await page.waitForURL((url) =>
       url.pathname === '/login' && url.searchParams.get('redirect') === route,

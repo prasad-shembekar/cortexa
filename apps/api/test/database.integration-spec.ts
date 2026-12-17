@@ -39,6 +39,7 @@ import { ManagedObjectDeletionWorker } from '../src/modules/attachment/managed-o
 import { SearchOutboxWorker } from '../src/modules/search-outbox/search-outbox.worker';
 import { DocumentProcessingOutboxDispatcher } from '../src/modules/document-processing/document-processing-outbox.dispatcher';
 import { SearchIndexService } from '../src/modules/search/search-index.service';
+import { MetricsService } from '../src/modules/metrics/metrics.service';
 import { workspaceContext } from '../src/common/workspace/workspace-context';
 import { ContentHistoryService } from '../src/modules/content/content-history.service';
 import { WorkspaceActivityService } from '../src/modules/content/workspace-activity';
@@ -198,6 +199,21 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     if (prisma) {
       await prisma.$disconnect();
     }
+  });
+
+  it('collects operational queue and cost metrics from the migrated database', async () => {
+    const metrics = new MetricsService(prisma);
+    metrics.onModuleInit();
+    const collected = await metrics.getMetrics();
+    expect(collected).toContain(
+      'cortexa_operational_snapshot_up{service="cortexa-api"} 1',
+    );
+    expect(collected).toContain(
+      'cortexa_queue_ready{queue="documents",service="cortexa-api"} 0',
+    );
+    expect(collected).toContain(
+      'cortexa_ai_cost_24h_micro_usd{estimated="false",service="cortexa-api"} 0',
+    );
   });
 
   it('scopes session management by owner and blocks rotation after revocation', async () => {

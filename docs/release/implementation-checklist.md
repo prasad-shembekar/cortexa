@@ -193,30 +193,30 @@ Default dependency for this group: Matching service and API.
 
 | ID | Functional acceptance | DB / migration | Backend / frontend | Authorization and negative tests | Evidence and external prerequisites | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| G-01 | Public marketing website | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-02 | Product capabilities and pricing | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-03 | Product documentation | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-04 | Authentication and recovery | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-05 | Onboarding | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-06 | Dashboard | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-07 | Personal and team workspaces | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-08 | Knowledge library and editor | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-09 | Search and AI assistant | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-10 | Document intelligence | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-11 | Knowledge graph | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-12 | Persistent AI memory | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-13 | Research workflows | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-14 | Collaboration | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-15 | Notifications | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-16 | Version history | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-17 | Billing and usage | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-18 | API key management | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-19 | Integrations | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-20 | Account settings | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-21 | Organization administration | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-22 | Security settings | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-23 | Audit and activity views | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
-| G-24 | Authorized administrative experiences | — | Existing Next.js routes | Verify where applicable | — | Incomplete implementation |
+| G-01 | Public marketing website | Existing application routes | Public landing page and navigation, tested at desktop and with axe | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-02 | Product capabilities and pricing | Existing application routes | Public plan comparison and E checkout flows; live provider prices pending | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-03 | Product documentation | Existing application routes | Public getting-started guide and developer OpenAPI reference | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-04 | Authentication and recovery | Existing application routes | A account verification, sign-in, recovery and session browser flows | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-05 | Onboarding | Existing application routes | Dashboard onboarding empty state, creation controls and product guides | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-06 | Dashboard | Existing application routes | Authenticated dashboard with scoped recent items and library counts | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-07 | Personal and team workspaces | Existing application routes | B workspace selection and organization management, scoped sessions | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-08 | Knowledge library and editor | Existing application routes | B library editor, links, file transfer and bulk actions | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-09 | Search and AI assistant | Existing application routes | C/D workspace-aware search, grounded assistant and cited sources | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-10 | Document intelligence | Existing application routes | C scan status, previews, tagging, classification and batch status | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-11 | Knowledge graph | Existing application routes | D-12–20 graph exploration and exact source links | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-12 | Persistent AI memory | Existing application routes | D-21–29 opt-in workspace memory with editing and deletion | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-13 | Research workflows | Existing application routes | D-30–49 approved research plans, history and citations | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-14 | Collaboration | Existing application routes | B scoped comments, mentions, invitations and activity | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-15 | Notifications | Existing application routes | B workspace inbox and email and browser notification preferences | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-16 | Version history | Existing application routes | B rich history comparison, original file restoration and browser regressions | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-17 | Billing and usage | Existing application routes | E organization billing and usage; live Stripe acceptance pending | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-18 | API key management | Existing application routes | F scopes, expiration, rotation, usage and revocation | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-19 | Integrations | Existing application routes | F signed webhook deliveries and GitHub and Notion source controls | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-20 | Account settings | Existing application routes | A authenticated account settings, personal archive and erasure | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-21 | Organization administration | Existing application routes | B owner/admin settings, members, invitations and organization archives | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-22 | Security settings | Existing application routes | A session security and revocation | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-23 | Audit and activity views | Existing application routes | B scoped workspace activity and organization audit | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
+| G-24 | Authorized administrative experiences | Existing application routes | B/E/F management permissions, scoped API enforcement and browser fixtures | See primary requirement authorization | Repo browser and unit/integration coverage where applicable | Implemented; external verification pending |
 
 ## H — Security and privacy
 

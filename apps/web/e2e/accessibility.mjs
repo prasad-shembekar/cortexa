@@ -14,6 +14,8 @@ try {
   const page = await context.newPage();
 
   const routes = [
+    { path: '/', heading: 'A workspace for the knowledge your team uses' },
+    { path: '/guides', heading: 'Getting started with Cortexa' },
     { path: '/login', heading: 'Sign in' },
     { path: '/register', heading: 'Create your account' },
     { path: '/search', heading: 'Sign in', expectedRedirect: '/search' },

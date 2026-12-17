@@ -28,7 +28,7 @@ export function LoginForm() {
       return redirect;
     }
 
-    return pendingInvitation() ? INVITATION_PATH : "/";
+    return pendingInvitation() ? INVITATION_PATH : "/dashboard";
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

@@ -9,6 +9,19 @@ permissions:
   contents: read
 
 jobs:
+  rollout:
+    name: Test release orchestration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          bash -n docker/rollout-release.sh
+          bash -n docker/send-release.sh
+          bash -n docker/operations/backup.sh
+          bash -n docker/operations/restore.sh
+          bash docker/test-rollout.sh
+
   build:
     name: Build and verify ${{ matrix.target }} image
     runs-on: ubuntu-latest

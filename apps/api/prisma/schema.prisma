@@ -517,6 +517,7 @@ model AiUsageEvent {
   settledAt    DateTime?
 
   @@index([workspaceId, createdAt])
+  @@index([createdAt])
 }
 
 model DocumentProcessingOutboxEvent {

@@ -22,6 +22,10 @@
 		reverse_proxy api:3001
 	}
 
+	handle /metrics {
+		respond 404
+	}
+
 	handle {
 		reverse_proxy web:3000
 	}
