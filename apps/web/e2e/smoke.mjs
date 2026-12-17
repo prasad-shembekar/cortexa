@@ -81,6 +81,7 @@ try {
   let disposableWorkspaceName = 'Disposable workspace';
   let disposableWorkspaceDescription = '';
   let disposableWorkspaceDefault = false;
+  let organizationArchiveRequested = false;
   let versionRestored = false;
   let batchFiles = [];
   let batchAttempts = 0;
@@ -339,6 +340,9 @@ try {
       if (action === 'RESTORE') bulkRestored = true;
       data = { changedIds: ids };
     }
+    if (path === '/v1/library/transfer/archive') {
+      data = { imported: 1, attachmentsQueued: 1, failed: [] };
+    }
     if (path === '/v1/library/transfer') {
       if (route.request().method() === 'GET') {
         await route.fulfill({
@@ -361,13 +365,27 @@ try {
       }
     }
     if (path === '/v1/auth/export/archive/ticket') data = { ticket: 'a'.repeat(64) };
+    if (path === '/v1/organizations/deletion-fixture/export/archive') {
+      if (route.request().method() === 'POST') {
+        organizationArchiveRequested = true;
+        status = 202;
+      }
+      data = organizationArchiveRequested
+        ? { status: 'READY', expiresAt: new Date(Date.now() + 60_000).toISOString() }
+        : { status: 'NONE' };
+    }
+    if (path === '/v1/organizations/deletion-fixture/export/archive/ticket') {
+      data = { ticket: 'b'.repeat(64) };
+    }
     if (path === '/v1/auth/export/archive/download') {
-      if (route.request().postData() !== `ticket=${'a'.repeat(64)}`) {
+      const ticket = route.request().postData();
+      const personal = ticket === `ticket=${'a'.repeat(64)}`;
+      if (!personal && ticket !== `ticket=${'b'.repeat(64)}`) {
         throw new Error('The archive ticket must be sent only in the download form.');
       }
       await route.fulfill({
         body: 'archive fixture',
-        headers: { 'content-disposition': 'attachment; filename="cortexa-personal-workspace.tar.gz"' },
+        headers: { 'content-disposition': `attachment; filename="cortexa-${personal ? 'personal-workspace' : 'organization'}.tar.gz"` },
       });
       return;
     }
@@ -649,11 +667,17 @@ try {
     page.getByRole('button', { name: 'Export library JSON' }).click(),
   ]);
   if (libraryDownload.suggestedFilename() !== 'cortexa-library.json') throw new Error('Portable export filename is wrong.');
-  await page.getByLabel('Cortexa JSON file').setInputFiles({
+  await page.getByLabel('Cortexa library file').setInputFiles({
     name: 'cortexa-library.json', mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ format: 'cortexa.workspace.v1', contents: [{ id: 'portable', title: 'Portable note', type: 'NOTE' }] })),
   });
   await page.getByRole('button', { name: 'Import library' }).click();
+  await page.getByText(/Imported \d+ documents into a new library folder/).waitFor();
+  await page.getByLabel('Cortexa library file').setInputFiles({
+    name: 'workspace.tar.gz', mimeType: 'application/gzip', buffer: Buffer.from('archive fixture'),
+  });
+  await page.getByRole('button', { name: 'Import library' }).click();
+  await page.getByText(/1 attachments queued for scanning/).waitFor();
   await page.getByRole('status').filter({ hasText: 'Imported 1 documents' }).waitFor();
   await page.getByRole('button', { name: 'Select items' }).click();
   await page.getByRole('checkbox', { name: 'Select all on this page' }).check();
@@ -777,6 +801,15 @@ try {
   await page.getByText('Renamed workspace', { exact: true }).waitFor();
   await page.getByRole('paragraph').filter({ hasText: 'Release fixtures and handover notes' }).waitFor();
   await page.getByRole('button', { name: 'Open default workspace' }).waitFor();
+  await page.getByText('Organization data archive', { exact: true }).click();
+  await page.getByRole('button', { name: 'Prepare full archive' }).click();
+  const [organizationArchive] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download full archive' }).click(),
+  ]);
+  if (organizationArchive.suggestedFilename() !== 'cortexa-organization.tar.gz') {
+    throw new Error('The browser did not receive the organization archive.');
+  }
   await page.getByText('Delete organization', { exact: true }).click();
   await page.getByLabel('Type Disposable organization to confirm').fill('Disposable organization');
   await page.getByLabel('Password to confirm organization deletion').fill('browser organization password');

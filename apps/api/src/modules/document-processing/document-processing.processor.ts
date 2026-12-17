@@ -10,7 +10,10 @@ import { QUEUE } from '../../common/queue/queue.constants';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { isManagedObject } from '../attachment/managed-object';
-import { revokePersonalArchive } from '../auth/personal-archive-retention';
+import {
+  revokeArchives,
+  revokePersonalArchive,
+} from '../auth/personal-archive-retention';
 import { ClamAvScanner } from './clamav-scanner';
 import { classifyDocument } from './classify-document';
 
@@ -132,10 +135,19 @@ export class DocumentProcessingProcessor extends WorkerHost {
           });
           const content = await tx.content.findUnique({
             where: { id: attachment.contentId },
-            select: { workspace: { select: { ownerUserId: true } } },
+            select: {
+              workspace: {
+                select: { ownerUserId: true, organizationId: true },
+              },
+            },
           });
           if (content?.workspace.ownerUserId) {
             await revokePersonalArchive(tx, content.workspace.ownerUserId);
+          }
+          if (content?.workspace.organizationId) {
+            await revokeArchives(tx, {
+              organizationId: content.workspace.organizationId,
+            });
           }
         }
         await tx.documentChunk.deleteMany({ where: { attachmentId } });

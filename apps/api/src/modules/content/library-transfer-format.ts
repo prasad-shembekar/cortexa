@@ -39,7 +39,11 @@ const rows = (fields: Record<string, Joi.Schema>) =>
   Joi.array().items(Joi.object(fields)).max(LIBRARY_MAX_ROWS).default([]);
 const schema = Joi.object({
   format: Joi.string()
-    .valid(LIBRARY_FORMAT, 'cortexa.personal-workspace.v1')
+    .valid(
+      LIBRARY_FORMAT,
+      'cortexa.personal-workspace.v1',
+      'cortexa.team-workspace.v1',
+    )
     .required(),
   folders: rows({
     id: id.required(),
@@ -76,7 +80,10 @@ const schema = Joi.object({
   links: rows({ sourceId: id.required(), targetId: id.required() }),
 });
 
-export function parseLibraryBundle(bytes: Buffer): LibraryBundle {
+export function parseLibraryBundle(
+  bytes: Buffer,
+  allowEmpty = false,
+): LibraryBundle {
   let input: unknown;
   try {
     input = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
@@ -98,7 +105,7 @@ export function parseLibraryBundle(bytes: Buffer): LibraryBundle {
   const { folders, tags, contents, blocks, assignments, links } =
     result.value as LibraryBundle;
   const bundle = { folders, tags, contents, blocks, assignments, links };
-  if (!folders.length && !tags.length && !contents.length) {
+  if (!allowEmpty && !folders.length && !tags.length && !contents.length) {
     throw new BadRequestException('The file contains no library items.');
   }
   if (

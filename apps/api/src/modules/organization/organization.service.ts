@@ -12,6 +12,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { lockActiveAccount } from '../auth/active-account-lock';
+import { revokeArchives } from '../auth/personal-archive-retention';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { CreateWorkspaceDto } from './dto/create-workspace.dto';
@@ -587,6 +588,8 @@ export class OrganizationService {
             user: { select: { id: true, email: true, displayName: true } },
           },
         });
+        if (role === 'MEMBER' && target.role === 'ADMIN')
+          await revokeArchives(tx, { userId: target.userId, organizationId });
         await tx.auditLog.create({
           data: {
             id: randomUUID(),
@@ -735,6 +738,8 @@ export class OrganizationService {
         }
 
         await tx.organizationMember.delete({ where: { id: memberId } });
+        if (target.role === 'ADMIN')
+          await revokeArchives(tx, { userId: target.userId, organizationId });
         await tx.auditLog.create({
           data: {
             id: randomUUID(),

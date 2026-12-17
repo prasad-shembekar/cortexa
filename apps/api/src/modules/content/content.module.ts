@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AttachmentModule } from '../attachment/attachment.module';
 
 import { ContentController } from './content.controller';
 import { ContentRepository } from './content.repository';
@@ -14,6 +15,7 @@ import { ContentLinksController, ContentLinksService } from './content-links';
 import {
   LibraryTransferController,
   LibraryTransferService,
+  LibraryArchiveImportService,
 } from './library-transfer';
 import {
   ContentCaptureController,
@@ -21,6 +23,7 @@ import {
 } from './content-capture';
 
 @Module({
+  imports: [AttachmentModule],
   controllers: [
     ContentController,
     ContentHistoryController,
@@ -38,6 +41,7 @@ import {
     BulkContentService,
     ContentLinksService,
     LibraryTransferService,
+    LibraryArchiveImportService,
     ContentCaptureService,
   ],
   exports: [

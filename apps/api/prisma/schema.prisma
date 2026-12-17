@@ -51,7 +51,10 @@ model User {
 }
 
 model PersonalArchive {
-  userId          String   @id
+  id              String   @id
+  userId          String
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   requestedAt     DateTime @default(now())
   availableAt     DateTime @default(now())
   attempts        Int      @default(0)
@@ -64,6 +67,8 @@ model PersonalArchive {
   ticketExpiresAt DateTime?
 
   @@index([availableAt, userId])
+  @@index([userId])
+  @@unique([organizationId, userId])
 }
 
 model AccountErasure {
@@ -882,6 +887,7 @@ model Organization {
   workspaces  Workspace[]
   invitations OrganizationInvitation[]
   billingAccount BillingAccount?
+  archives PersonalArchive[]
 
   @@index([createdAt])
 }

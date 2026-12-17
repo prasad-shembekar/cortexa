@@ -44,7 +44,10 @@ import { ContentHistoryService } from '../src/modules/content/content-history.se
 import { WorkspaceActivityService } from '../src/modules/content/workspace-activity';
 import { BulkContentService } from '../src/modules/content/bulk-content';
 import { ContentLinksService } from '../src/modules/content/content-links';
-import { LibraryTransferService } from '../src/modules/content/library-transfer';
+import {
+  LibraryArchiveImportService,
+  LibraryTransferService,
+} from '../src/modules/content/library-transfer';
 import { ContentCaptureService } from '../src/modules/content/content-capture';
 import { DocumentPreviewWorker } from '../src/modules/document-processing/document-preview.worker';
 import { DocumentSummaryService } from '../src/modules/knowledge-assistant/document-summary.service';
@@ -3044,7 +3047,12 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     const archiveKey = 'personal-archives/account-erasure-fixture.tar.gz';
     const expiresAt = new Date(Date.now() + 24 * 60 * 60_000);
     await prisma.personalArchive.create({
-      data: { userId: owner, objectKey: archiveKey, expiresAt },
+      data: {
+        id: 'erasure-archive',
+        userId: owner,
+        objectKey: archiveKey,
+        expiresAt,
+      },
     });
     await prisma.managedObjectDeletion.create({
       data: { key: archiveKey, availableAt: expiresAt },
@@ -3053,7 +3061,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await erasure.request(owner, password);
     expect(await repository.isActiveSession(owner, session.id)).toBe(false);
     expect(
-      await prisma.personalArchive.findUnique({ where: { userId: owner } }),
+      await prisma.personalArchive.findFirst({ where: { userId: owner } }),
     ).toBeNull();
     const archiveDeletion =
       await prisma.managedObjectDeletion.findUniqueOrThrow({
@@ -3319,7 +3327,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     ).toBe(3);
   }, 30_000);
 
-  it('builds durable personal archives beyond the snapshot limit and releases only approved files', async () => {
+  it('builds private and team archives, queues imported originals for scanning and revokes admin downloads', async () => {
     const owner = 'integration-user-a';
     const other = 'integration-user-b';
     const files = Buffer.from('approved sample');
@@ -3372,6 +3380,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         Promise.resolve({
           body: Readable.from([
             key.endsWith('archive-approved.txt') ||
+            key.endsWith('archive-team-approved.txt') ||
             key.endsWith('archive-history.txt')
               ? files
               : Buffer.alloc(files.length),
@@ -3383,9 +3392,12 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         const chunks: Buffer[] = [];
         for await (const chunk of input as AsyncIterable<Buffer>)
           chunks.push(chunk);
-        uploaded = gunzipSync(Buffer.concat(chunks));
+        compressed = Buffer.concat(chunks);
+        uploaded = gunzipSync(compressed);
       }),
+      upload: jest.fn().mockResolvedValue(undefined),
     };
+    let compressed: Buffer = Buffer.alloc(0);
     let uploaded: Buffer = Buffer.alloc(0);
     const objectStore = storage as unknown as CloudflareR2Service;
     const archives = new PersonalArchiveService(prisma);
@@ -3466,8 +3478,8 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     await expect(archives.consumeTicket(revoked)).rejects.toThrow(
       NotFoundException,
     );
-    const archive = await prisma.personalArchive.findUniqueOrThrow({
-      where: { userId: owner },
+    const archive = await prisma.personalArchive.findFirstOrThrow({
+      where: { userId: owner, organizationId: null },
     });
     expect(
       await prisma.managedObjectDeletion.findUnique({
@@ -3476,6 +3488,135 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
     ).toMatchObject({
       availableAt: archive.expiresAt,
     });
+
+    const organizations = new OrganizationService(prisma);
+    const organization = await organizations.create(owner, {
+      name: 'Team archive',
+    });
+    const team = organization.workspaces[0];
+    await prisma.organizationMember.create({
+      data: {
+        id: 'archive-admin',
+        organizationId: organization.id,
+        userId: other,
+        role: 'ADMIN',
+      },
+    });
+    await prisma.content.create({
+      data: {
+        id: 'archive-team-note',
+        userId: other,
+        workspaceId: team.id,
+        type: ContentType.NOTE,
+        title: 'Team archive source',
+      },
+    });
+    await prisma.assistantMemoryPreference.create({
+      data: { userId: other, workspaceId: team.id, enabled: true },
+    });
+    await prisma.attachment.create({
+      data: {
+        id: 'archive-team-approved',
+        contentId: 'archive-team-note',
+        originalFileName: 'team.doc.txt',
+        mimeType: 'text/plain',
+        extension: 'txt',
+        path: `attachments/${other}/archive-team-note/archive-team-approved.txt`,
+        storageProvider: StorageProvider.CLOUDFLARE_R2,
+        size: files.length,
+        scanState: 'CLEAN',
+        scanDigest: digest,
+      },
+    });
+    const adminSession = await prisma.authSession.create({
+      data: {
+        id: 'archive-admin-session',
+        userId: other,
+        expiresAt: new Date(Date.now() + 120_000),
+      },
+    });
+    await expect(archives.request(other, 'foreign-org')).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(archives.request(other, organization.id)).resolves.toEqual({
+      status: 'QUEUED',
+    });
+    await expect(worker.processNext()).resolves.toBe(true);
+    await expect(
+      archives.status(other, organization.id),
+    ).resolves.toMatchObject({ status: 'READY' });
+    const exported = uploaded.toString();
+    expect(exported).toContain('organization.json');
+    expect(exported).toContain('Team archive source');
+    expect(exported).toContain('team.doc.txt');
+    expect(exported).toContain(files.toString());
+    expect(exported).not.toContain('Personal archive source');
+    expect(exported).not.toContain('Foreign archive source');
+    expect(exported).toContain('"assistantMemoryPreferences":[]');
+    const archiveImport = new LibraryArchiveImportService(
+      new LibraryTransferService(prisma),
+      new AttachmentService(
+        attachmentRepository,
+        new IdService(),
+        objectStore,
+        logger,
+      ),
+    );
+    const restored = await archiveImport.import(other, compressed);
+    expect(restored).toMatchObject({
+      imported: 1,
+      attachmentsQueued: 1,
+      failed: [],
+    });
+    const importedAttachment = await prisma.attachment.findFirstOrThrow({
+      where: {
+        originalFileName: 'team.doc.txt',
+        id: { not: 'archive-team-approved' },
+      },
+      include: { content: { include: { workspace: true } } },
+    });
+    expect(importedAttachment).toMatchObject({
+      scanState: 'PENDING',
+      content: {
+        userId: other,
+        workspace: { organizationId: null, ownerUserId: other },
+      },
+    });
+    expect(storage.upload).toHaveBeenLastCalledWith(
+      importedAttachment.path,
+      files,
+      'text/plain',
+      expect.any(AbortSignal),
+    );
+    expect(
+      await prisma.documentProcessingOutboxEvent.count({
+        where: { attachmentId: importedAttachment.id },
+      }),
+    ).toBe(1);
+    const organizationTicket = await archives.issueTicket(
+      other,
+      adminSession.id,
+      organization.id,
+    );
+    const organizationArchive = await prisma.personalArchive.findFirstOrThrow({
+      where: { userId: other, organizationId: organization.id },
+    });
+    await organizations.updateMemberRole(
+      owner,
+      organization.id,
+      'archive-admin',
+      'MEMBER',
+    );
+    await expect(archives.status(other, organization.id)).rejects.toThrow(
+      'Only owners and administrators',
+    );
+    await expect(
+      archives.consumeTicket(organizationTicket.ticket),
+    ).rejects.toThrow(NotFoundException);
+    const cleanup = await prisma.managedObjectDeletion.findUniqueOrThrow({
+      where: { key: organizationArchive.objectKey! },
+    });
+    expect(cleanup.availableAt.getTime()).toBeLessThanOrEqual(Date.now());
   }, 30_000);
 
   it('consumes a live upload reservation and retains cleanup when finalization is rejected', async () => {

@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { lockActiveAccount } from '../auth/active-account-lock';
 import { AuthService } from '../auth/auth.service';
+import { revokeArchives } from '../auth/personal-archive-retention';
 import { openStripeSubscription } from '../billing/billing-subscription';
 
 export async function lockActiveOrganization(
@@ -100,6 +101,7 @@ export class OrganizationErasureService {
             where: { id: organizationId },
             data: { deletionRequestedAt: new Date() },
           });
+          await revokeArchives(tx, { organizationId });
           await tx.organizationMember.deleteMany({ where: { organizationId } });
           await tx.organizationInvitation.deleteMany({
             where: { organizationId },

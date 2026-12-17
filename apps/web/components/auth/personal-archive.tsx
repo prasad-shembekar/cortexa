@@ -3,12 +3,15 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api/client";
 
-const archivePath = "/auth/export/archive";
+const personalArchivePath = "/auth/export/archive";
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/v1";
 
 type Archive = { status: "NONE" | "QUEUED" | "READY" | "EXPIRED" | "FAILED"; expiresAt?: string };
 
-export function PersonalArchive({ disabled }: { disabled: boolean }) {
+export function PersonalArchive({ disabled, organizationId }: { disabled: boolean; organizationId?: string }) {
+  const archivePath = organizationId
+    ? `/organizations/${encodeURIComponent(organizationId)}/export/archive`
+    : personalArchivePath;
   const [archive, setArchive] = useState<Archive | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
@@ -45,7 +48,7 @@ export function PersonalArchive({ disabled }: { disabled: boolean }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [status, expiresAt]);
+  }, [archivePath, status, expiresAt]);
 
   async function submit() {
     if (running || archive?.status === "QUEUED") return;
@@ -59,7 +62,7 @@ export function PersonalArchive({ disabled }: { disabled: boolean }) {
         // Native downloads stream straight to disk, including in browsers without a file picker API.
         const form = document.createElement("form");
         form.method = "POST";
-        form.action = `${apiUrl}${archivePath}/download`;
+        form.action = `${apiUrl}${personalArchivePath}/download`;
         const ticket = document.createElement("input");
         ticket.type = "hidden";
         ticket.name = "ticket";
@@ -75,7 +78,7 @@ export function PersonalArchive({ disabled }: { disabled: boolean }) {
         setArchive(data);
       }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not prepare the personal workspace archive.");
+      setError(failure instanceof Error ? failure.message : "Could not prepare the archive.");
     } finally {
       setRunning(false);
     }

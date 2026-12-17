@@ -4,6 +4,7 @@ import {
   Get,
   Header,
   HttpCode,
+  Param,
   Post,
   Req,
   StreamableFile,
@@ -72,8 +73,51 @@ export class PersonalArchiveController {
     const { body, length } = await this.storage.downloadStream(key);
     return new StreamableFile(body, {
       type: 'application/gzip',
-      disposition: 'attachment; filename="cortexa-personal-workspace.tar.gz"',
+      disposition: key.startsWith('organization-archives/')
+        ? 'attachment; filename="cortexa-organization.tar.gz"'
+        : 'attachment; filename="cortexa-personal-workspace.tar.gz"',
       length,
     });
+  }
+}
+
+@UseGuards(JwtAuthGuard)
+@Controller({
+  path: 'organizations/:organizationId/export/archive',
+  version: '1',
+})
+export class OrganizationArchiveController {
+  constructor(private readonly archives: PersonalArchiveService) {}
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  status(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+  ) {
+    return this.archives.status(user.sub, organizationId);
+  }
+
+  @Post()
+  @HttpCode(202)
+  @Throttle({ default: { limit: 4, ttl: 60_000 } })
+  @Header('Cache-Control', 'private, no-store')
+  request(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+  ) {
+    return this.archives.request(user.sub, organizationId);
+  }
+
+  @Post('ticket')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @Header('Cache-Control', 'private, no-store')
+  ticket(
+    @CurrentUser() user: JwtPayload,
+    @Param('organizationId') organizationId: string,
+  ) {
+    if (!user.sid) throw new UnauthorizedException();
+    return this.archives.issueTicket(user.sub, user.sid, organizationId);
   }
 }

@@ -109,7 +109,7 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Extraction method, chunk counts and text preview (already on main).
 - [x] Authorized file downloads and retry of failed extraction from the attachment UI.
 - [x] Document classification and operational recovery for dispatcher dead letters.
-- [ ] Import/export workflows.
+- [x] Library import and export, durable personal and organization archives, and original file import.
 
 ### 4.4 AI knowledge platform
 

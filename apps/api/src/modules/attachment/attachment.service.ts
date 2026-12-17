@@ -24,6 +24,10 @@ import { isManagedObject } from './managed-object';
 import { attachmentQuota } from './attachment-quota';
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
+export type AttachmentUpload = Pick<
+  Express.Multer.File,
+  'originalname' | 'mimetype' | 'size' | 'buffer'
+>;
 
 const ALLOWED_MIME_TYPES = new Set([
   // PDF
@@ -117,7 +121,7 @@ export class AttachmentService {
    */
   async upload(
     userId: string,
-    file: Express.Multer.File,
+    file: AttachmentUpload,
     dto: UploadAttachmentDto,
     batchUpload?: { batchId: string; position: number; lease: string },
   ): Promise<Attachment> {
@@ -353,7 +357,7 @@ export class AttachmentService {
    * Validate uploaded file before
    * sending anything to object storage.
    */
-  private validateUploadedFile(file: Express.Multer.File): void {
+  validateUploadedFile(file: AttachmentUpload): void {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
       throw new BadRequestException(`Unsupported file type: ${file.mimetype}`);
     }

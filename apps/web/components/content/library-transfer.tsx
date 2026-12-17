@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { apiFetch, apiRequest } from "@/lib/api/client";
 
 const endpoint = "/library/transfer";
@@ -10,6 +11,7 @@ export function LibraryTransfer({ onImported }: { onImported: () => void }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [failedUploads, setFailedUploads] = useState<Array<{ name: string; contentId: string }>>([]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -17,19 +19,23 @@ export function LibraryTransfer({ onImported }: { onImported: () => void }) {
     const form = event.currentTarget;
     const data = new FormData(form);
     const file = data.get("file");
-    if (!(file instanceof File) || !file.size || file.size > 10 * 1024 * 1024) {
-      setError("Choose a Cortexa JSON file up to 10 MiB.");
+    const archive = file instanceof File && file.name.toLowerCase().endsWith(".tar.gz");
+    if (!(file instanceof File) || !file.size || file.size > (archive ? 32 : 10) * 1024 * 1024) {
+      setError("Choose a Cortexa JSON file up to 10 MiB or a .tar.gz archive up to 32 MiB.");
       return;
     }
     setPending(true);
     setError("");
     setStatus("");
+    setFailedUploads([]);
     try {
-      const { data: result } = await apiRequest<{ data: { imported: number } }>(endpoint, {
+      const { data: result } = await apiRequest<{ data: { imported: number; attachmentsQueued?: number; failed?: typeof failedUploads } }>(archive ? endpoint + "/archive" : endpoint, {
         method: "POST", body: data, requiresAuth: true,
       });
       form.reset();
-      setStatus(`Imported ${result.imported} documents into a new library folder.`);
+      const attachments = result.attachmentsQueued;
+      setStatus(`Imported ${result.imported} documents into a new library folder.${attachments ? ` ${attachments} attachments queued for scanning.` : ""}`);
+      setFailedUploads(result.failed ?? []);
       onImported();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The library could not be imported.");
@@ -66,17 +72,27 @@ export function LibraryTransfer({ onImported }: { onImported: () => void }) {
     <details className="mt-5 rounded-md border border-[var(--border)] px-4 py-3">
       <summary className="cursor-pointer text-sm font-medium">Import or export library</summary>
       <p className="mt-3 text-sm text-[var(--text-secondary)]">
-        Portable JSON includes documents, editor blocks, folders, tags, and links. Personal archive downloads are available in Account settings.
+        Import a Cortexa JSON library or a .tar.gz archive with up to 50 original files. Imported attachments go through the workspace malware scan.
       </p>
       <form onSubmit={(event) => void upload(event)} className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="text-sm">Cortexa JSON file
-          <input className="mt-1 block max-w-full" type="file" name="file" accept=".json,application/json" required disabled={pending} />
+        <label className="text-sm">Cortexa library file
+          <input className="mt-1 block max-w-full" type="file" name="file" accept=".json,.tar.gz,application/json,application/gzip" required disabled={pending} />
         </label>
         <button type="submit" disabled={pending} className={button}>Import library</button>
         <button type="button" disabled={pending} className={button} onClick={() => void download()}>Export library JSON</button>
       </form>
       {error && <p className="mt-2 text-sm text-[var(--danger)]" role="alert">{error}</p>}
       {status && <p className="mt-2 text-sm" role="status">{status}</p>}
+      {failedUploads.length > 0 && (
+        <div className="mt-2 text-sm" role="alert">
+          <p>These original files could not be queued. Open each document to upload the file again.</p>
+          <ul className="mt-1 space-y-1">
+            {failedUploads.map(({ name, contentId }, index) => (
+              <li key={contentId + index}><Link className="underline" href={`/information/${encodeURIComponent(contentId)}`}>{name}</Link></li>
+            ))}
+          </ul>
+        </div>
+      )}
     </details>
   );
 }

@@ -1,9 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { PersonalArchive } from '@prisma/client';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { lockActiveAccount } from './active-account-lock';
+import { lockArchiveOwner, requireArchiveAdmin } from './archive-authorization';
 
 function ticketHash(ticket: string): string {
   return createHash('sha256').update(ticket).digest('hex');
@@ -13,42 +18,87 @@ function ticketHash(ticket: string): string {
 export class PersonalArchiveService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async status(userId: string) {
+  async status(userId: string, organizationId: string | null = null) {
+    if (organizationId)
+      await requireArchiveAdmin(this.prisma, userId, organizationId);
     return this.view(
-      await this.prisma.personalArchive.findUnique({ where: { userId } }),
+      await this.prisma.personalArchive.findFirst({
+        where: { userId, organizationId },
+      }),
     );
   }
 
-  async request(userId: string) {
+  async request(userId: string, organizationId: string | null = null) {
     return this.prisma.$transaction(async (tx) => {
-      await lockActiveAccount(tx, userId);
-      const existing = await tx.personalArchive.findUnique({
-        where: { userId },
+      await lockArchiveOwner(tx, userId, organizationId);
+      const existing = await tx.personalArchive.findFirst({
+        where: { userId, organizationId },
       });
       const current = this.view(existing);
       if (current.status === 'QUEUED' || current.status === 'READY')
         return current;
-      if (existing) await tx.personalArchive.delete({ where: { userId } });
-      return this.view(await tx.personalArchive.create({ data: { userId } }));
+      if (
+        organizationId &&
+        (await tx.personalArchive.count({
+          where: {
+            organizationId,
+            failedAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          },
+        })) >= 3
+      ) {
+        throw new ConflictException(
+          'This organization already has three active archives.',
+        );
+      }
+      if (existing)
+        await tx.personalArchive.delete({ where: { id: existing.id } });
+      const archive = await tx.personalArchive.create({
+        data: {
+          id: organizationId ? randomUUID() : `personal:${userId}`,
+          userId,
+          organizationId,
+        },
+      });
+      if (organizationId)
+        await tx.auditLog.create({
+          data: {
+            id: randomUUID(),
+            actorId: userId,
+            organizationId,
+            action: 'ORGANIZATION_ARCHIVE_REQUESTED',
+            resourceType: 'ORGANIZATION_ARCHIVE',
+            resourceId: archive.id,
+          },
+        });
+      return this.view(archive);
     });
   }
 
-  async issueTicket(userId: string, sessionId: string) {
+  async issueTicket(
+    userId: string,
+    sessionId: string,
+    organizationId: string | null = null,
+  ) {
     const ticket = randomBytes(32).toString('hex');
-    const updated = await this.prisma.personalArchive.updateMany({
-      where: {
-        userId,
-        objectKey: { not: null },
-        expiresAt: { gt: new Date() },
-      },
-      data: {
-        ticketHash: ticketHash(ticket),
-        ticketExpiresAt: new Date(Date.now() + 60_000),
-        ticketSessionId: sessionId,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await lockArchiveOwner(tx, userId, organizationId);
+      const updated = await tx.personalArchive.updateMany({
+        where: {
+          userId,
+          organizationId,
+          objectKey: { not: null },
+          expiresAt: { gt: new Date() },
+        },
+        data: {
+          ticketHash: ticketHash(ticket),
+          ticketExpiresAt: new Date(Date.now() + 60_000),
+          ticketSessionId: sessionId,
+        },
+      });
+      if (!updated.count)
+        throw new NotFoundException('The archive is unavailable.');
     });
-    if (!updated.count)
-      throw new NotFoundException('The archive is unavailable.');
     return { ticket };
   }
 
@@ -61,6 +111,16 @@ export class PersonalArchiveService {
       const invalid = () =>
         new NotFoundException('The archive is unavailable.');
       if (!archive?.objectKey || !archive.ticketSessionId) throw invalid();
+      try {
+        await lockArchiveOwner(tx, archive.userId, archive.organizationId);
+      } catch (error) {
+        if (
+          error instanceof NotFoundException ||
+          error instanceof ForbiddenException
+        )
+          throw invalid();
+        throw error;
+      }
       const now = new Date();
       const [session] = await tx.$queryRaw<{ id: string }[]>`
         SELECT session."id" FROM "AuthSession" AS session
@@ -74,7 +134,7 @@ export class PersonalArchiveService {
       if (!session) throw invalid();
       const consumed = await tx.personalArchive.updateMany({
         where: {
-          userId: archive.userId,
+          id: archive.id,
           ticketHash: hash,
           ticketExpiresAt: { gt: now },
           expiresAt: { gt: now },

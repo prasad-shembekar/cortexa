@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import { lockActiveAccount } from './active-account-lock';
 import { AuthService } from './auth.service';
-import { revokePersonalArchive } from './personal-archive-retention';
+import { revokeArchives } from './personal-archive-retention';
 
 @Injectable()
 export class AccountErasureService {
@@ -65,7 +65,7 @@ export class AccountErasureService {
           }
 
           await tx.authSession.deleteMany({ where: { userId } });
-          await revokePersonalArchive(tx, userId);
+          await revokeArchives(tx, { userId });
           await tx.refreshToken.deleteMany({ where: { userId } });
           await tx.accountAction.deleteMany({ where: { userId } });
           await tx.assistantMemoryPreference.deleteMany({ where: { userId } });

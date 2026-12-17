@@ -10,7 +10,10 @@ import { AccountLifecycleService } from './account-lifecycle.service';
 import { PersonalExportService } from './personal-export.service';
 import { AccountErasureService } from './account-erasure.service';
 import { StorageModule } from '../../common/storage/storage.module';
-import { PersonalArchiveController } from './personal-archive.controller';
+import {
+  OrganizationArchiveController,
+  PersonalArchiveController,
+} from './personal-archive.controller';
 import { PersonalArchiveService } from './personal-archive.service';
 import { RedisModule } from '../../common/redis/redis.module';
 import { AuthAbuseGuard } from './auth-abuse.guard';
@@ -21,6 +24,7 @@ import { AuthAbuseGuard } from './auth-abuse.guard';
     AuthController,
     AccountLifecycleController,
     PersonalArchiveController,
+    OrganizationArchiveController,
   ],
 
   providers: [

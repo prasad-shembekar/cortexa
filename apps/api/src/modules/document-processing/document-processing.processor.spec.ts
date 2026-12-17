@@ -63,7 +63,7 @@ describe('DocumentProcessingProcessor', () => {
   const transactionAttachmentUpdateMany = jest.fn();
   const versionFilesUpdate = jest.fn();
   const summaryUpdate = jest.fn();
-  const archiveDelete = jest.fn();
+  const archiveDelete = jest.fn<{ objectKey: string }[], unknown[]>();
   const archiveCleanup = jest.fn();
   const scan = jest.fn();
   const prisma = {
@@ -99,15 +99,20 @@ describe('DocumentProcessingProcessor', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    archiveDelete.mockReturnValue([
+      { objectKey: 'personal-archives/test.tar.gz' },
+    ]);
     scan.mockResolvedValue('CLEAN');
     transactionAttachmentUpdateMany.mockResolvedValue({ count: 1 });
     transactionMock.mockImplementation(
       (callback: (tx: unknown) => Promise<unknown>) =>
         callback({
-          $queryRaw: jest.fn((query: TemplateStringsArray) =>
-            query.join('').includes('"PersonalArchive"')
-              ? [{ objectKey: 'personal-archives/test.tar.gz' }]
-              : [],
+          $queryRaw: jest.fn(
+            (query: TemplateStringsArray, ...filters: unknown[]) => {
+              return query.join('').includes('DELETE FROM "PersonalArchive"')
+                ? archiveDelete(...filters)
+                : [];
+            },
           ),
           content: {
             findUnique: jest
@@ -117,7 +122,6 @@ describe('DocumentProcessingProcessor', () => {
           contentVersionFile: { updateMany: versionFilesUpdate },
           documentSummary: { updateMany: summaryUpdate },
           attachmentTagSuggestion: { deleteMany: jest.fn() },
-          personalArchive: { deleteMany: archiveDelete },
           managedObjectDeletion: { upsert: archiveCleanup },
           documentChunk: {
             deleteMany: chunkDeleteMany,
@@ -268,8 +272,15 @@ describe('DocumentProcessingProcessor', () => {
       { data: { quarantinedAt: Date } },
     ][];
     expect(calls[0][0].data.quarantinedAt).toBeInstanceOf(Date);
-    expect(archiveDelete).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
-    expect(archiveCleanup).toHaveBeenCalledTimes(1);
+    expect(archiveDelete).toHaveBeenCalledWith(
+      expect.objectContaining({ values: ['user-1'] }),
+      expect.objectContaining({ values: [null] }),
+    );
+    expect(archiveCleanup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { key: 'personal-archives/test.tar.gz' },
+      }),
+    );
     expect(summaryUpdate).toHaveBeenCalledWith({
       where: { contentId: 'content-1' },
       data: { answer: null },

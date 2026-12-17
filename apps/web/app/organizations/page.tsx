@@ -3,6 +3,7 @@
 import { OrganizationAudit } from "@/components/organizations/organization-audit";
 
 import { AuthGuard } from "@/components/auth/auth-guard";
+import { PersonalArchive } from "@/components/auth/personal-archive";
 import { OrganizationBilling } from "@/components/content/organization-billing";
 import { OrganizationApiKeys } from "@/components/content/organization-api-keys";
 import { OrganizationWebhooks } from "@/components/content/organization-webhooks";
@@ -379,6 +380,13 @@ export default function OrganizationsPage() {
                     </div>
                   ))}
                 </div>
+                {["OWNER", "ADMIN"].includes(selected.members[0]?.role ?? "") && (
+                  <details key={selected.id + "-archive"} className="mt-5 border-t border-[var(--border)] pt-4">
+                    <summary className="cursor-pointer text-sm font-medium">Organization data archive</summary>
+                    <p className="mt-3 text-sm text-[var(--text-secondary)]">Export shared workspace data and scan-approved attachment files.</p>
+                    <PersonalArchive organizationId={selected.id} disabled={isSaving} />
+                  </details>
+                )}
                 {["OWNER", "ADMIN"].includes(selected.members[0]?.role ?? "") && (
                   <details key={selected.id + "-settings"} className="mt-5 border-t border-[var(--border)] pt-4">
                     <summary className="cursor-pointer text-sm font-medium">Organization and workspace settings</summary>

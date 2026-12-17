@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { LoggerService } from '../../common/logger/logger.service';
 import { CloudflareR2Service } from '../../common/storage/cloudflare-r2.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { lockActiveAccount } from './active-account-lock';
+import { lockArchiveOwner } from './archive-authorization';
 import {
   ArchiveSizeError,
   PersonalArchiveBuilder,
@@ -54,27 +54,32 @@ export class PersonalArchiveWorker implements OnModuleInit, OnModuleDestroy {
   async processNext(): Promise<boolean> {
     const lease = randomUUID();
     const [job] = await this.prisma.$queryRaw<
-      { userId: string; attempts: number }[]
+      {
+        id: string;
+        userId: string;
+        organizationId: string | null;
+        attempts: number;
+      }[]
     >`
       WITH candidate AS (
-        SELECT "userId" FROM "PersonalArchive"
+        SELECT "id" FROM "PersonalArchive"
         WHERE "availableAt" <= NOW() AND "objectKey" IS NULL AND "failedAt" IS NULL
-        ORDER BY "availableAt", "userId" FOR UPDATE SKIP LOCKED LIMIT 1
+        ORDER BY "availableAt", "id" FOR UPDATE SKIP LOCKED LIMIT 1
       )
       UPDATE "PersonalArchive" AS job SET
         "attempts" = job."attempts" + 1,
         "availableAt" = NOW() + INTERVAL '30 minutes',
         "lease" = ${lease}
-      FROM candidate WHERE job."userId" = candidate."userId"
-      RETURNING job."userId", job."attempts"
+      FROM candidate WHERE job."id" = candidate."id"
+      RETURNING job."id", job."userId", job."organizationId", job."attempts"
     `;
     if (!job) return false;
-    const where = { userId: job.userId, lease };
+    const where = { id: job.id, lease };
     const signal = AbortSignal.any([
       AbortSignal.timeout(20 * 60_000),
       this.stop.signal,
     ]);
-    const key = `personal-archives/${lease}.tar.gz`;
+    const key = `${job.organizationId ? 'organization-archives' : 'personal-archives'}/${lease}.tar.gz`;
     let directory: string | undefined;
 
     try {
@@ -90,6 +95,7 @@ export class PersonalArchiveWorker implements OnModuleInit, OnModuleDestroy {
         job.userId,
         directory,
         signal,
+        job.organizationId ?? undefined,
       );
       await this.prisma.managedObjectDeletion.create({
         data: { key, availableAt: new Date(Date.now() + 30 * 60_000) },
@@ -107,7 +113,7 @@ export class PersonalArchiveWorker implements OnModuleInit, OnModuleDestroy {
         file.destroy();
       }
       await this.prisma.$transaction(async (tx) => {
-        await lockActiveAccount(tx, job.userId);
+        await lockArchiveOwner(tx, job.userId, job.organizationId);
         const expiresAt = new Date(Date.now() + 24 * 60 * 60_000);
         const updated = await tx.personalArchive.updateMany({
           where,
@@ -133,7 +139,7 @@ export class PersonalArchiveWorker implements OnModuleInit, OnModuleDestroy {
           lease: null,
         },
       });
-      this.logger.warn('Personal archive generation could not finish', {
+      this.logger.warn('Archive generation could not finish', {
         terminal,
       });
     } finally {

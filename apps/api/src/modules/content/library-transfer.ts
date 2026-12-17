@@ -20,10 +20,15 @@ import { randomUUID } from 'node:crypto';
 
 import { workspaceSelection } from '../../common/workspace/workspace-context';
 import { PrismaService } from '../../database/prisma/prisma.service';
+import { AttachmentService } from '../attachment/attachment.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { personalExportCollections } from '../auth/personal-export.service';
+import {
+  LIBRARY_ARCHIVE_UPLOAD_BYTES,
+  parseLibraryArchive,
+} from './library-archive-import';
 import {
   LIBRARY_FORMAT,
   LIBRARY_MAX_BYTES,
@@ -158,7 +163,14 @@ export class LibraryTransferService {
   async import(userId: string, bytes: Buffer) {
     if (!bytes.length || bytes.length > LIBRARY_MAX_BYTES)
       throw new BadRequestException('Choose a Cortexa JSON file up to 10 MiB.');
-    const bundle = parseLibraryBundle(bytes);
+    const { folderId, imported } = await this.importBundle(
+      userId,
+      parseLibraryBundle(bytes),
+    );
+    return { folderId, imported };
+  }
+
+  async importBundle(userId: string, bundle: LibraryBundle) {
     const folders = idMap(bundle.folders),
       contents = idMap(bundle.contents),
       blocks = idMap(bundle.blocks);
@@ -293,7 +305,11 @@ export class LibraryTransferService {
                 kind: 'CONTENT_CREATED',
               })),
             });
-          return { folderId: rootId, imported: bundle.contents.length };
+          return {
+            folderId: rootId,
+            imported: bundle.contents.length,
+            contents,
+          };
         },
         {
           timeout: 20_000,
@@ -352,11 +368,46 @@ export class LibraryTransferService {
   }
 }
 
+@Injectable()
+export class LibraryArchiveImportService {
+  constructor(
+    private readonly transfer: LibraryTransferService,
+    private readonly attachments: AttachmentService,
+  ) {}
+
+  async import(userId: string, bytes: Buffer) {
+    const { bundle, uploads } = await parseLibraryArchive(bytes);
+    for (const file of uploads) this.attachments.validateUploadedFile(file);
+    const { folderId, imported, contents } = await this.transfer.importBundle(
+      userId,
+      bundle,
+    );
+    const failed: { name: string; contentId: string }[] = [];
+    for (const file of uploads) {
+      const contentId = reference(contents, file.contentId);
+      try {
+        await this.attachments.upload(userId, file, { contentId });
+      } catch {
+        failed.push({ name: file.originalname, contentId });
+      }
+    }
+    return {
+      folderId,
+      imported,
+      attachmentsQueued: uploads.length - failed.length,
+      failed,
+    };
+  }
+}
+
 @Controller({ path: 'library/transfer', version: '1' })
 @UseGuards(JwtAuthGuard)
 @Throttle({ default: { limit: 4, ttl: 60_000 } })
 export class LibraryTransferController {
-  constructor(private readonly transfer: LibraryTransferService) {}
+  constructor(
+    private readonly transfer: LibraryTransferService,
+    private readonly archives: LibraryArchiveImportService,
+  ) {}
 
   @Get()
   @Header('Cache-Control', 'private, no-store')
@@ -379,5 +430,19 @@ export class LibraryTransferController {
   ) {
     if (!file) throw new BadRequestException('Choose a Cortexa JSON file.');
     return this.transfer.import(user.sub, file.buffer);
+  }
+
+  @Post('archive')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: LIBRARY_ARCHIVE_UPLOAD_BYTES, files: 1, fields: 0 },
+    }),
+  )
+  importArchive(
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('Choose a Cortexa archive.');
+    return this.archives.import(user.sub, file.buffer);
   }
 }
