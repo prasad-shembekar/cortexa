@@ -52,11 +52,12 @@ describe('portable archive input', () => {
   });
 
   it('rejects unrecognized paths, missing files and mismatched sizes', async () => {
-    for (const files of [
+    const invalidEntries: Record<string, string>[] = [
       { [filePath]: file, 'outside.txt': file },
       {},
       { [filePath]: 'truncated' },
-    ]) {
+    ];
+    for (const files of invalidEntries) {
       await expect(
         parseLibraryArchive(
           await makeArchive({
