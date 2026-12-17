@@ -63,12 +63,19 @@ try {
   await call('/organizations/invitations/accept', {
     token: member.token, method: 'POST', body: { token: invitation.invitationToken },
   });
+  // Confirm membership through the API before testing the browser refresh flow.
+  await call(`/content/${team.id}`, { token: member.token, workspace });
   await member.page.evaluate((selected) => sessionStorage.setItem('cortexa.active-workspace', selected), workspace);
   const [opened] = await Promise.all([
-    member.page.waitForResponse((reply) => new URL(reply.url()).pathname === `/v1/content/${team.id}`),
+    // Full navigation clears the in-memory access token. The client retries after
+    // refreshing its HttpOnly session; ignore only the initial authentication challenge.
+    member.page.waitForResponse((reply) => new URL(reply.url()).pathname === `/v1/content/${team.id}` &&
+      reply.request().method() === 'GET' && reply.status() !== 401),
     member.page.goto(new URL(`/information/${team.id}`, web).href),
   ]);
-  assert.ok(opened.ok(), 'A current member could not open team content.');
+  assert.ok(opened.ok(), `A current member could not open team content (HTTP ${opened.status()}).`);
+  assert.equal(await opened.request().headerValue('x-workspace-id'), workspace);
+  assert.equal((await opened.json()).data.id, team.id);
   const members = await call(`/organizations/${org.id}/members`, { token: owner.token });
   const target = members.find(({ user }) => user.email === emails[1]);
   assert.ok(target, 'The accepted membership was not returned.');
