@@ -25,7 +25,7 @@ describe('EmbeddingOutboxWorker', () => {
   const prisma = {
     documentChunk: { findFirst: findChunk },
     embeddingOutboxEvent: { update: updateEvent, updateMany: updateEvents },
-    $executeRawUnsafe: executeRaw,
+    $executeRaw: executeRaw,
   };
   const provider: EmbeddingProvider = {
     providerName: 'test-provider',
@@ -87,7 +87,16 @@ describe('EmbeddingOutboxWorker', () => {
       where: {
         id: 'chunk-1',
         attachment: { scanState: 'CLEAN' },
-        content: { userId: 'user-a', deletedAt: null },
+        content: {
+          userId: 'user-a',
+          deletedAt: null,
+          workspace: {
+            OR: [
+              { organization: { deletionRequestedAt: null } },
+              { ownerUser: { deletedAt: null } },
+            ],
+          },
+        },
       },
       select: {
         id: true,
@@ -99,7 +108,9 @@ describe('EmbeddingOutboxWorker', () => {
       workspaceId: 'team-a',
     });
     expect(executeRaw).toHaveBeenCalledWith(
-      expect.stringContaining('ON CONFLICT ("chunkId", "provider", "model")'),
+      expect.arrayContaining([
+        expect.stringContaining('ON CONFLICT ("chunkId", "provider", "model")'),
+      ]),
       expect.any(String),
       'chunk-1',
       'user-a',
