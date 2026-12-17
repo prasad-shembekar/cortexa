@@ -179,13 +179,13 @@ Default dependency for this group: A tenancy; E entitlements where applicable.
 | F-12 | Webhook delivery retries | See F-11 | Durable queue, bounded backoff and manual retry | Disconnect cancels outstanding deliveries | Database and browser regressions | Implemented; external verification pending |
 | F-13 | Replay protection | See F-11 | Signature binds timestamp, stable delivery ID and raw body | Receiver verifies age and deduplicates the delivery ID | Signature test and receiver runbook | Implemented; external verification pending |
 | F-14 | Delivery history | See F-11 | Endpoint history and failure visibility | Scoped organization admin access | Database and browser regressions | Implemented; external verification pending |
-| F-15 | Third-party integration management | — | — | Verify where applicable | — | Incomplete implementation |
-| F-16 | Encrypted integration credentials | — | — | Verify where applicable | — | Incomplete implementation |
-| F-17 | Integration synchronization status | — | — | Verify where applicable | — | Incomplete implementation |
-| F-18 | Integration health monitoring | — | — | Verify where applicable | — | Incomplete implementation |
-| F-19 | Credential revocation and disconnect workflows | — | — | Verify where applicable | — | Incomplete implementation |
-| F-20 | Administrative integration analytics | — | — | Verify where applicable | — | Incomplete implementation |
-| F-21 | Corresponding frontend management interfaces | — | — | Verify where applicable | — | Incomplete implementation |
+| F-15 | Third-party integration management | WorkspaceIntegration and fixed GitHub/Notion adapters | Owner/admin source connections create and update workspace notes | Scoped connection and content foreign keys | Provider adapter and database source-sync tests | Implemented; external provider acceptance pending |
+| F-16 | Encrypted integration credentials | Shared AES-GCM credential storage | Dedicated connection-bound ciphertext and key configuration | Tokens are omitted from responses and removed on disconnect | Database ciphertext and credential replacement checks | Implemented; external provider acceptance pending |
+| F-17 | Integration synchronization status | Durable database worker | Queued claims, leases, periodic sync and bounded transient retries | Admin access rechecked before fetch and write | Database queue, retry and revision tests | Implemented; external provider acceptance pending |
+| F-18 | Integration health monitoring | Connection health and failure history summary | Last sync, failure reason and status in administration | Workspace-scoped visibility | Database status transitions and browser panel coverage | Implemented; external provider acceptance pending |
+| F-19 | Credential revocation and disconnect workflows | Shared developer authorization and audit | Replace credentials or disconnect; erasure clears owned credentials | Disconnect clears token and worker lease | Database credential replacement and disconnect checks | Implemented; external provider acceptance pending |
+| F-20 | Administrative integration analytics | Connection success and failure counts | Status and activity totals in management panel | Organization owner/admin only | Database analytics and authorization checks | Implemented; external provider acceptance pending |
+| F-21 | Corresponding frontend management interfaces | Organization management UI | Source setup, health, sync, replace and disconnect controls | Server enforces administrator and workspace scope | Browser source connection workflow | Implemented; external provider acceptance pending |
 
 ## G — Application and public frontend
 

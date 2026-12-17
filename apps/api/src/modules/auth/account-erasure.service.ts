@@ -70,6 +70,15 @@ export class AccountErasureService {
           await tx.accountAction.deleteMany({ where: { userId } });
           await tx.assistantMemoryPreference.deleteMany({ where: { userId } });
           await tx.researchRun.deleteMany({ where: { userId } });
+          await tx.workspaceIntegration.updateMany({
+            where: { createdById: userId, status: { not: 'DISCONNECTED' } },
+            data: {
+              status: 'DISCONNECTED',
+              encryptedToken: null,
+              lease: null,
+              leaseExpiresAt: null,
+            },
+          });
           await tx.organizationMember.deleteMany({ where: { userId } });
           await tx.organizationInvitation.deleteMany({
             where: {

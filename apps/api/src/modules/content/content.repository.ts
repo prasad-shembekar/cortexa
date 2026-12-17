@@ -40,8 +40,9 @@ export class ContentRepository extends BaseRepository {
     userId: string,
     dto: CreateContentDto,
     blocks?: Omit<Prisma.ContentBlockCreateManyInput, 'contentId'>[],
+    transaction?: Prisma.TransactionClient,
   ): Promise<Content> {
-    return this.prisma.$transaction(async (transaction) => {
+    const write = async (transaction: Prisma.TransactionClient) => {
       const workspace = await transaction.workspace.findFirst({
         where: workspaceSelection(userId),
         select: { id: true },
@@ -90,7 +91,8 @@ export class ContentRepository extends BaseRepository {
         'CONTENT_CREATED',
       );
       return content;
-    });
+    };
+    return transaction ? write(transaction) : this.prisma.$transaction(write);
   }
 
   async findById(userId: string, id: string): Promise<Content> {
@@ -172,66 +174,67 @@ export class ContentRepository extends BaseRepository {
       blocks?: Prisma.ContentBlockCreateManyInput[];
       files?: Map<string, string>;
     },
+    transaction?: Prisma.TransactionClient,
   ): Promise<Content> {
-    return this.prisma.$transaction(
-      async (transaction) => {
-        const existing = await lockVersionedContent(transaction, userId, id);
+    const write = async (transaction: Prisma.TransactionClient) => {
+      const existing = await lockVersionedContent(transaction, userId, id);
 
-        let folderId = dto.folderId;
-        if (folderId) {
-          const folder = await transaction.folder.findFirst({
-            where: {
-              id: folderId,
-              ...workspaceScope(userId),
-              workspaceId: existing.workspaceId,
-              deletedAt: null,
-            },
-            select: { id: true },
-          });
-          if (!folder && version) folderId = null;
-          else this.throwIfNotFound(folder, `Folder '${folderId}' not found`);
-        }
-
-        await captureContentVersion(transaction, existing, userId);
-        if (version?.blocks) {
-          await transaction.contentBlock.deleteMany({
-            where: { contentId: id },
-          });
-          if (version.blocks.length)
-            await transaction.contentBlock.createMany({ data: version.blocks });
-        }
-        if (version?.files) {
-          await restoreVersionFiles(
-            transaction,
-            existing,
-            version.id,
-            version.files,
-            attachmentQuota(this.config),
-          );
-        }
-        const content = await transaction.content.update({
-          where: { id },
-          data: {
-            title: dto.title,
-            description: dto.description,
-            type: dto.type,
-            visibility: dto.visibility,
-            folderId,
+      let folderId = dto.folderId;
+      if (folderId) {
+        const folder = await transaction.folder.findFirst({
+          where: {
+            id: folderId,
+            ...workspaceScope(userId),
+            workspaceId: existing.workspaceId,
+            deletedAt: null,
           },
+          select: { id: true },
         });
-        await this.enqueue(transaction, id, userId);
-        await recordWorkspaceActivity(
+        if (!folder && version) folderId = null;
+        else this.throwIfNotFound(folder, `Folder '${folderId}' not found`);
+      }
+
+      await captureContentVersion(transaction, existing, userId);
+      if (version?.blocks) {
+        await transaction.contentBlock.deleteMany({
+          where: { contentId: id },
+        });
+        if (version.blocks.length)
+          await transaction.contentBlock.createMany({ data: version.blocks });
+      }
+      if (version?.files) {
+        await restoreVersionFiles(
           transaction,
-          content,
-          userId,
-          'CONTENT_EDITED',
+          existing,
+          version.id,
+          version.files,
+          attachmentQuota(this.config),
         );
-        return content;
-      },
-      {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      },
-    );
+      }
+      const content = await transaction.content.update({
+        where: { id },
+        data: {
+          title: dto.title,
+          description: dto.description,
+          type: dto.type,
+          visibility: dto.visibility,
+          folderId,
+        },
+      });
+      await this.enqueue(transaction, id, userId);
+      await recordWorkspaceActivity(
+        transaction,
+        content,
+        userId,
+        'CONTENT_EDITED',
+      );
+      return content;
+    };
+    return transaction
+      ? write(transaction)
+      : this.prisma.$transaction(write, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
   }
 
   async remove(userId: string, id: string): Promise<Content> {

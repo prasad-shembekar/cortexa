@@ -45,6 +45,7 @@ model User {
   memoryPreferences AssistantMemoryPreference[]
   researchRuns ResearchRun[]
   createdWorkspaceApiKeys WorkspaceApiKey[]
+  createdWorkspaceIntegrations WorkspaceIntegration[]
 
   @@index([deletedAt])
 }
@@ -159,6 +160,7 @@ model Content {
   documentSummary DocumentSummary?
   knowledgeGraph DocumentGraph?
   assistantMemories AssistantMemory[]
+  sourceIntegrations WorkspaceIntegration[]
 
   documentChunks DocumentChunk[]
 
@@ -974,6 +976,7 @@ model Workspace {
   aiUsageEvents AiUsageEvent[]
   apiKeys WorkspaceApiKey[]
   webhookEndpoints WebhookEndpoint[]
+  sourceIntegrations WorkspaceIntegration[]
   memoryPreferences AssistantMemoryPreference[]
   researchRuns ResearchRun[]
 
@@ -1038,6 +1041,50 @@ enum WebhookDeliveryStatus {
   DELIVERED
   FAILED
   CANCELLED
+}
+
+enum WorkspaceIntegrationProvider {
+  GITHUB
+  NOTION
+}
+
+enum WorkspaceIntegrationStatus {
+  QUEUED
+  RUNNING
+  HEALTHY
+  DEGRADED
+  DISCONNECTED
+}
+
+model WorkspaceIntegration {
+  id               String @id @default(uuid())
+  workspaceId      String
+  createdById      String
+  contentId        String?
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy        User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  content          Content? @relation(fields: [contentId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  provider         WorkspaceIntegrationProvider
+  target           String
+  label            String
+  encryptedToken   String?
+  status           WorkspaceIntegrationStatus @default(QUEUED)
+  lease            String?
+  leaseExpiresAt   DateTime?
+  availableAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+  lastSyncAt       DateTime?
+  lastFailureAt    DateTime?
+  lastError        String?
+  revision         String?
+  successfulSyncs  Int @default(0)
+  failedSyncs      Int @default(0)
+  consecutiveFailures Int @default(0)
+
+  @@unique([workspaceId, provider, target])
+  @@index([contentId, workspaceId])
+  @@index([createdById])
+  @@index([status, availableAt])
 }
 
 model WebhookEndpoint {

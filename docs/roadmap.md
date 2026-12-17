@@ -100,15 +100,15 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Text and supported document extraction foundation.
 - [x] Document processing outbox and worker foundation.
 - [x] Chunking and embedding pipeline foundation.
-- [ ] Production OCR provider integration and operational quotas.
+- [ ] Verify OCR processing and quota behavior against production dependencies in staging.
 - [x] Upload file signature validation (already on main).
 - [x] ClamAV scan integration, persistent quarantine state, and access gating for downloads, extraction and AI.
 - [ ] Verify real-daemon scanning, signature updates and quarantine recovery in staging.
-- [ ] Thumbnail and preview generation workers.
-- [ ] Bulk ingestion and batch status.
+- [x] Thumbnail and preview generation workers.
+- [x] Bulk ingestion and batch status.
 - [x] Extraction method, chunk counts and text preview (already on main).
 - [x] Authorized file downloads and retry of failed extraction from the attachment UI.
-- [ ] Document classification and operational recovery for dispatcher dead letters.
+- [x] Document classification and operational recovery for dispatcher dead letters.
 - [ ] Import/export workflows.
 
 ### 4.4 AI knowledge platform
@@ -118,25 +118,25 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Hybrid lexical + semantic retrieval.
 - [x] RAG assistant with citations and untrusted-source handling.
 - [x] On-demand AI summaries grounded in scoped document excerpts, with citations.
-- [ ] Configurable and persistent summaries.
-- [ ] Automatic tagging and categorization.
-- [ ] Entity extraction and knowledge graph.
-- [ ] Relationship exploration UI.
-- [ ] Persistent AI memory with user controls and provenance.
-- [ ] Research workflows and multi-step agents.
-- [ ] Agent tool permissions, approval gates, audit and cost controls.
-- [ ] Retrieval evaluation dataset and quality regression suite.
+- [x] Configurable and persistent summaries.
+- [x] Automatic tagging and categorization.
+- [x] Entity extraction and knowledge graph.
+- [x] Relationship exploration UI.
+- [x] Persistent AI memory with user controls and provenance.
+- [x] Research workflows and multi-step agents.
+- [x] Agent tool permissions, approval gates, audit and cost controls.
+- [x] Retrieval evaluation dataset and quality regression suite.
 
 ### 4.5 SaaS monetization and platform
 
-- [ ] Billing provider integration and webhook verification.
-- [ ] Plans, trials, subscriptions and cancellation lifecycle.
-- [ ] Entitlements and feature gating.
-- [ ] Usage metering and quota enforcement.
-- [ ] API keys with scoped permissions and rotation.
-- [ ] Webhooks with signing, retries and replay protection.
-- [ ] Third-party integrations and integration credentials.
-- [ ] Developer API documentation and admin analytics.
+- [x] Billing provider integration and webhook verification.
+- [x] Plans, trials, subscriptions and cancellation lifecycle.
+- [x] Entitlements and feature gating.
+- [x] Usage metering and quota enforcement.
+- [x] API keys with scoped permissions and rotation.
+- [x] Webhooks with signing, retries and replay protection.
+- [x] Third-party integrations and integration credentials.
+- [x] Developer API documentation and admin analytics.
 - [ ] Organization-level settings and administration.
 
 ### 4.6 Frontend product completeness
@@ -147,9 +147,9 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Content discussion and version history panel.
 - [x] Active workspace selector and workspace-aware library, search, assistant, and trash.
 - [x] Discussions, history, and existing organization member, invitation and role controls.
-- [ ] Billing, plan and usage pages.
-- [ ] Integration and API-key management.
-- [ ] AI summaries, graph and agent workflow experiences.
+- [x] Billing, plan and usage pages.
+- [x] Integration and API-key management.
+- [x] AI summaries, graph and agent workflow experiences.
 - [ ] Complete loading, error, empty, responsive and accessible states.
 
 ## 5. PR 2 — Remaining SaaS capabilities and production readiness

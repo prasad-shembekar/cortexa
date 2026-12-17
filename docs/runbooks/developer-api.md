@@ -18,3 +18,9 @@ On a deployed instance, open `/developer-api` for the interactive reference or `
 Set the same 32-byte hexadecimal `INTEGRATION_CREDENTIAL_KEY` on the API and worker. In Outgoing webhooks, choose a team workspace and event types. Record the signing secret when the endpoint is created. The worker sends JSON to public HTTPS destinations, with the event ID, event type, workspace ID, content ID and occurrence time.
 
 Verify the `v1` HMAC-SHA256 signature in `X-Cortexa-Signature` against the exact bytes `X-Cortexa-Timestamp + "." + X-Cortexa-Delivery + "." + rawBody`. Reject timestamps outside a five-minute window and compare signatures in constant time. Persist successfully processed delivery IDs before acknowledging. Automatic retries and manual replay keep the same delivery ID and use a fresh timestamp. Use delivery history to inspect receiver failures and replay a failed event after recovery.
+
+## Source integrations
+
+In Organizations, owners and admins can connect a GitHub repository README or a Notion Markdown page to a workspace. Give the GitHub token Contents read permission for that repository, or grant the Notion integration read access to the page. Store tokens through the management panel. The API and worker use the same `INTEGRATION_CREDENTIAL_KEY` as outgoing webhooks. [GitHub README API](https://docs.github.com/en/rest/repos/contents#get-a-repository-readme) · [Notion Markdown API](https://developers.notion.com/reference/retrieve-page-markdown)
+
+Healthy connections sync daily. Temporary failures retry up to three times with backoff. Use the status, failure reason and counters to investigate persistent failures and queue a sync. Replace an expired credential from the panel. Disconnect clears Cortexa's stored credential and leaves the imported note in the workspace. Revoke provider access separately when the token should stop working on the provider.

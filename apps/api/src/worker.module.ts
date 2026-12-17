@@ -25,6 +25,8 @@ import { ResearchWorkflowWorker } from './modules/knowledge-assistant/research-w
 import { BillingModule } from './modules/billing/billing.module';
 import { BillingReconcileWorker } from './modules/billing/billing-reconcile.worker';
 import { WorkspaceWebhookWorker } from './modules/developer/workspace-webhook.worker';
+import { WorkspaceIntegrationWorker } from './modules/developer/workspace-integration.worker';
+import { ContentModule } from './modules/content/content.module';
 
 @Module({
   imports: [
@@ -37,6 +39,7 @@ import { WorkspaceWebhookWorker } from './modules/developer/workspace-webhook.wo
     DocumentProcessingWorkerModule,
     KnowledgeAssistantModule,
     BillingModule,
+    ContentModule,
     StorageModule,
   ],
   providers: [
@@ -55,6 +58,7 @@ import { WorkspaceWebhookWorker } from './modules/developer/workspace-webhook.wo
     ResearchWorkflowWorker,
     BillingReconcileWorker,
     WorkspaceWebhookWorker,
+    WorkspaceIntegrationWorker,
   ],
 })
 export class WorkerModule {}

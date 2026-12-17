@@ -6,6 +6,7 @@ import { AuthGuard } from "@/components/auth/auth-guard";
 import { OrganizationBilling } from "@/components/content/organization-billing";
 import { OrganizationApiKeys } from "@/components/content/organization-api-keys";
 import { OrganizationWebhooks } from "@/components/content/organization-webhooks";
+import { OrganizationIntegrations } from "@/components/content/organization-integrations";
 import { AppShell } from "@/components/layout/app-shell";
 
 import { Building2, Check, Copy, LoaderCircle, Plus, Users, X } from "lucide-react";
@@ -347,6 +348,9 @@ export default function OrganizationsPage() {
               )}
               {["OWNER", "ADMIN"].includes(selected.members[0]?.role ?? "") && (
                 <OrganizationWebhooks key={selected.id + "-webhooks"} organizationId={selected.id} workspaces={selected.workspaces} />
+              )}
+              {["OWNER", "ADMIN"].includes(selected.members[0]?.role ?? "") && (
+                <OrganizationIntegrations key={selected.id + "-integrations"} organizationId={selected.id} workspaces={selected.workspaces} />
               )}
               <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
                 <h2 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">Workspaces</h2>

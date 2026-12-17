@@ -93,6 +93,8 @@ try {
   let developerKeys = [];
   let webhookEndpoints = [];
   let webhookDeliveryStatus = 'FAILED';
+  let sourceConnections = [];
+  let syncReads = 0;
   let fixtureLinked = false;
   let showBulkFixtures = false;
   let bulkArchived = false;
@@ -423,6 +425,25 @@ try {
       webhookDeliveryStatus = 'PENDING';
       data = { queued: true };
     }
+    if (path === '/v1/organizations/deletion-fixture/developer/integrations') {
+      if (route.request().method() === 'POST') {
+        const { label, provider, target, workspaceId } = route.request().postDataJSON();
+        const connection = { id: 'fixture-connection', label, provider, target, workspaceId, status: 'QUEUED',
+          lastSyncAt: null, lastError: null, successfulSyncs: 0, failedSyncs: 0, content: null };
+        sourceConnections = [connection];
+        data = connection;
+      } else {
+        if (sourceConnections[0]?.status === 'QUEUED' && ++syncReads > 1) {
+          Object.assign(sourceConnections[0], { status: 'HEALTHY', successfulSyncs: 1, lastSyncAt: new Date().toISOString(),
+            content: { id: 'version-fixture', title: 'Browser source fixture' } });
+        }
+        data = { configured: true, connections: sourceConnections };
+      }
+    }
+    if (path === '/v1/organizations/deletion-fixture/developer/integrations/fixture-connection' && route.request().method() === 'DELETE') {
+      sourceConnections[0].status = 'DISCONNECTED';
+      data = { disconnected: true };
+    }
     if (path === '/v1/organizations/deletion-fixture/workspaces/deletion-workspace/settings'
       && route.request().method() === 'PATCH') {
       disposableWorkspaceName = route.request().postDataJSON().name;
@@ -727,6 +748,16 @@ try {
   await page.getByRole('button', { name: 'Delivery history' }).click();
   await page.getByRole('button', { name: 'Retry delivery' }).click();
   await page.getByText('Content created · pending', { exact: false }).waitFor();
+  await page.getByText('Source integrations', { exact: true }).click();
+  await page.getByLabel('Connection name', { exact: true }).fill('Browser source fixture');
+  await page.getByLabel('Repository owner/name', { exact: true }).fill('cortexa/release-notes');
+  await page.getByLabel('Read-only provider token', { exact: true }).fill('browser_fixture_token_read_only');
+  await page.getByRole('button', { name: 'Connect source' }).click();
+  await page.getByRole('link', { name: 'Open imported note' }).waitFor();
+  await page.getByText('cortexa/release-notes · Up to date', { exact: true }).waitFor();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Disconnect source' }).click();
+  await page.getByText('cortexa/release-notes · Disconnected', { exact: true }).waitFor();
   await page.getByText('Organization and workspace settings', { exact: true }).click();
   await page.getByLabel('Name for Disposable workspace').fill('Renamed workspace');
   await page.getByRole('button', { name: 'Save workspace name' }).click();

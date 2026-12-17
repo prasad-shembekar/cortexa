@@ -59,6 +59,9 @@ import { WorkspaceApiKeyService } from '../src/modules/developer/workspace-api-k
 import { WorkspaceApiKeyGuard } from '../src/modules/developer/workspace-api-key.guard';
 import { WorkspaceWebhookService } from '../src/modules/developer/workspace-webhook.service';
 import { WorkspaceWebhookWorker } from '../src/modules/developer/workspace-webhook.worker';
+import { WorkspaceIntegrationService } from '../src/modules/developer/workspace-integration.service';
+import { WorkspaceIntegrationWorker } from '../src/modules/developer/workspace-integration.worker';
+import { IntegrationSourceError } from '../src/modules/developer/integration-source';
 import { DeveloperController } from '../src/modules/developer/developer.controller';
 import { ContentService } from '../src/modules/content/content.service';
 import { SearchService } from '../src/modules/search/search.service';
@@ -1346,6 +1349,145 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
       blockRepository.findByContentForUser('integration-user-b', saved.id),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('syncs a source into one workspace note, versions changes and erases credentials on disconnect', async () => {
+    const owner = 'integration-user-a';
+    const outsider = 'integration-user-b';
+    const organizationId = 'integrations-fixture';
+    const workspaceId = 'integrations-workspace';
+    await prisma.organization.create({
+      data: {
+        id: organizationId,
+        name: 'Integration fixture',
+        slug: organizationId,
+        members: {
+          create: { id: 'integrations-owner', userId: owner, role: 'OWNER' },
+        },
+        workspaces: {
+          create: { id: workspaceId, name: 'Source notes', slug: 'sources' },
+        },
+      },
+    });
+    const config = new ConfigService({
+      INTEGRATION_CREDENTIAL_KEY: 'd'.repeat(64),
+    });
+    const integrations = new WorkspaceIntegrationService(prisma, config);
+    const worker = new WorkspaceIntegrationWorker(
+      prisma,
+      contentRepository,
+      config,
+      logger,
+    );
+    const token = 'test_integration_token_abc';
+    const source = 'https://github.com/cortexa/docs';
+    const input = {
+      workspaceId,
+      provider: 'GITHUB' as const,
+      label: 'Release notes',
+      target: 'Cortexa/Docs',
+      token,
+    };
+    await expect(
+      integrations.connect(outsider, organizationId, input),
+    ).rejects.toThrow(NotFoundException);
+    const initial = await integrations.connect(owner, organizationId, input);
+    const stored = await prisma.workspaceIntegration.findUniqueOrThrow({
+      where: { id: initial.id },
+    });
+    expect(stored.encryptedToken).not.toContain(token);
+    expect(initial).not.toHaveProperty('encryptedToken');
+    let text = 'Readme revision one';
+    let revision = 'one';
+    const fetchSource = jest.fn(() =>
+      Promise.resolve({ text, revision, source }),
+    );
+    await expect(worker.processNext(fetchSource)).resolves.toBe(true);
+    expect(fetchSource).toHaveBeenCalledWith('GITHUB', 'cortexa/docs', token);
+    const first = (await integrations.list(owner, organizationId))
+      .connections[0];
+    expect(first).toMatchObject({
+      status: 'HEALTHY',
+      successfulSyncs: 1,
+      content: { title: 'Release notes' },
+    });
+    const contentId = first.content?.id;
+    expect(contentId).toBeDefined();
+    expect(
+      await prisma.contentBlock.findMany({
+        where: { contentId },
+        orderBy: { sortOrder: 'asc' },
+      }),
+    ).toMatchObject([{ data: { url: source } }, { data: { text } }]);
+    await integrations.sync(owner, organizationId, initial.id);
+    await worker.processNext(fetchSource);
+    expect(await prisma.contentVersion.count({ where: { contentId } })).toBe(0);
+    text = 'Readme revision two';
+    revision = 'two';
+    await integrations.sync(owner, organizationId, initial.id);
+    await worker.processNext(fetchSource);
+    expect(await prisma.content.count({ where: { workspaceId } })).toBe(1);
+    expect(await prisma.contentVersion.count({ where: { contentId } })).toBe(1);
+    expect(
+      await prisma.contentBlock.findMany({
+        where: { contentId, type: 'PARAGRAPH' },
+      }),
+    ).toMatchObject([{ data: { text } }]);
+    fetchSource.mockRejectedValueOnce(
+      new IntegrationSourceError('ACCESS_DENIED'),
+    );
+    await integrations.sync(owner, organizationId, initial.id);
+    await worker.processNext(fetchSource);
+    expect(
+      (await integrations.list(owner, organizationId)).connections[0],
+    ).toMatchObject({
+      status: 'DEGRADED',
+      lastError: 'ACCESS_DENIED',
+      successfulSyncs: 3,
+      failedSyncs: 1,
+    });
+    await integrations.replaceCredentials(
+      owner,
+      organizationId,
+      initial.id,
+      'replacement_fixture_token',
+    );
+    await worker.processNext(fetchSource);
+    expect(fetchSource).toHaveBeenLastCalledWith(
+      'GITHUB',
+      'cortexa/docs',
+      'replacement_fixture_token',
+    );
+    fetchSource.mockRejectedValueOnce(
+      new IntegrationSourceError('RATE_LIMITED'),
+    );
+    await integrations.sync(owner, organizationId, initial.id);
+    await worker.processNext(fetchSource);
+    const retry = await prisma.workspaceIntegration.findUniqueOrThrow({
+      where: { id: initial.id },
+    });
+    expect(retry).toMatchObject({
+      status: 'DEGRADED',
+      lastError: 'RATE_LIMITED',
+      consecutiveFailures: 1,
+    });
+    expect(retry.availableAt.getTime()).toBeGreaterThan(Date.now());
+    await expect(worker.processNext(fetchSource)).resolves.toBe(false);
+    await prisma.workspaceIntegration.update({
+      where: { id: initial.id },
+      data: { availableAt: new Date(0) },
+    });
+    await expect(worker.processNext(fetchSource)).resolves.toBe(true);
+    expect(
+      (await integrations.list(owner, organizationId)).connections[0],
+    ).toMatchObject({ status: 'HEALTHY', lastError: null });
+    await integrations.disconnect(owner, organizationId, initial.id);
+    expect(
+      await prisma.workspaceIntegration.findUnique({
+        where: { id: initial.id },
+      }),
+    ).toMatchObject({ encryptedToken: null, status: 'DISCONNECTED' });
+    await expect(worker.processNext(fetchSource)).resolves.toBe(false);
+  }, 15_000);
 
   it('queues only authorized webhook activity, retries and replays with a stable signed delivery ID', async () => {
     const owner = 'integration-user-a';
