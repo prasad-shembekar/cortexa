@@ -3202,6 +3202,7 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         organization.id,
         'Foreign workspace',
         other.workspaces[0].id,
+        { makeDefault: true },
       ),
     ).rejects.toThrow(NotFoundException);
     await expect(
@@ -3212,6 +3213,45 @@ describe('PostgreSQL repository integration (migrations applied)', () => {
         workspace.id,
       ),
     ).resolves.toEqual({ id: workspace.id, name: 'Renamed workspace' });
+    const second = await organizations.createWorkspace(
+      member,
+      organization.id,
+      {
+        name: 'Second workspace',
+      },
+    );
+    await organizations.rename(
+      member,
+      organization.id,
+      'Second workspace',
+      second.id,
+      {
+        description: '  Shared handover  ',
+        makeDefault: true,
+      },
+    );
+    await organizations.rename(
+      member,
+      organization.id,
+      organization.name,
+      undefined,
+      {
+        description: 'Team release workspace',
+      },
+    );
+    expect(await organizations.listWorkspaces(member, organization.id)).toEqual(
+      [
+        expect.objectContaining({
+          id: second.id,
+          isDefault: true,
+          description: 'Shared handover',
+        }),
+        expect.objectContaining({ id: workspace.id, isDefault: false }),
+      ],
+    );
+    expect(
+      await prisma.organization.findUnique({ where: { id: organization.id } }),
+    ).toMatchObject({ description: 'Team release workspace' });
     expect(
       (await organizations.listAudit(member, organization.id)).events,
     ).toEqual(

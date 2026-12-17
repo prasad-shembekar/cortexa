@@ -11,7 +11,7 @@ import { AppShell } from "@/components/layout/app-shell";
 
 import { Building2, Check, Copy, LoaderCircle, Plus, Users, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { activeWorkspaceId, clearActiveWorkspace } from "@/lib/api/workspace";
+import { activeWorkspaceId, clearActiveWorkspace, switchWorkspace } from "@/lib/api/workspace";
 
 import {
   createOrganization,
@@ -25,7 +25,7 @@ import {
   removeOrganizationMember,
   transferOrganizationOwnership,
   requestOrganizationDeletion,
-  renameOrganizationOrWorkspace,
+  saveOrganizationSettings,
   type OrganizationInvitation,
   type Organization,
   type OrganizationMember,
@@ -59,10 +59,11 @@ export default function OrganizationsPage() {
 
   const selected = organizations.find((item) => item.id === selectedId);
 
-  async function handleRename(event: React.FormEvent<HTMLFormElement>, workspaceId?: string) {
+  async function handleSettings(event: React.FormEvent<HTMLFormElement>, workspaceId?: string) {
     event.preventDefault();
     if (!selected || isSaving) return;
-    const name = new FormData(event.currentTarget).get("name");
+    const fields = new FormData(event.currentTarget);
+    const name = fields.get("name");
     if (typeof name !== "string" || name.trim().length < 2) {
       setError("Enter a name with at least two characters.");
       return;
@@ -71,11 +72,15 @@ export default function OrganizationsPage() {
     setError("");
     setNotice("");
     try {
-      await renameOrganizationOrWorkspace(selected.id, name.trim(), workspaceId);
-      setNotice(workspaceId ? "Workspace name saved." : "Organization name saved.");
+      await saveOrganizationSettings(selected.id, {
+        name: name.trim(),
+        description: String(fields.get("description") ?? ""),
+        ...(workspaceId ? { makeDefault: fields.has("makeDefault") } : {}),
+      }, workspaceId);
+      setNotice(workspaceId ? "Workspace settings saved." : "Organization settings saved.");
       await loadOrganizations();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not save the name.");
+      setError(failure instanceof Error ? failure.message : "Could not save settings.");
     } finally {
       setIsSaving(false);
     }
@@ -354,11 +359,22 @@ export default function OrganizationsPage() {
               )}
               <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
                 <h2 className="mb-1 text-sm font-semibold text-[var(--text-primary)]">Workspaces</h2>
-                <p className="mb-4 text-xs text-[var(--text-muted)]">Organization members can work together in these workspaces. Use the workspace selector to open one.</p>
+                {selected.description && <p className="mb-4 break-words text-sm text-[var(--text-muted)]">{selected.description}</p>}
+                <div className="mb-3">
+                  {selected.workspaces.filter((workspace) => workspace.isDefault).map((workspace) => (
+                    <button key={workspace.id} type="button" className="rounded-md border border-[var(--border)] px-3 py-2 text-sm"
+                      onClick={() => switchWorkspace(workspace.id)}>
+                      Open default workspace
+                    </button>
+                  ))}
+                </div>
                 <div className="mb-4 space-y-2">
                   {selected.workspaces.map((workspace) => (
                     <div key={workspace.id} className="flex items-center justify-between rounded-lg border border-[var(--border)] px-3 py-2.5">
-                      <span className="text-sm text-[var(--text-primary)]">{workspace.name}</span>
+                      <div className="min-w-0">
+                        <span className="text-sm text-[var(--text-primary)]">{workspace.name}</span>
+                        {workspace.description && <p className="break-words text-xs text-[var(--text-muted)]">{workspace.description}</p>}
+                      </div>
                       {workspace.isDefault && <span className="text-xs text-[var(--text-muted)]">Default</span>}
                     </div>
                   ))}
@@ -367,21 +383,33 @@ export default function OrganizationsPage() {
                   <details key={selected.id + "-settings"} className="mt-5 border-t border-[var(--border)] pt-4">
                     <summary className="cursor-pointer text-sm font-medium">Organization and workspace settings</summary>
                     <div className="mt-4 space-y-4">
-                      <form key={selected.name} className="flex flex-wrap items-end gap-2" onSubmit={(event) => void handleRename(event)}>
+                      <form key={JSON.stringify([selected.name, selected.description])} className="grid gap-2" onSubmit={(event) => void handleSettings(event)}>
                         <label className="flex-1 text-sm">Organization name
                           <input name="name" defaultValue={selected.name} required minLength={2} maxLength={80}
                             className="mt-1 block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2" />
                         </label>
-                        <button type="submit" disabled={isSaving} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50">Save organization name</button>
+                        <label className="text-sm">Organization description
+                          <textarea name="description" defaultValue={selected.description} maxLength={500} rows={2}
+                            className="mt-1 block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2" />
+                        </label>
+                        <button type="submit" disabled={isSaving} className="w-fit rounded-md border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50">Save organization settings</button>
                       </form>
                       {selected.workspaces.map((workspace) => (
-                        <form key={workspace.id + workspace.name} className="flex flex-wrap items-end gap-2"
-                          onSubmit={(event) => void handleRename(event, workspace.id)}>
+                        <form key={JSON.stringify([workspace.id, workspace.name, workspace.description, workspace.isDefault])} className="grid gap-2"
+                          onSubmit={(event) => void handleSettings(event, workspace.id)}>
                           <label className="flex-1 text-sm">Name for {workspace.name}
                             <input name="name" defaultValue={workspace.name} required minLength={2} maxLength={60}
                               className="mt-1 block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2" />
                           </label>
-                          <button type="submit" disabled={isSaving} className="rounded-md border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50">Save workspace name</button>
+                          <label className="text-sm">Description for {workspace.name}
+                            <textarea name="description" defaultValue={workspace.description} maxLength={500} rows={2}
+                              className="mt-1 block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2" />
+                          </label>
+                          {!workspace.isDefault && <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="makeDefault" />
+                            Make {workspace.name} the default workspace
+                          </label>}
+                          <button type="submit" disabled={isSaving} className="w-fit rounded-md border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50">Save workspace settings</button>
                         </form>
                       ))}
                     </div>

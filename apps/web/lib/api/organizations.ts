@@ -18,11 +18,15 @@ export function requestOrganizationDeletion(organizationId: string, name: string
   });
 }
 
-export function renameOrganizationOrWorkspace(organizationId: string, name: string, workspaceId?: string) {
+export function saveOrganizationSettings(
+  organizationId: string,
+  settings: { name: string; description: string; makeDefault?: boolean },
+  workspaceId?: string,
+) {
   const organization = encodeURIComponent(organizationId);
   const target = workspaceId ? `/workspaces/${encodeURIComponent(workspaceId)}` : "";
   return apiRequest(`/organizations/${organization}${target}/settings`, {
-    method: "PATCH", body: JSON.stringify({ name }), requiresAuth: true,
+    method: "PATCH", body: JSON.stringify(settings), requiresAuth: true,
   });
 }
 export type InvitationMailStatus = "MANUAL" | "QUEUED" | "SENDING" | "SENT" | "FAILED";
@@ -31,6 +35,7 @@ export interface OrganizationWorkspace {
   id: string;
   organizationId: string;
   name: string;
+  description: string;
   slug: string;
   isDefault: boolean;
 }
@@ -50,6 +55,7 @@ export interface OrganizationMember {
 export interface Organization {
   id: string;
   name: string;
+  description: string;
   slug: string;
   members: Array<{ role: OrganizationRole }>;
   workspaces: OrganizationWorkspace[];

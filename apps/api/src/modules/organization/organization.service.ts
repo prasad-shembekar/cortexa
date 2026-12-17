@@ -147,50 +147,65 @@ export class OrganizationService {
     organizationId: string,
     name: string,
     workspaceId?: string,
+    settings?: { description?: string; makeDefault?: boolean },
   ) {
     const next = name.trim();
     if (next.length < 2)
       throw new BadRequestException(
         'Enter a name with at least two characters.',
       );
-    return this.prisma.$transaction(
-      async (tx) => {
-        const membership = await tx.organizationMember.findUnique({
-          where: { organizationId_userId: { organizationId, userId } },
-          select: { role: true },
+    return this.prisma.$transaction(async (tx) => {
+      await lockActiveAccount(tx, userId);
+      await lockActiveOrganization(tx, organizationId);
+      const membership = await tx.organizationMember.findUnique({
+        where: { organizationId_userId: { organizationId, userId } },
+        select: { role: true },
+      });
+      if (!membership) throw new NotFoundException('Organization not found.');
+      if (membership.role === 'MEMBER') {
+        throw new ForbiddenException(
+          'Only owners and administrators can change settings.',
+        );
+      }
+      const description = settings?.description?.trim();
+      const data = { name: next, description };
+      const target = workspaceId
+        ? await tx.workspace.updateMany({
+            where: { id: workspaceId, organizationId },
+            data,
+          })
+        : await tx.organization.updateMany({
+            where: { id: organizationId },
+            data,
+          });
+      if (!target.count)
+        throw new NotFoundException('Settings target not found.');
+      if (workspaceId && settings?.makeDefault) {
+        await tx.workspace.updateMany({
+          where: { organizationId, isDefault: true, id: { not: workspaceId } },
+          data: { isDefault: false },
         });
-        if (!membership) throw new NotFoundException('Organization not found.');
-        if (membership.role === 'MEMBER') {
-          throw new ForbiddenException(
-            'Only owners and administrators can change settings.',
-          );
-        }
-        await lockActiveOrganization(tx, organizationId);
-        const target = workspaceId
-          ? await tx.workspace.updateMany({
-              where: { id: workspaceId, organizationId },
-              data: { name: next },
-            })
-          : await tx.organization.updateMany({
-              where: { id: organizationId },
-              data: { name: next },
-            });
-        if (!target.count)
-          throw new NotFoundException('Settings target not found.');
-        await tx.auditLog.create({
-          data: {
-            id: randomUUID(),
-            actorId: userId,
-            organizationId,
-            action: workspaceId ? 'WORKSPACE_RENAMED' : 'ORGANIZATION_RENAMED',
-            resourceType: workspaceId ? 'WORKSPACE' : 'ORGANIZATION',
-            resourceId: workspaceId ?? organizationId,
+        await tx.workspace.updateMany({
+          where: { organizationId, id: workspaceId },
+          data: { isDefault: true },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          id: randomUUID(),
+          actorId: userId,
+          organizationId,
+          action: workspaceId ? 'WORKSPACE_RENAMED' : 'ORGANIZATION_RENAMED',
+          resourceType: workspaceId ? 'WORKSPACE' : 'ORGANIZATION',
+          resourceId: workspaceId ?? organizationId,
+          metadata: {
+            descriptionUpdated: description !== undefined,
+            defaultSelected: settings?.makeDefault === true,
           },
-        });
-        return { id: workspaceId ?? organizationId, name: next };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+        },
+      });
+      return { id: workspaceId ?? organizationId, name: next };
+    });
   }
 
   async createWorkspace(

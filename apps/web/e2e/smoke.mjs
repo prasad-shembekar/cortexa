@@ -79,6 +79,8 @@ try {
   let organizationDeleted = false;
   let pushEnabled = false;
   let disposableWorkspaceName = 'Disposable workspace';
+  let disposableWorkspaceDescription = '';
+  let disposableWorkspaceDefault = false;
   let versionRestored = false;
   let batchFiles = [];
   let batchAttempts = 0;
@@ -446,7 +448,10 @@ try {
     }
     if (path === '/v1/organizations/deletion-fixture/workspaces/deletion-workspace/settings'
       && route.request().method() === 'PATCH') {
-      disposableWorkspaceName = route.request().postDataJSON().name;
+      const settings = route.request().postDataJSON();
+      disposableWorkspaceName = settings.name;
+      disposableWorkspaceDescription = settings.description;
+      disposableWorkspaceDefault = settings.makeDefault;
       data = { id: 'deletion-workspace', name: disposableWorkspaceName };
     }
     if (accountDeleted && path === '/v1/auth/refresh' && route.request().method() === 'POST') {
@@ -472,7 +477,12 @@ try {
       }];
       if (!organizationDeleted) data.push({
         id: 'deletion-fixture', name: 'Disposable organization', members: [{ role: 'OWNER' }],
-        workspaces: [{ id: 'deletion-workspace', name: disposableWorkspaceName }],
+        workspaces: [{
+          id: 'deletion-workspace',
+          name: disposableWorkspaceName,
+          description: disposableWorkspaceDescription,
+          isDefault: disposableWorkspaceDefault,
+        }],
       });
     }
     await route.fulfill({
@@ -760,9 +770,13 @@ try {
   await page.getByText('cortexa/release-notes · Disconnected', { exact: true }).waitFor();
   await page.getByText('Organization and workspace settings', { exact: true }).click();
   await page.getByLabel('Name for Disposable workspace').fill('Renamed workspace');
-  await page.getByRole('button', { name: 'Save workspace name' }).click();
-  await page.getByText('Workspace name saved.').waitFor();
+  await page.getByLabel('Description for Disposable workspace').fill('Release fixtures and handover notes');
+  await page.getByLabel('Make Disposable workspace the default workspace').check();
+  await page.getByRole('button', { name: 'Save workspace settings' }).click();
+  await page.getByText('Workspace settings saved.').waitFor();
   await page.getByText('Renamed workspace', { exact: true }).waitFor();
+  await page.getByRole('paragraph').filter({ hasText: 'Release fixtures and handover notes' }).waitFor();
+  await page.getByRole('button', { name: 'Open default workspace' }).waitFor();
   await page.getByText('Delete organization', { exact: true }).click();
   await page.getByLabel('Type Disposable organization to confirm').fill('Disposable organization');
   await page.getByLabel('Password to confirm organization deletion').fill('browser organization password');

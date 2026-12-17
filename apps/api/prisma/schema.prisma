@@ -873,6 +873,7 @@ enum OrganizationInvitationStatus {
 model Organization {
   id          String   @id
   name        String
+  description String   @default("")
   slug        String   @unique
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -963,6 +964,7 @@ model Workspace {
   ownerUserId    String?
   ownerUser      User?          @relation("PersonalWorkspaceOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
   name           String
+  description    String         @default("")
   slug           String
   isDefault      Boolean       @default(false)
   createdAt      DateTime      @default(now())

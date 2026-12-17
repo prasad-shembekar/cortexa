@@ -48,7 +48,7 @@ Default dependency for this group: A tenancy and identity.
 | B-11 | Content relationships and backlinks | ContentLink migration | Related information panel, directed links, backlinks and personal export | Paired workspace foreign keys, scoped cursors, idempotent writes and trashed-target filtering | Database and browser regressions exercise link creation, deletion and visibility. Live acceptance is pending. | Implemented; external verification pending |
 | B-12 | Import and export workflows | Existing content, folder, tag, link and outbox models | Portable JSON transfer UI and personal archive | Team exports require owner/admin, and imports remap all references within the selected workspace | Database and browser tests cover portable documents, blocks, folders, tags and links. Organization archives and import of original attachment files remain open. | Incomplete implementation |
 | B-13 | Universal capture and browser-extension workflows required by the original roadmap | Existing content and editor models | Quick capture form, authenticated capture endpoint and Chromium extension | User review before submission, scoped transactional writes and HTTP(S) source validation | Browser smoke and extension URL tests pass. Installed-extension and staging acceptance remain pending. | Implemented; external verification pending |
-| B-14 | Complete workspace and organization settings | Existing organization and workspace models | Audited organization and workspace name settings in management UI | Owner and admin authorization and foreign workspace rejection | Database and browser regressions cover names. Broader policy, integration and billing settings remain open. | Incomplete implementation |
+| B-14 | Complete workspace and organization settings | Existing organization and workspace models plus E and F | Audited names, descriptions, default workspace, developer settings and billing controls | Owner/admin authorization, single default and foreign workspace rejection | Database and browser settings regressions plus E/F coverage | Implemented |
 
 ## C — Document intelligence
 
@@ -415,7 +415,7 @@ Default dependency for this group: Matching main workstream.
 | M-04 | Personal workspaces | — | — | Verify where applicable | — | Incomplete implementation |
 | M-05 | Team and organization workspaces | — | — | Verify where applicable | — | Incomplete implementation |
 | M-06 | Workspace creation, switching and management | — | — | Verify where applicable | — | Incomplete implementation |
-| M-07 | Organization settings and administration | B-07 and B-14 | Shared administration and settings | See B-07 and B-14 | Reuse their evidence. Broader settings remain open. | Incomplete implementation |
+| M-07 | Organization settings and administration | B-07 and B-14 | Shared administration and settings | See B-07 and B-14 | Reuse their implementation and test evidence | Implemented |
 | M-08 | OWNER, ADMIN and MEMBER authorization | — | — | Verify where applicable | — | Incomplete implementation |
 | M-09 | Invitation creation, delivery, acceptance, expiration and revocation | — | — | Verify where applicable | — | Incomplete implementation |
 | M-10 | Real email provider integration | — | — | Verify where applicable | — | Incomplete implementation |

@@ -137,7 +137,7 @@ The first tranche covers isolation and the day-to-day team knowledge lifecycle. 
 - [x] Webhooks with signing, retries and replay protection.
 - [x] Third-party integrations and integration credentials.
 - [x] Developer API documentation and admin analytics.
-- [ ] Organization-level settings and administration.
+- [x] Organization and workspace profiles, default workspace, billing and developer settings.
 
 ### 4.6 Frontend product completeness
 

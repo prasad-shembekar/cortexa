@@ -12,7 +12,13 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -33,6 +39,23 @@ class DeleteOrganizationDto extends ConfirmPasswordDto {
   @MinLength(2)
   @MaxLength(80)
   name!: string;
+}
+
+class OrganizationSettingsDto extends CreateOrganizationDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  description?: string;
+}
+
+class WorkspaceSettingsDto extends OrganizationSettingsDto {
+  @MinLength(2)
+  @MaxLength(60)
+  declare name: string;
+
+  @IsOptional()
+  @IsBoolean()
+  makeDefault?: boolean;
 }
 
 @ApiTags('Organizations')
@@ -97,9 +120,15 @@ export class OrganizationController {
   rename(
     @CurrentUser() user: JwtPayload,
     @Param('organizationId') organizationId: string,
-    @Body() dto: CreateOrganizationDto,
+    @Body() dto: OrganizationSettingsDto,
   ) {
-    return this.organizations.rename(user.sub, organizationId, dto.name);
+    return this.organizations.rename(
+      user.sub,
+      organizationId,
+      dto.name,
+      undefined,
+      dto,
+    );
   }
 
   @Patch(':organizationId/workspaces/:workspaceId/settings')
@@ -107,13 +136,14 @@ export class OrganizationController {
     @CurrentUser() user: JwtPayload,
     @Param('organizationId') organizationId: string,
     @Param('workspaceId') workspaceId: string,
-    @Body() dto: CreateWorkspaceDto,
+    @Body() dto: WorkspaceSettingsDto,
   ) {
     return this.organizations.rename(
       user.sub,
       organizationId,
       dto.name,
       workspaceId,
+      dto,
     );
   }
 
